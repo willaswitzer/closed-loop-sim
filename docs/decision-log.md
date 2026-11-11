@@ -191,3 +191,26 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
   - the dry run and tests.
   - Consequence to note: x now takes two values (0 and log10(509)), so the slopes are two-group contrasts scaled by log10(509).
 - **Still < 0.80 under the adopted design** (0.42 at the registered cell), so unless the post-E effect update (step 3) raises it, H11a is reported as estimation only, per the registered rule.
+
+## 2026-11-11 — PRE-REGISTERED before implementing (Willa): endpoint design, effect guard, H11b trial rule, analysis modes
+- **1. Endpoint design (adopted 2026-11-11 by the registered rule).**
+  - **Sessions:** C1, C2 (day 0); S1 (day 0, calibrates the fixed decoder, always first); S2–S7 = three sessions on day 0 and three on the late day L, in an order drawn from the schedule seed; S8 (day 0, learning check). x = log10(1 + day) takes two values, so each slope is a day-0 vs day-L contrast divided by log10(1 + L).
+  - **Late day L = 508,** with a fallback. After E reports, day 0's model is rebuilt and checked as already queued, and day 508's model is built and checked against the same gates (`checks/encoding_known_answer.py`, revision 2, on day 508's own split; G5 trains on day 508's training block). If day 508's model fails any gate, L = the latest recording day whose model passes all gates, among 463, 303, 144, 32, 14, built and checked in that order (descending) only as needed. The report states which day was used and why.
+  - **Edge case (Claude, flagged):** if no candidate passes all gates (e.g. a gate that day 0 also fails, a known simulator limit), nothing is chosen automatically. Claude stops and asks Willa.
+  - **Implementation:** `config.H11A_LATE_DAY` (set by a dated amendment if the fallback applies; `sim/endpoint.py` applies the rule to the gate results); the schedule; the README's "days" definition (a new dated amendment); the dry run; the tests.
+- **2. K (Willa):** E's K at day L is a cross-check only. Δ from the simulated user is the effect.
+- **3. Effect guard (Willa).** Humans compensate for a fixed decoder, so the simulated Δ is likely optimistic.
+  - **Confirmatory test:** H11a is confirmatory only if interaction power ≥ 0.80 at an effect of 0.5·Δ, at the pilot's blinded within-block SD, session SD 0.05, the endpoint design, and a trial count within the cap (multiples of 8 from 24 per block). The count used is the smallest that reaches 0.80.
+  - **The cap:** the largest count whose estimated H11a session (one practice block + calibration + Kalman fit + 3 measured rests + 4 blocks × trials × seconds per trial) fits 30 min.
+  - **Otherwise** H11a is estimation only. Power at Δ is reported for information.
+  - **Δ:** as in `checks/effect_update.py` (simulated user, 200 trials per cell; L in place of 508).
+  - **Replicates and bootstrap:** 1000 replicates per power cell, n_boot 2000, as in the earlier checks.
+- **4. H11b trial rule (Willa).**
+  - **Rule:** the smallest trial count per block (multiples of 8: 16, 24, …) within the C session's 30-min cap that reaches power ≥ 0.80. Power is computed at the pilot's blinded within-block SD, session SD 0.05, with the registered H11b effect (the full reversal, extreme pair 15% apart in T; `checks/design_power.py`).
+  - **C-session cap:** one practice block + calibration + the measured fit times of all three decoders + 5 measured rests (the pilot's mean rest) + 6 blocks × trials × the pilot's seconds per closed-loop trial ≤ 30 min. The pilot's seconds per trial come from Kalman blocks and are assumed for all three decoders.
+  - **Otherwise** H11b is estimation only: estimates with CIs, no verdict. Decided before the freeze.
+- **The decisions in 3 and 4** are computed by `checks/power_decisions.py` from the pilot's `usability.json` and `checks/effect_update.json`, written to `checks/power_decisions.json`, and used for the schedule's trial counts and by the analysis.
+- **5. Analysis code.**
+  - **H11a's verdict without the stability arm:** "supported" iff the fixed slope rises (95% CI > 0) and the interaction holds (95% CI of slope_F − slope_A > 0); "not supported" iff slope_F's 95% CI upper bound < δ; "inconclusive" otherwise.
+  - **The adaptive-rising clause also becomes descriptive (Claude, flagged).** The old "not supported" clause on the adaptive arm (slope_A's 95% CI lower bound > δ) is that arm's failure side, so it leaves the verdict with it. The stability result (90% CI upper bound < +δ) and that clause are reported.
+  - **Estimation-only mode** for H11a and for H11b, chosen by `checks/power_decisions.json`, which the analysis refuses to unblind without. The same estimates and CIs are reported, the verdict is None, and the report says "estimation only (pre-freeze power decision)". Tests run both modes on synthetic data.
