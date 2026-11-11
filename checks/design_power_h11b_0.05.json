@@ -1,0 +1,41 @@
+{
+ "git_head": "25c1da13a86d2a456f9d8088606a739fa47b475e",
+ "git_dirty": [],
+ "part": "h11b",
+ "session_sd": 0.05,
+ "reps": 1000,
+ "n_boot": 2000,
+ "power": {
+  "within_sd=0.2|per_block=16": 0.79,
+  "within_sd=0.2|per_block=24": 0.836,
+  "within_sd=0.2|per_block=32": 0.888,
+  "within_sd=0.2|per_block=40": 0.9,
+  "within_sd=0.2|per_block=48": 0.917,
+  "within_sd=0.3|per_block=16": 0.644,
+  "within_sd=0.3|per_block=24": 0.722,
+  "within_sd=0.3|per_block=32": 0.78,
+  "within_sd=0.3|per_block=40": 0.836,
+  "within_sd=0.3|per_block=48": 0.843,
+  "within_sd=0.4|per_block=16": 0.468,
+  "within_sd=0.4|per_block=24": 0.604,
+  "within_sd=0.4|per_block=32": 0.646,
+  "within_sd=0.4|per_block=40": 0.703,
+  "within_sd=0.4|per_block=48": 0.723,
+  "within_sd=0.5|per_block=16": 0.346,
+  "within_sd=0.5|per_block=24": 0.459,
+  "within_sd=0.5|per_block=32": 0.546,
+  "within_sd=0.5|per_block=40": 0.59,
+  "within_sd=0.5|per_block=48": 0.588
+ },
+ "reversal": {
+  "Kalman": 0.0,
+  "Wiener": 0.06988097118757931,
+  "GRU": 0.13976194237515863
+ },
+ "offline_r2": {
+  "Wiener": 0.575,
+  "Kalman": 0.528,
+  "GRU": 0.676
+ },
+ "offline_session_sd": 0.03017377448491765
+}
