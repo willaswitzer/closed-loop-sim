@@ -7,3 +7,4 @@
 - `_fit_rho` bug fixed; day-0 model rebuilt on a clean tree (0441f6d).
 - J-19 encoding check: **4 of 5 gates fail** (see decision log). Nothing changed in the model; options are with Willa. Post hoc diagnostics suggest G1 and G3 as specified are not attainable on this test block (noise ceiling; within-session drift), while G5 is a real shortfall consistent with the J-3 limit.
 - J-5 selection, the latency gate and the J-16 power check run on the current model and are **provisional** until the encoding decision; they are rerun if the model changes.
+- Light work while E runs: pilot protocol drafted (`docs/pilot-protocol.md`); the 10-session analysis (`analysis/final.py`) written and tested on synthetic sessions (14 tests). On synthetic data with trial SD 0.3, "adaptive stable" was not resolved with a true slope of 0; the power check on the final model decides whether 48 trials per cell are enough.

@@ -20,11 +20,12 @@ This repo only reads `~/motor-decoding` (its NWB files and frozen specs). It nev
 ## Status
 
 - 2026-11-11: design v0 drafted and choices made (`docs/design-v0.md`; amendments in its §11; decisions in `docs/decision-log.md`). No pilot or session has been run.
-- Step 2 (build and dry-run tests) in progress: 73 tests pass. Open before the freeze:
-  - the J-19 encoding-model check fails 4 of 5 gates on day 0 (`checks/encoding_known_answer.json`); decision pending;
-  - the latency gate and the J-16 power check (scripts ready; they run after motor-decoding's E run);
-  - the fist-detection check (clips recorded at the pilot) and its acceptance threshold;
-  - the revised GLM-recovery criterion (pending OK).
+- Step 2 (build and dry-run tests) in progress. Open before the pilot:
+  - J-19 option (c), one round: rebuild with position/acceleration terms and re-check all gates once (after motor-decoding's E run); then J-5 selection and the J-16 power check on the final model;
+  - the latency gate, right before the pilot on a quiet machine;
+  - the runner changes listed in `docs/pilot-protocol.md` §6.
+- Pilot protocol (step 3) drafted: `docs/pilot-protocol.md` (for Willa's review).
+- Analysis of the 10 sessions written and tested on synthetic sessions only (`analysis/final.py`, `tests/test_final_analysis.py`); frozen with the spec.
 - Later recording days stay blind until E's monkey-M verdicts are committed (J-0).
 
 ## Layout
@@ -32,12 +33,12 @@ This repo only reads `~/motor-decoding` (its NWB files and frozen specs). It nev
 ```
 sim/          simulator: data (read-only loader), encoding, decoders, task, loop, hands, tracking,
               display, schedule, protocol, dryrun, runner, build_encoding, guards, config
-analysis/     outcomes, decision rules, report
+analysis/     outcomes, decision rules, report; final.py = the analysis of the 10 sessions
 checks/       known-answer checks and pre-freeze runs, each writing a committed JSON
 models/       encoding/day<d>.npz + manifest (committed); mediapipe/ (downloaded, hash-checked)
 vendor/       motor-decoding code, byte-identical to a pinned commit (PROVENANCE.md)
 tests/        pytest suite (dry-run mode, no webcam)
-docs/         design, decision log, lab notebook
+docs/         design, pilot protocol, decision log, lab notebook
 ```
 
 ## Reproduce (dry run, no webcam)
@@ -48,3 +49,5 @@ curl -L -o models/mediapipe/hand_landmarker.task <URL in sim/tracking.py>   # sh
 .venv/bin/python -m pytest -q
 .venv/bin/python -m sim.dryrun --driver simulated-user
 ```
+
+Analysis of the real sessions (after all 10 are committed): `python -m analysis.final --blinded`, then `--unblind`. Output: `results/analysis.json`, `results/report.md`.

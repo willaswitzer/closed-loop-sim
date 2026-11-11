@@ -64,3 +64,14 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 
 ## 2026-11-11 — Quiet check excludes the simulator's own process tree (Claude)
 - `sim/quiet.py` now excludes this process, its parent and ALL descendants (it excluded only direct children before), so the session preflight and the latency gate never refuse because of the simulator's own tracker, pool workers or their helpers. Test: `tests/test_checks.py::test_quiet_check_excludes_own_process_tree`.
+
+## 2026-11-11 — Analysis of the 10 sessions written before any session (Claude; frozen with the spec)
+- `analysis/final.py`: inventory (complete / missing / aborted / unknown session directories; pilot/ refused) → integrity checks (clean-tree runs, block codes in schedule order, blocks completed, S1 fixed = adaptive, S2–S8 load S1's fixed decoder, recording days, sealed-key hash) → blinded per-code summary (every attempt, including first attempts replaced by a rerun) → unblinded verdicts by the existing rules (`analysis/rules.py` via `analysis/report.py`; unchanged) plus secondary outcomes per session × condition and averaged (success, path efficiency, bits/s, clutches and clutch time per trial), the T ratio day 0 → 508, and H11b's per-decoder bits/s and path efficiency.
+- Unblinding is refused unless all 10 scheduled sessions are complete and the sealed key matches its hash. Integrity problems are reported, not fixed or used to drop data. Writing `results/` needs a clean tree; the output records the sha256 of each analysis file and whether the analysis changed since the freeze commit.
+- Tested on synthetic session directories only (`tests/synthetic_sessions.py`, known effects; 14 tests). No real session exists.
+- Observation (synthetic, descriptive): with a within-cell trial SD of 0.3 log units, true adaptive slope 0 gave a 90% CI of [−0.107, 0.027], wider than ±δ = ±0.052, so "adaptive stable" was not resolved (inconclusive). The J-16 power check on the final model is what sizes this; flagged for it.
+
+## 2026-11-11 — Pilot protocol drafted (Claude; for Willa's review)
+- `docs/pilot-protocol.md`: preconditions (final model, latency gate on a quiet machine, Willa's OK), the parameters the pilot sets (gain, target radius, one-euro, fist ratio; nothing else), session steps, what is recorded, stop and completion criteria, a 3-session cap. The pilot shows no closed-loop outcome and does not run the H11b decoders in closed loop.
+- The fist threshold is set from a tuning clip set and accepted on a separate clip set (so the acceptance rates are not measured on the clips that set it).
+- Runner changes the protocol needs are listed in its §6 (not made yet), including the §5.5 aborted-session redo, which the runner cannot do today.

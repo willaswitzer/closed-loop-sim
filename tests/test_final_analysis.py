@@ -1,0 +1,148 @@
+"""analysis/final.py on SYNTHETIC sessions with known effects (tests/synthetic_sessions.py).
+No real session exists when these run; the script is frozen with the spec after they pass."""
+import hashlib
+import json
+
+import numpy as np
+import pytest
+
+from analysis import final, rules
+from sim import guards, logio
+from tests import synthetic_sessions as ss
+
+NB = 300
+OFF = {"Wiener": 0.55, "Kalman": 0.45, "GRU": 0.70}
+
+
+def run(tmp_path, unblind=True, **kw):
+    s, sc = ss.make(tmp_path / "syn", **kw)
+    return final.run(s, sc, tmp_path / "out", unblind_now=unblind, n_boot=NB), tmp_path / "out"
+
+
+def test_known_effects_supported(tmp_path):
+    res, out = run(tmp_path, seed=1, trial_sd=0.15, slope={"fixed": 0.5, "adaptive": 0.0},
+                   offline=OFF, closed={"Wiener": 0.0, "Kalman": -0.4, "GRU": 0.4})
+    u = res["unblinded"]
+    assert u["H11a"]["verdict"] == "supported"
+    assert abs(u["H11a"]["slope_fixed"] - 0.5) < 0.05 and abs(u["H11a"]["slope_adaptive"]) < 0.03
+    assert abs(u["H11a"]["fold_change_day0_to_508"]["fixed"] - np.exp(0.5 * np.log10(509))) < 0.5
+    assert u["H11b"]["verdict"] == "supported"
+    assert u["H11b"]["rank_offline"]["GRU"] == 0 and u["H11b"]["rank_closed"]["GRU"] == 2
+    assert set(u["H11a_sensitivity_descriptive"]) == {2, 8}
+    assert res["integrity"]["problems"] == [] and res["inventory"]["missing"] == []
+
+
+def test_null_effects_not_supported(tmp_path):
+    # closed-loop order matches the offline order (GRU > Wiener > Kalman on both)
+    res, _ = run(tmp_path, seed=2, trial_sd=0.15, offline=OFF, closed={"Wiener": 0.0, "Kalman": 0.4, "GRU": -0.4})
+    assert res["unblinded"]["H11a"]["verdict"] == "not supported"
+    assert res["unblinded"]["H11b"]["verdict"] == "not supported"
+    assert res["unblinded"]["H11b"]["spearman"] == 1.0
+
+
+def test_rerun_replaces_first_attempt_and_both_are_reported(tmp_path):
+    res, _ = run(tmp_path, seed=3, rerun=("S3", 1))
+    b = res["blinded"]["S3"]
+    replaced = [k for k, v in b.items() if v["replaced"]]
+    assert len(replaced) == 1 and b[replaced[0]]["n_excluded"] == 12      # half of 24 trials
+    assert sum(1 for v in b.values() if v["rerun_of"]) == 1
+    assert res["integrity"]["problems"] == []                              # rerun at the end is expected
+    ps = res["unblinded"]["per_session"]["S3"]
+    assert ps["fixed"]["n"] == 48 and ps["adaptive"]["n"] == 48 and ps["fixed"]["n_excluded"] == 0
+
+
+def test_secondary_outcomes_per_condition(tmp_path):
+    res, out = run(tmp_path, seed=4, clutch_p={"adaptive": 0.01})
+    sec = res["unblinded"]["secondary"]["H11a_sessions_1_7"]
+    assert sec["fixed"]["clutch_time_s"] == 0 and sec["adaptive"]["clutch_time_s"] > 0
+    assert sec["adaptive"]["n_sessions"] == 7
+    for c in ("fixed", "adaptive"):
+        assert 0 <= sec[c]["success_rate"] <= 1 and 0 < sec[c]["path_eff"] <= 1 and sec[c]["bps"] > 0
+    md = (out / "report.md").read_text()
+    assert "| S1–S7 | adaptive |" in md and "clutch s / trial" in md
+
+
+def test_unblinding_refused_until_all_sessions_complete(tmp_path):
+    s, sc = ss.make(tmp_path / "syn", seed=5, skip=("S5",), abort=("S6",))
+    with pytest.raises(SystemExit, match="missing \\['S5'\\], aborted \\['S6'\\]"):
+        final.run(s, sc, tmp_path / "out", unblind_now=True, n_boot=NB)
+    (s / "S2-aborted-try").mkdir()
+    res = final.run(s, sc, tmp_path / "out", unblind_now=False)
+    assert res["inventory"]["missing"] == ["S5"] and res["inventory"]["aborted"] == ["S6"]
+    assert res["inventory"]["unknown"] == ["S2-aborted-try"] and "S6" not in res["blinded"]
+    assert "unblinded" not in res
+
+
+def test_blinded_output_names_no_condition(tmp_path):
+    res, out = run(tmp_path, unblind=False, seed=6)
+    text = (out / "analysis.json").read_text() + (out / "report.md").read_text()
+    for word in ("fixed", "adaptive", "Wiener", "Kalman", "GRU"):
+        assert word not in text, word
+
+
+def test_integrity_flags_changed_fixed_decoder_and_dirty_run(tmp_path):
+    s, sc = ss.make(tmp_path / "syn", seed=7, tamper_fixed="S4")
+    rec = json.loads((s / "C2" / "session.json").read_text())
+    rec["git_dirty"] = [" M sim/loop.py"]
+    (s / "C2" / "session.json").write_text(json.dumps(rec))
+    res = final.run(s, sc, tmp_path / "out", unblind_now=False)
+    probs = " | ".join(res["integrity"]["problems"])
+    assert "S4: fixed decoder" in probs and "C2: run from a dirty tree" in probs
+
+
+def test_block_order_checked_against_schedule(tmp_path):
+    s, sc = ss.make(tmp_path / "syn", seed=8)
+    blocks = sorted((s / "S2").glob("*_block_*.json"))
+    doc = json.loads(blocks[0].read_text())
+    doc["meta"]["code"] = "ZZ"
+    blocks[0].write_text(json.dumps(doc))
+    res = final.run(s, sc, tmp_path / "out", unblind_now=False)
+    assert any(p.startswith("S2: block codes") for p in res["integrity"]["problems"])
+
+
+def test_sealed_key_mismatch_refuses_unblinding(tmp_path):
+    s, sc = ss.make(tmp_path / "syn", seed=9)
+    k = sc / "key-sealed.json"
+    k.write_bytes(k.read_bytes().replace(b"fixed", b"fixxd", 1))
+    with pytest.raises(SystemExit, match="sealed key"):
+        final.run(s, sc, tmp_path / "out", unblind_now=True, n_boot=NB)
+
+
+def test_pilot_directory_refused(tmp_path):
+    s, sc = ss.make(tmp_path / "syn", seed=10)
+    pilot = tmp_path / "pilot"
+    s.rename(pilot)
+    with pytest.raises(PermissionError, match="pilot guard"):
+        final.run(pilot, sc, tmp_path / "out", unblind_now=False)
+
+
+def test_report_opens_with_simulated_statement(tmp_path):
+    _, out = run(tmp_path, seed=11)
+    md = (out / "report.md").read_text().splitlines()
+    assert md[0] == "# Experiment J: results"
+    assert "neural activity in this experiment is simulated" in md[2] and "only participant" in md[2]
+
+
+def test_deterministic(tmp_path):
+    s, sc = ss.make(tmp_path / "syn", seed=12)
+    a = final.run(s, sc, tmp_path / "o1", unblind_now=True, n_boot=NB)
+    b = final.run(s, sc, tmp_path / "o2", unblind_now=True, n_boot=NB)
+    strip = lambda r: json.dumps({k: v for k, v in final.report._jsonable(r).items() if k != "provenance"}, sort_keys=True)
+    assert strip(a) == strip(b)
+    assert hashlib.sha256((tmp_path / "o1" / "report.md").read_bytes()).hexdigest() == \
+        hashlib.sha256((tmp_path / "o2" / "report.md").read_bytes()).hexdigest()
+
+
+def test_results_dir_needs_clean_tree(tmp_path, monkeypatch):
+    s, sc = ss.make(tmp_path / "syn", seed=13)
+    monkeypatch.setattr(logio, "git_state", lambda: ("abc", [" M analysis/final.py"]))
+    with pytest.raises(SystemExit, match="clean tree"):
+        final.run(s, sc, final.RESULTS_DIR, unblind_now=False)
+    assert not final.RESULTS_DIR.exists()
+
+
+def test_frozen_defaults():
+    assert rules.RUN_LEN == 4 and rules.N_BOOT == 10_000 and rules.SENSITIVITY_RUN_LENS == (2, 8)
+    assert abs(rules.DELTA - np.log(1.15) / np.log10(509)) < 1e-12
+    assert final.SESSIONS_DIR.name == "sessions" and final.RESULTS_DIR.name == "results"
+    guards.check_not_pilot(final.SESSIONS_DIR)

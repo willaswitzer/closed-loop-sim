@@ -1,0 +1,310 @@
+"""The analysis of the 10 real sessions (C1, C2, S1-S8), written and tested on synthetic session
+data before any real session exists (tests/test_final_analysis.py), then frozen with the spec.
+
+THE NEURAL ACTIVITY IN THESE SESSIONS IS SIMULATED (an encoding model of monkey M's recordings
+driven by my hand); the only participant is me (Willa). Both statements open the report.
+
+    python -m analysis.final --blinded            # any time: per-code usability/exclusion summary
+    python -m analysis.final --unblind            # once, after all 10 sessions are committed
+
+Stages, in order:
+  1. inventory   every directory under sessions/: complete (a scheduled session whose
+                 session.json has an "end"), missing, aborted (a scheduled session's directory
+                 without a complete session.json) or unknown (not in the schedule). Only complete
+                 scheduled sessions are read; aborted and unknown directories are listed (§5.5).
+                 pilot/ is refused (guards.check_not_pilot).
+  2. integrity   per complete session, reported (never silently fixed): the run's tree was clean;
+                 the block codes in the logs are the schedule's, in its order (reruns at the end);
+                 every block completed; S1's fixed and adaptive decoders are the same model; S2-S8
+                 load S1's fixed decoder unchanged; each session's recording day is the schedule's;
+                 the sealed key matches its committed sha256.
+  3. blinded     per session and block CODE: trial counts, exclusions, reruns, completion. No
+                 outcome is broken down by condition before stage 4.
+  4. unblinded   (--unblind; refused unless all 10 scheduled sessions are complete)
+                 H11a and H11b verdicts by the frozen rules (analysis/rules.py, via
+                 analysis/report.py): block bootstrap, runs of 4, sessions resampled; runs of 2
+                 and 8 descriptive; the S8 - S1 learning check. Secondary outcomes per session x
+                 condition and averaged over sessions: success rate, path efficiency, bits/s,
+                 clutches per trial and clutch time per trial (J-20). H11b also reports bits/s
+                 and path efficiency per decoder and the Spearman correlation of the two ranks.
+Outputs (--out, default results/): analysis.json and report.md. Writing to this repo's results/
+requires a clean tree; the output records git HEAD, the sha256 of every analysis file, and
+whether the analysis code changed since the freeze commit (a change is an amendment, reported).
+"""
+import argparse
+import hashlib
+import json
+import subprocess
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+from analysis import outcomes, report, rules
+from sim import config, guards, logio, schedule
+
+SESSIONS_DIR = config.ROOT / "sessions"
+SCHEDULE_DIR = config.ROOT / "schedule"
+RESULTS_DIR = config.ROOT / "results"
+ANALYSIS_FILES = ("analysis/final.py", "analysis/report.py", "analysis/rules.py", "analysis/outcomes.py",
+                  "sim/schedule.py", "sim/logio.py")
+SECONDARY = ("success_rate", "path_eff", "bps", "clutches_per_trial", "clutch_time_s")
+STATEMENT = ("**The neural activity in this experiment is simulated.** An encoding model fit to monkey M's "
+             "recordings (DANDI 000688) turned my tracked hand velocity into synthetic spike counts every "
+             "20 ms; a decoder read those counts and moved the cursor. Results are about decoders under this "
+             "model's noise and drift, not about recorded neural activity. I (Willa) am the only "
+             "participant; testing anyone else needs ethics approval.")
+
+
+# ------------------------------------------------------------------ stage 1
+def inventory(sessions_dir, sched):
+    sessions_dir = Path(sessions_dir)
+    guards.check_not_pilot(sessions_dir)
+    names = [e["session"] for e in sched["sessions"]]
+    inv = {"complete": [], "missing": [], "aborted": [], "unknown": []}
+    present = {p.name: p for p in sessions_dir.iterdir() if p.is_dir()} if sessions_dir.exists() else {}
+    for n in names:
+        p = present.get(n)
+        if p is None:
+            inv["missing"].append(n)
+            continue
+        f = p / "session.json"
+        rec = json.loads(f.read_text()) if f.exists() else {}
+        (inv["complete"] if "end" in rec else inv["aborted"]).append(n)
+    inv["unknown"] = sorted(set(present) - set(names))
+    return inv
+
+
+# ------------------------------------------------------------------ stage 2
+def integrity(sessions_dir, schedule_dir, sched, complete):
+    problems, notes = [], {}
+    try:
+        kb = (Path(schedule_dir) / "key-sealed.json").read_bytes()
+        key_ok = hashlib.sha256(kb).hexdigest() == sched["key_sha256"]
+    except FileNotFoundError:
+        key_ok = None
+    if key_ok is False:
+        problems.append("sealed key does not match the committed sha256")
+    fixed_fp = None
+    for e in sched["sessions"]:
+        name = e["session"]
+        if name not in complete:
+            continue
+        sdir = Path(sessions_dir) / name
+        rec = json.loads((sdir / "session.json").read_text())
+        notes[name] = {"git_head": rec.get("git_head"), "start": rec.get("start"), "end": rec.get("end")}
+        if rec.get("git_dirty"):
+            problems.append(f"{name}: run from a dirty tree ({len(rec['git_dirty'])} paths)")
+        if rec.get("day") != e["day"]:
+            problems.append(f"{name}: recording day {rec.get('day')} != schedule {e['day']}")
+        codes, reruns = [], []
+        for p in sorted(sdir.glob("*_block_*.json")):
+            meta = json.loads(p.read_text())["meta"]
+            (reruns if meta.get("rerun_of") else codes).append(meta["code"])
+            if not meta.get("completed", False):
+                problems.append(f"{name}: block {p.stem} did not complete ({meta.get('aborted', 'unknown')})")
+        if codes != list(e["blocks"]):
+            problems.append(f"{name}: block codes {codes} != schedule {e['blocks']}")
+        notes[name]["reruns"] = reruns
+        if e["kind"] == "h11a":
+            ff, af = rec.get("fixed_fingerprint"), rec.get("adaptive_fingerprint")
+            if name == "S1":
+                fixed_fp = ff
+                if ff != af:
+                    problems.append("S1: fixed and adaptive decoders differ (they are fit on the same block)")
+            elif fixed_fp is not None and ff != fixed_fp:
+                problems.append(f"{name}: fixed decoder {ff} != S1's {fixed_fp}")
+    return {"sealed_key_matches": key_ok, "problems": problems, "sessions": notes}
+
+
+# ------------------------------------------------------------------ stage 3
+def blinded(sessions_dir, sched, complete):
+    """Every block attempt, including first attempts replaced by a rerun (marked "replaced")."""
+    out = {}
+    for e in sched["sessions"]:
+        if e["session"] not in complete:
+            continue
+        sdir = Path(sessions_dir) / e["session"]
+        analyzed = set(report.session_blocks(sdir))
+        rows = {}
+        for p in sorted(sdir.glob("*_block_*.json")):
+            doc, arrays = logio.load_block(p)
+            tr = outcomes.trial_outcomes(doc, arrays)
+            rows[p.stem] = {"code": doc["meta"]["code"], "rerun_of": doc["meta"].get("rerun_of"),
+                            "replaced": p.stem not in analyzed, "completed": doc["meta"].get("completed"),
+                            "n_trials": len(tr), "n_excluded": int(sum(r["excluded"] for r in tr))}
+        out[e["session"]] = rows
+    return out
+
+
+# ------------------------------------------------------------------ stage 4
+def secondary(per_session, sched, kind, conditions, sessions=None):
+    """Mean over sessions of each per-session secondary outcome, per condition."""
+    out = {}
+    for c in conditions:
+        vals = {k: [] for k in SECONDARY}
+        for e in sched["sessions"]:
+            if e["kind"] != kind or (sessions and e["session"] not in sessions):
+                continue
+            s = per_session[e["session"]].get(c, {})
+            for k in SECONDARY:
+                if k in s and np.isfinite(s[k]):
+                    vals[k].append(s[k])
+        out[c] = {k: (float(np.mean(v)) if v else None) for k, v in vals.items()}
+        out[c]["n_sessions"] = len(vals["success_rate"])
+    return out
+
+
+def unblind(sessions_dir, schedule_dir, sched, n_boot=rules.N_BOOT):
+    res = report.unblinded(sessions_dir, schedule_dir, n_boot=n_boot)
+    ps = res["per_session"]
+    res["secondary"] = {
+        "H11a_sessions_1_7": secondary(ps, sched, "h11a", ("fixed", "adaptive"), [f"S{i}" for i in range(1, 8)]),
+        "S8": {c: {k: ps["S8"][c].get(k) for k in SECONDARY} for c in ("fixed", "adaptive")} if "S8" in ps else None,
+        "H11b": secondary(ps, sched, "h11b", ("Wiener", "Kalman", "GRU")),
+    }
+    if "H11a" in res:
+        span = np.log10(1 + rules.MAX_DAY)
+        res["H11a"]["fold_change_day0_to_508"] = {
+            "fixed": float(np.exp(res["H11a"]["slope_fixed"] * span)),
+            "adaptive": float(np.exp(res["H11a"]["slope_adaptive"] * span))}
+    return res
+
+
+# ------------------------------------------------------------------ provenance and output
+def provenance():
+    head, dirty = logio.git_state()
+    hashes = {f: hashlib.sha256((config.ROOT / f).read_bytes()).hexdigest() for f in ANALYSIS_FILES}
+    changed = None
+    if config.FREEZE_COMMIT:
+        r = subprocess.run(["git", "-C", str(config.ROOT), "diff", "--quiet", config.FREEZE_COMMIT, "HEAD", "--",
+                            *ANALYSIS_FILES])
+        changed = r.returncode != 0
+    return {"git_head": head, "git_dirty": dirty, "freeze_commit": config.FREEZE_COMMIT,
+            "analysis_changed_since_freeze": changed, "analysis_sha256": hashes,
+            "run_at": datetime.now().isoformat(timespec="seconds")}
+
+
+def run(sessions_dir=SESSIONS_DIR, schedule_dir=SCHEDULE_DIR, out=RESULTS_DIR, unblind_now=False,
+        n_boot=rules.N_BOOT):
+    out = Path(out)
+    prov = provenance()
+    if out.resolve() == RESULTS_DIR.resolve() and prov["git_dirty"]:
+        raise SystemExit("results/ is written from a clean tree only; commit first")
+    sched = schedule.load(schedule_dir)
+    inv = inventory(sessions_dir, sched)
+    res = {"provenance": prov, "statement": STATEMENT, "inventory": inv,
+           "integrity": integrity(sessions_dir, schedule_dir, sched, inv["complete"]),
+           "blinded": blinded(sessions_dir, sched, inv["complete"])}
+    if unblind_now:
+        if inv["missing"] or inv["aborted"]:
+            raise SystemExit(f"unblinding refused: sessions not complete: missing {inv['missing']}, "
+                             f"aborted {inv['aborted']}")
+        if res["integrity"]["sealed_key_matches"] is not True:
+            raise SystemExit("unblinding refused: the sealed key is missing or does not match its hash")
+        res["unblinded"] = unblind(sessions_dir, schedule_dir, sched, n_boot=n_boot)
+        res["n_boot"] = n_boot
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "analysis.json").write_text(json.dumps(report._jsonable(res), indent=1, sort_keys=True))
+    (out / "report.md").write_text(markdown(res))
+    return res
+
+
+def _f(x, nd=3):
+    return "—" if x is None or (isinstance(x, float) and not np.isfinite(x)) else f"{x:.{nd}f}"
+
+
+def _ci(c, nd=3):
+    return f"[{_f(c[0], nd)}, {_f(c[1], nd)}]"
+
+
+def markdown(res):
+    L = ["# Experiment J: results", "", res["statement"], "",
+         "Intervals: block bootstrap (runs of 4 consecutive outward trials, sessions resampled), "
+         "percentile CIs. H11a's slopes and H11b's comparisons also resample sessions; the S8 − S1 "
+         "learning check resamples trials only. No interval generalizes beyond me.", ""]
+    p = res["provenance"]
+    L += [f"- git HEAD `{p['git_head'][:10]}`; tree {'clean' if not p['git_dirty'] else 'DIRTY'}; "
+          f"freeze commit `{(p['freeze_commit'] or 'not set')[:10]}`; analysis changed since freeze: "
+          f"{p['analysis_changed_since_freeze']}", ""]
+    inv = res["inventory"]
+    L += ["## Sessions", "", f"- complete: {', '.join(inv['complete']) or 'none'}",
+          f"- missing: {', '.join(inv['missing']) or 'none'}",
+          f"- aborted (listed, not analyzed): {', '.join(inv['aborted']) or 'none'}",
+          f"- unknown directories: {', '.join(inv['unknown']) or 'none'}", ""]
+    integ = res["integrity"]
+    L += ["## Integrity", "", f"- sealed key matches its hash: {integ['sealed_key_matches']}"]
+    L += [f"- PROBLEM: {x}" for x in integ["problems"]] or ["- no problems found"]
+    reruns = {s: v["reruns"] for s, v in integ["sessions"].items() if v.get("reruns")}
+    L += [f"- block reruns (§5.5): {reruns or 'none'}", ""]
+    blocks = [b for s in res["blinded"].values() for b in s.values()]
+    kept = [b for b in blocks if not b["replaced"]]
+    L += [f"- excluded outward trials (tracking lost > 10%) in analyzed blocks: "
+          f"{sum(b['n_excluded'] for b in kept)} of {sum(b['n_trials'] for b in kept)}",
+          f"- first attempts replaced by a rerun: {len(blocks) - len(kept)} blocks, "
+          f"{sum(b['n_excluded'] for b in blocks if b['replaced'])} excluded trials in them", ""]
+    u = res.get("unblinded")
+    if u is None:
+        L += ["Not unblinded."]
+        return "\n".join(L) + "\n"
+    a = u.get("H11a")
+    if a:
+        L += ["## H11a: drift (sessions 1–7)", "", f"**Verdict: {a['verdict']}**", "",
+              "| | slope (log T per log10(1+day)) | CI | T ratio day 0 → 508 |", "|---|---|---|---|",
+              f"| fixed | {_f(a['slope_fixed'])} | 95% {_ci(a['ci95_fixed'])} | {_f(a['fold_change_day0_to_508']['fixed'], 2)} |",
+              f"| adaptive | {_f(a['slope_adaptive'])} | 90% {_ci(a['ci90_adaptive'])} | {_f(a['fold_change_day0_to_508']['adaptive'], 2)} |",
+              f"| fixed − adaptive | {_f(a['slope_diff'])} | 95% {_ci(a['ci95_diff'])} | |", "",
+              f"Margin δ = {_f(a['delta'], 4)}. Fixed rises: {a['fixed_rises']}; adaptive within ±δ: "
+              f"{a['adaptive_stable']}; interaction: {a['interaction']}.", ""]
+        lc = a.get("learning_check")
+        if lc:
+            L += ["Learning check (S8 − S1, mean log T; reported, does not change the verdict):", ""]
+            L += [f"- {c}: {_f(v['diff_mean_log_t'])} 95% {_ci(v['ci95'])}; exceeds the 15% margin: {v['exceeds_margin']}"
+                  for c, v in lc.items()]
+            L += [""]
+        L += ["Sensitivity (descriptive): " + "; ".join(f"runs of {k}: {v['verdict']}"
+                                                         for k, v in u["H11a_sensitivity_descriptive"].items()), ""]
+    b = u.get("H11b")
+    if b:
+        L += ["## H11b: offline R² vs closed loop (C1 + C2)", "", f"**Verdict: {b['verdict']}**", "",
+              "| decoder | offline R² | closed-loop −mean log T | rank offline | rank closed | bits/s | path eff. |",
+              "|---|---|---|---|---|---|---|"]
+        sec = u["secondary"]["H11b"]
+        for d in sorted(b["offline_r2"]):
+            L += [f"| {d} | {_f(b['offline_r2'][d])} | {_f(b['closed_score'][d])} | {b['rank_offline'][d] + 1} | "
+                  f"{b['rank_closed'][d] + 1} | {_f(sec[d]['bps'])} | {_f(sec[d]['path_eff'])} |"]
+        L += ["", f"Spearman correlation of the ranks: {_f(b['spearman'], 2)}", "",
+              "| pair | offline diff | 95% CI | closed diff | 95% CI | opposite order |", "|---|---|---|---|---|---|"]
+        for q in b["pairs"]:
+            L += [f"| {q['pair'][0]} − {q['pair'][1]} | {_f(q['offline_diff'])} | {_ci(q['ci_offline'])} | "
+                  f"{_f(q['closed_diff'])} | {_ci(q['ci_closed'])} | {q['opposite']} |"]
+        L += ["", "Sensitivity (descriptive): " + "; ".join(f"runs of {k}: {v['verdict']}"
+                                                             for k, v in u["H11b_sensitivity_descriptive"].items()), ""]
+    L += ["## Secondary outcomes (mean over sessions)", "",
+          "| group | condition | success | path eff. | bits/s | clutches / trial | clutch s / trial |",
+          "|---|---|---|---|---|---|---|"]
+    for g, tab in (("S1–S7", u["secondary"]["H11a_sessions_1_7"]), ("S8", u["secondary"]["S8"] or {}),
+                   ("C1–C2", u["secondary"]["H11b"])):
+        for c, v in tab.items():
+            L += [f"| {g} | {c} | {_f(v['success_rate'])} | {_f(v['path_eff'])} | {_f(v['bps'])} | "
+                  f"{_f(v['clutches_per_trial'])} | {_f(v['clutch_time_s'])} |"]
+    L += ["", "Acquisition time includes clutch time (J-20). Per-session values are in analysis.json.", ""]
+    return "\n".join(L) + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--blinded", action="store_true")
+    g.add_argument("--unblind", action="store_true")
+    ap.add_argument("--sessions", default=str(SESSIONS_DIR))
+    ap.add_argument("--schedule", default=str(SCHEDULE_DIR))
+    ap.add_argument("--out", default=str(RESULTS_DIR))
+    a = ap.parse_args()
+    guards.install_write_guard()
+    run(a.sessions, a.schedule, a.out, unblind_now=a.unblind)
+    print((Path(a.out) / "report.md").read_text())
+
+
+if __name__ == "__main__":
+    main()
