@@ -75,3 +75,27 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - `docs/pilot-protocol.md`: preconditions (final model, latency gate on a quiet machine, Willa's OK), the parameters the pilot sets (gain, target radius, one-euro, fist ratio; nothing else), session steps, what is recorded, stop and completion criteria, a 3-session cap. The pilot shows no closed-loop outcome and does not run the H11b decoders in closed loop.
 - The fist threshold is set from a tuning clip set and accepted on a separate clip set (so the acceptance rates are not measured on the clips that set it).
 - Runner changes the protocol needs are listed in its §6 (not made yet), including the §5.5 aborted-session redo, which the runner cannot do today.
+
+## 2026-11-11 — PRE-REGISTERED: power for H11a's "adaptive stable" arm and its remedy (Willa; before any pilot)
+- **Variance estimate:** the pilot's blinded pooled within-block SD of log acquisition time over its four coded closed-loop blocks (block means removed, so no condition difference enters; failures at the timeout; trials with > 10% tracking loss left out; no per-condition outcome printed or saved). From the pilot session that meets the completion criteria (several sessions at the final parameters: pooled by degrees of freedom).
+- **Power check** (`checks/power.py --stability`), rerun with that SD before the spec freeze: S1–S7 at recording days 0, 14, 32, 144, 303, 463, 508; two blocks per condition per session; log T i.i.d. normal with that SD and a true adaptive slope of 0; analysed by `analysis/rules.h11a` (runs of 4, sessions resampled, n_boot 2000); 500 replicates. Power = P(the adaptive 90% CI lies within ±δ).
+- **Remedy if power < 80% at 24 trials per block (48 per condition):** raise trials per block to the smallest multiple of 8 (target order is balanced in groups of 8) that gives ≥ 80%, keeping the block structure (4 blocks, ABBA/BAAB), capped at the largest count whose estimated H11a session fits in 30 min. Session length runs from practice through the last block, estimated from the pilot: one practice block, the calibration block, the Kalman fit, three rests at their measured lengths, plus 4 × trials × seconds per trial. If even the cap gives < 80%, **H11a's stability arm becomes descriptive**: it is reported with its interval but does not enter the verdict, and trials stay at the cap. H11b's sessions are unchanged.
+- **δ = log(1.15) / log10(509) ≈ 0.0516 is fixed and cannot change.**
+- Claude's operationalizations, for Willa to confirm before the pilot: the 30-min cap (the figure `checks/power.py` already used for "fits a session"), multiples of 8, and trials at the cap in the descriptive case.
+- Disclosed limit: the within-block SD has no day-to-day variation in me, and the analysis resamples sessions, so this power is optimistic. The check also reports, descriptively, the power at between-session SDs of 0.05 and 0.10. It does not enter the remedy.
+
+## 2026-11-11 — Aborted sessions and redos (Willa)
+- An attempt that does not finish is aborted. The runner catches a quit key (now `SessionAborted`, where before the session went on to the next block), a crash or Ctrl-C; the `abort` command with a typed reason handles a leftover directory after a power loss.
+- Its reason goes to `abort.json` first, written by code that opens no block log, before anything else. Then the directory is moved to `sessions/_aborted/<name>-a<attempt>/`. Nothing reads an outcome from an aborted attempt; the analysis reads only its `abort.json`.
+- Redo seeds are the schedule's seeds + the attempt index (deterministic).
+- At most 2 redos per session. After a third abort the runner refuses that session, so later sessions wait too, until Willa decides.
+- An aborted S1 takes its stored fixed decoder with it, so the redo calibrates the fixed decoder afresh.
+- The report lists every attempt with its status and reason. Integrity checks flag a completed attempt index that does not match the aborted attempts on record.
+- Preflight failures before a session directory exists (calendar, quiet machine, latency self-test) are not attempts: no data exist. They are printed only.
+- Tests: `tests/test_attempts.py` (cap, seed derivation, reason before move, S1 decoder, quit key), `tests/test_final_analysis.py` (attempt listing, mismatch).
+
+## 2026-11-11 — Pilot command per the protocol (Willa: OK on §6)
+- `sim/pilot.py`, `checks/fist_check.py` (tuning and acceptance sets, threshold rule fixed before any clip), `camera-check` jitter, `--fist-ratio`, timed H11b fits, pooled closed-loop numbers only. Per-block closed-loop durations and clutch fractions are pooled, because per code they would be performance proxies.
+- Pilot stop rule (Willa): if pilot 3 does not meet every usability target, the pilot stops, the failed targets are reported, and nothing is tuned further without Willa's OK.
+- Bug fixed: the pilot's `--min-cutoff` and `--beta` never reached the one-euro filter (it was built with the defaults). No pilot has run, so no data are affected.
+- Fist check: the missed-clutch rate is computed from counts. `1 − 0.95` gave 0.0500…04 > 0.05, which would have failed an exact-boundary result.

@@ -10,6 +10,22 @@ me, and the synthetic drift is invented.
 Output: checks/power.json.
 
     python checks/power.py [--reps 20] [--workers 6]
+
+STABILITY MODE (Willa 2026-11-11; pre-registered in docs/decision-log.md before any pilot):
+the power of H11a's "adaptive stable" arm at the pilot's blinded variance estimate (the pooled
+within-block SD of log acquisition time over the pilot's four coded blocks, sim/pilot.py).
+Model: S1-S7 at recording days 0-508, two blocks per condition per session, log T i.i.d.
+normal with that SD and a true slope of 0, analysed by analysis/rules.h11a (runs of 4,
+sessions resampled; n_boot 2000) over 500 replicates. Power = P(adaptive 90% CI within ±δ).
+Remedy if power < 0.80 at 24 trials per block: the smallest per-block count (multiples of 8,
+same 4-block structure) reaching 0.80, capped at the largest count whose estimated H11a
+session (practice through the last block, from the pilot's timings) fits SESSION_LIMIT_MIN;
+if the cap is not enough, the stability arm is reported descriptively. δ is fixed.
+Descriptive only: the same power with a between-session SD of 0.05 and 0.10 (day-to-day
+variation in me, which the within-block SD does not contain).
+Output: checks/power_stability.json.
+
+    python checks/power.py --stability pilot/P2/main-*/usability.json [more pilot main stages]
 """
 import argparse
 import json
@@ -22,6 +38,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from analysis import rules  # noqa: E402
 from sim import config, guards, logio  # noqa: E402
 
 OUT = config.ROOT / "checks" / "power.json"
@@ -72,6 +89,80 @@ def h11b_rep(rep):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+STABILITY = {"target_power": 0.80, "reps": 500, "n_boot": 2000, "base_per_block": 24, "multiple": 8,
+             "session_limit_min": 30.0, "descriptive_session_sd": (0.05, 0.10)}
+DAYS = (0, 14, 32, 144, 303, 463, 508)
+
+
+def stability_power(sd, per_block, reps=STABILITY["reps"], n_boot=STABILITY["n_boot"], seed=0, session_sd=0.0):
+    """P(adaptive_stable) when the true adaptive slope is 0."""
+    rng = np.random.default_rng(seed)
+
+    def cells():
+        out = []
+        for _ in DAYS:
+            s = session_sd * rng.normal()
+            out.append([s + sd * rng.normal(size=per_block) for _ in range(2)])
+        return out
+    hits = 0
+    for _ in range(reps):
+        fixed, adaptive = cells(), cells()
+        hits += rules.h11a(list(DAYS), fixed, adaptive, n_boot=n_boot, seed=int(rng.integers(2**31)))["adaptive_stable"]
+    return hits / reps
+
+
+def pool_pilot(usabilities):
+    """Pooled blinded SD (dof-weighted) and the session timings from pilot main stages."""
+    sds = [u["closed_loop_pooled"]["blinded_log_t_sd"] for u in usabilities]
+    dof = sum(x["dof"] for x in sds)
+    sd = float(np.sqrt(sum(x["sd"] ** 2 * x["dof"] for x in sds) / dof))
+    spt = float(np.mean([u["closed_loop_pooled"]["seconds_per_trial"] for u in usabilities]))
+    fixed_min = float(np.mean([u["practice_minutes"] + u["calibration"]["minutes"]
+                               + u["fit_seconds"]["adaptive_Kalman"] / 60
+                               + sum(u["closed_loop_pooled"]["rest_seconds"]) / 60 for u in usabilities]))
+    return {"sd": sd, "dof": dof, "seconds_per_trial": spt, "fixed_minutes": fixed_min, "n_pilot_sessions": len(usabilities)}
+
+
+def cap_per_block(seconds_per_trial, fixed_minutes, limit=STABILITY["session_limit_min"], multiple=STABILITY["multiple"],
+                  n_blocks=4):
+    n = int((limit - fixed_minutes) * 60 / (n_blocks * seconds_per_trial)) // multiple * multiple
+    return max(n, 0)
+
+
+def required_per_block(sd, cap, power_fn=stability_power, base=STABILITY["base_per_block"],
+                       multiple=STABILITY["multiple"], target=STABILITY["target_power"]):
+    table = {}
+    n = base
+    while True:
+        table[n] = power_fn(sd, n)
+        if table[n] >= target:
+            return {"per_block": n, "per_condition": 2 * n, "remedy": "none" if n == base else "raise trials",
+                    "power": table}
+        if n + multiple > cap:
+            return {"per_block": max(n, base), "per_condition": 2 * max(n, base), "power": table,
+                    "remedy": "stability arm descriptive"}
+        n += multiple
+
+
+def stability_main(paths):
+    us = []
+    for p in paths:
+        u = json.loads(Path(p).read_text())
+        tune = sorted(Path(p).parent.parent.glob("tune-*/usability.json"))[-1]
+        u["practice_minutes"] = json.loads(tune.read_text())["block"]["minutes"]
+        us.append(u)
+    pp = pool_pilot(us)
+    cap = cap_per_block(pp["seconds_per_trial"], pp["fixed_minutes"])
+    req = required_per_block(pp["sd"], cap)
+    req["descriptive_with_session_sd"] = {s: stability_power(pp["sd"], req["per_block"], session_sd=s)
+                                          for s in STABILITY["descriptive_session_sd"]}
+    head, dirty = logio.git_state()
+    res = {"git_head": head, "git_dirty": dirty, "rule": STABILITY, "delta": rules.DELTA, "pilot": pp,
+           "pilot_files": [str(p) for p in paths], "cap_per_block": cap, **req}
+    (config.ROOT / "checks" / "power_stability.json").write_text(json.dumps(res, indent=1, default=str))
+    print(json.dumps(res, indent=1, default=str))
+
+
 def summarize(rows, keys):
     out = {}
     for row in rows:
@@ -95,8 +186,11 @@ def main():
     ap.add_argument("--reps", type=int, default=20)
     ap.add_argument("--h11b-reps", type=int, default=10)
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--stability", nargs="+", metavar="USABILITY_JSON")
     a = ap.parse_args()
     guards.install_write_guard()
+    if a.stability:
+        return stability_main(a.stability)
     head, dirty = logio.git_state()
     jobs = [(s, n, r) for s in SCALES for n in PER_BLOCK for r in range(a.reps)]
     with Pool(a.workers) as pool:

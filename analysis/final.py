@@ -10,9 +10,11 @@ driven by my hand); the only participant is me (Willa). Both statements open the
 Stages, in order:
   1. inventory   every directory under sessions/: complete (a scheduled session whose
                  session.json has an "end"), missing, aborted (a scheduled session's directory
-                 without a complete session.json) or unknown (not in the schedule). Only complete
-                 scheduled sessions are read; aborted and unknown directories are listed (§5.5).
-                 pilot/ is refused (guards.check_not_pilot).
+                 without a complete session.json, not yet moved aside) or unknown (not in the
+                 schedule). Every attempt of every session is listed with its status and, for an
+                 aborted attempt, the reason from its abort.json (sessions/_aborted/, §5.5; the
+                 only file read from an aborted attempt). Only complete scheduled sessions are
+                 analyzed. pilot/ is refused (guards.check_not_pilot).
   2. integrity   per complete session, reported (never silently fixed): the run's tree was clean;
                  the block codes in the logs are the schedule's, in its order (reruns at the end);
                  every block completed; S1's fixed and adaptive decoders are the same model; S2-S8
@@ -41,7 +43,7 @@ from pathlib import Path
 import numpy as np
 
 from analysis import outcomes, report, rules
-from sim import config, guards, logio, schedule
+from sim import attempts, config, guards, logio, schedule
 
 SESSIONS_DIR = config.ROOT / "sessions"
 SCHEDULE_DIR = config.ROOT / "schedule"
@@ -71,7 +73,20 @@ def inventory(sessions_dir, sched):
         f = p / "session.json"
         rec = json.loads(f.read_text()) if f.exists() else {}
         (inv["complete"] if "end" in rec else inv["aborted"]).append(n)
-    inv["unknown"] = sorted(set(present) - set(names))
+    inv["unknown"] = sorted(set(present) - set(names) - {attempts.ABORTED})
+    inv["attempts"] = {}
+    for n in names:
+        rows = [{"attempt": r["attempt"], "status": "aborted", "reason": r["reason"], "logged_at": r["logged_at"]}
+                for r in attempts.aborted_attempts(sessions_dir, n)]
+        if n in inv["complete"]:
+            rec = json.loads((sessions_dir / n / "session.json").read_text())
+            rows.append({"attempt": rec.get("attempt", 0), "status": "complete", "reason": None,
+                         "logged_at": rec.get("end")})
+        elif n in inv["aborted"]:
+            rows.append({"attempt": len(rows), "status": "unfinished, not yet aborted", "reason": None,
+                         "logged_at": None})
+        if rows:
+            inv["attempts"][n] = rows
     return inv
 
 
@@ -92,7 +107,13 @@ def integrity(sessions_dir, schedule_dir, sched, complete):
             continue
         sdir = Path(sessions_dir) / name
         rec = json.loads((sdir / "session.json").read_text())
-        notes[name] = {"git_head": rec.get("git_head"), "start": rec.get("start"), "end": rec.get("end")}
+        notes[name] = {"git_head": rec.get("git_head"), "start": rec.get("start"), "end": rec.get("end"),
+                       "attempt": rec.get("attempt", 0)}
+        n_ab = len(attempts.aborted_attempts(sessions_dir, name))
+        if rec.get("attempt", 0) != n_ab:
+            problems.append(f"{name}: completed attempt {rec.get('attempt', 0)} but {n_ab} aborted attempts on record")
+        if n_ab > attempts.MAX_REDOS:
+            problems.append(f"{name}: {n_ab} aborted attempts exceed the cap of {attempts.MAX_REDOS} redos")
         if rec.get("git_dirty"):
             problems.append(f"{name}: run from a dirty tree ({len(rec['git_dirty'])} paths)")
         if rec.get("day") != e["day"]:
@@ -231,7 +252,15 @@ def markdown(res):
     L += ["## Sessions", "", f"- complete: {', '.join(inv['complete']) or 'none'}",
           f"- missing: {', '.join(inv['missing']) or 'none'}",
           f"- aborted (listed, not analyzed): {', '.join(inv['aborted']) or 'none'}",
-          f"- unknown directories: {', '.join(inv['unknown']) or 'none'}", ""]
+          f"- unknown directories: {', '.join(inv['unknown']) or 'none'}", "",
+          "Every attempt (§5.5; at most 2 redos, seeds = schedule seeds + attempt index):", ""]
+    redone = {n: r for n, r in inv["attempts"].items() if len(r) > 1 or r[0]["status"] != "complete"}
+    if not redone:
+        L += ["- every session completed at its first attempt", ""]
+    for n, rows in redone.items():
+        L += [f"- {n}: " + "; ".join(f"attempt {r['attempt']} {r['status']}" + (f" ({r['reason']})" if r["reason"] else "")
+                                     for r in rows)]
+    L += [""]
     integ = res["integrity"]
     L += ["## Integrity", "", f"- sealed key matches its hash: {integ['sealed_key_matches']}"]
     L += [f"- PROBLEM: {x}" for x in integ["problems"]] or ["- no problems found"]

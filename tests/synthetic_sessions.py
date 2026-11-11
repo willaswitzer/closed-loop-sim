@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from sim import schedule
+from sim import attempts, schedule
 
 DT = 0.02
 HOLD_TICKS = 25
@@ -72,13 +72,15 @@ def offline_npz(path, r2, rng, n_trials=15, bins_per_trial=40):
 
 
 def make(root, seed=0, slope=None, closed=None, offline=None, mu=0.3, trial_sd=0.3, session_sd=0.0,
-         clutch_p=None, skip=(), abort=(), tamper_fixed=None, rerun=None):
+         clutch_p=None, skip=(), abort=(), tamper_fixed=None, rerun=None, aborted=None):
     """Synthetic sessions under root/sessions and a schedule under root/schedule.
     slope: {"fixed", "adaptive"} -> log T slope per log10(1 + day); closed: {decoder: log T offset};
     offline: {decoder: R²}; clutch_p: {condition: per-tick clutch probability};
     skip: sessions not written; abort: sessions written without an end;
     tamper_fixed: a session whose fixed-decoder fingerprint differs from S1's;
-    rerun: (session, block_index) whose first attempt has > 20% excluded trials and is rerun."""
+    rerun: (session, block_index) whose first attempt has > 20% excluded trials and is rerun;
+    aborted: {session: [reason, ...]} earlier attempts aborted via sim/attempts.record_abort (each
+    holds an unreadable block log, so a test fails if the analysis opens it)."""
     root = Path(root)
     slope = slope or {"fixed": 0.0, "adaptive": 0.0}
     closed = closed or {"Wiener": 0.0, "Kalman": 0.0, "GRU": 0.0}
@@ -92,6 +94,12 @@ def make(root, seed=0, slope=None, closed=None, offline=None, mu=0.3, trial_sd=0
         name = e["session"]
         if name in skip:
             continue
+        prior = (aborted or {}).get(name, [])
+        for a_i, reason in enumerate(prior):
+            d = root / "sessions" / name
+            d.mkdir(parents=True)
+            (d / "03_block_XX.json").write_text("{not json: an aborted attempt's log must never be read")
+            attempts.record_abort(root / "sessions", name, a_i, reason)
         sdir = root / "sessions" / name
         sdir.mkdir(parents=True)
         n = sched["trials"]["h11a_block" if e["kind"] == "h11a" else "h11b_block"]
@@ -111,7 +119,7 @@ def make(root, seed=0, slope=None, closed=None, offline=None, mu=0.3, trial_sd=0
                 write_block(sdir / f"{label}_rerun", code, lt2, rng, i, clutch_p=clutch_p.get(cond, 0.0),
                             rerun_of=label)
         rec = {"session": name, "day": e["day"], "kind": e["kind"], "start": f"2026-11-{12 + j // 2:02d}T{10 + 3 * (j % 2):02d}:00:00",
-               "git_head": "synthetic", "git_dirty": [], "encoding_fingerprint": f"enc-day{e['day']}", "blocks": blocks}
+               "git_head": "synthetic", "git_dirty": [], "attempt": len(prior), "encoding_fingerprint": f"enc-day{e['day']}", "blocks": blocks}
         if e["kind"] == "h11a":
             rec["fixed_fingerprint"] = "fixed-S1" if name != tamper_fixed else "something-else"
             rec["adaptive_fingerprint"] = "fixed-S1" if name == "S1" else f"adaptive-{name}"

@@ -13,7 +13,7 @@ The pilot checks usability only: frame rate, latency, tracking dropouts, gain, t
    - `sim/quiet.py`: load < 1, no other heavy Python process, checked before and after the run;
    - commit `checks/latency_gate.json`.
    - If the gate fails, stop here and report.
-5. The runner changes listed in §6 are made and tested.
+5. The runner changes listed in §6 are made and tested (done 2026-11-11).
 
 ## 1. Parameters the pilot sets (and only these)
 
@@ -61,8 +61,8 @@ Each pilot session lasts about 35–40 min. Pilot sessions are at least 2 h apar
   - If the retry also fails, stop the pilot and report. Whether the clutch stays, changes or becomes a known limit is Willa's call.
 
 **Step 3. Practice and tuning, hand control (≈ 6–8 min)**
-- Run `python -m sim.runner pilot [--gain G --radius R --min-cutoff C --beta B]`.
-- It does the latency self-test (500 ticks), then 16-trial hand-control blocks.
+- Run `python -m sim.runner pilot --session P<n> --stage tune [--gain G --radius R --min-cutoff C --beta B --fist-ratio F]` once per tuning block.
+- Each run does the latency self-test (500 ticks), then one 16-trial hand-control block. The runner refuses a 5th tuning block in a pilot session.
 - After each block it prints only usability numbers, plus hand-control success and median acquisition time (hand blocks only).
 - Tuning rules:
   - Change one parameter at a time, at most 4 tuning blocks per session.
@@ -72,6 +72,8 @@ Each pilot session lasts about 35–40 min. Pilot sessions are at least 2 h apar
 - I practise the clutch here:
   - make a fist, re-centre the hand, open it;
   - the cursor must stay still while clutched.
+
+Steps 4–6 are one command, `python -m sim.runner pilot --session P<n> --stage main [same flags as the last tuning block]`. It records whether the parameters equal those of the session's last tuning block, and refuses to run without a tuning block or twice in one pilot session.
 
 **Step 4. Calibration (≈ 3 min)**
 - 60 outward trials, hand control, on day 0's encoding model, exactly as in a session.
@@ -88,9 +90,14 @@ Each pilot session lasts about 35–40 min. Pilot sessions are at least 2 h apar
   - later pilot sessions: one code is that stored decoder, the other this session's refit.
 - 60 s enforced rest between blocks. I may extend a rest to 3 min when arm fatigue is ≥ 6/10; extensions are logged.
 - **Clutch rule.** This instruction is frozen with the spec and read out the same way at every session: "Clutch when your hand nears the edge of your comfortable range or of the camera view; otherwise keep steering. Acquisition time includes clutch time."
-- Shown after each block: block duration, tracking loss, clutch fraction, latency.
-  - Never shown: success, acquisition time or path efficiency.
+- Shown after each block: tracking loss and latency only (safety).
+- Shown after all four blocks, pooled without condition labels: seconds per trial, clutch fraction and the blinded variance estimate (below).
+  - Never shown, per block or per code: success, acquisition time, path efficiency or bits/s. Block durations and clutch fractions are pooled too, since per code they would be performance proxies.
   - The H11b decoders are not run in closed loop at the pilot. Their day-0 closed-loop ranking is what C1/C2 test.
+
+**Blinded variance estimate (Willa 2026-11-11).** The pilot computes the pooled within-block SD of log acquisition time over the four coded blocks: each block's log times minus that block's own mean, pooled as √(Σ squared deviations / (N − 4)). Failures count at the timeout, and trials with > 10% tracking loss are left out, as in the analysis. Block means drop out, so no condition difference enters, and no per-condition outcome is printed or saved. The SD is saved in `usability.json` with its degrees of freedom.
+- Before the spec freeze, the power check is rerun with this SD (`python checks/power.py --stability <the main stage's usability.json>`). It uses the SD from the pilot session that meets the "done" criteria; if more than one pilot session ran with the final parameters, their SDs are pooled by degrees of freedom.
+- The pre-registered remedy if power for "adaptive stable" is below 80% is in the decision log (2026-11-11). The ±0.052 margin is fixed.
 
 **Step 7. After the session (≈ 3 min)**
 In the lab notebook, record:
@@ -130,7 +137,7 @@ In the lab notebook, record:
 
 The parameters are then committed (§3) and the spec freeze waits for Willa's OK.
 
-**Cap.** If the "done" criteria are not met after 3 pilot sessions, I stop and report the usability numbers to Willa. There is no 4th pilot session and no change to a non-pilot parameter without her OK.
+**Pilot 3 (Willa 2026-11-11).** If pilot session 3 still does not meet every "done" criterion, the pilot stops. I report which criteria failed, with their numbers, and make no further tuning change (of any parameter, pilot or not) and run no 4th pilot session without Willa's OK.
 
 ## 5. What the pilot does not do
 
@@ -138,15 +145,11 @@ The parameters are then committed (§3) and the spec freeze waits for Willa's OK
 - It does not compute closed-loop outcomes, compare decoders, or look at fixed vs adaptive performance.
 - It does not generate the session schedule. That happens at the freeze, after the pilot.
 
-## 6. Runner changes needed before the pilot (not yet made)
+## 6. Runner changes (made 2026-11-11, before any pilot)
 
-The pilot command today runs practice, calibration and one 24-trial Kalman block, with no rests. To match this protocol:
-1. Closed loop: 4 coded ABBA blocks with 60 s rests, plus the pilot fixed-decoder store and load in `pilot/fixed_decoder.pkl`.
-2. Usability: hand-control success and median acquisition time for hand blocks only, and rest jitter in `camera-check`.
-3. Fist clutch:
-   - a `--fist-ratio` flag;
-   - `checks/fist_check.py` split into tuning and acceptance sets, with the threshold rule of step 2.
-4. Fit timing of the three H11b decoders (not deployed, R² not printed).
-5. Unrelated to the pilot but found while writing the analysis: §5.5 says an aborted session is redone with a new seed. The runner cannot do this yet. A crash leaves `sessions/<name>/` without a complete `session.json`, and the redo's `mkdir(exist_ok=False)` fails.
-   - Proposal: move the attempt to `sessions/_aborted/<name>-<start>/` and derive a new seed from the schedule's.
-   - `analysis/final.py` already lists such directories as aborted or unknown and does not analyze them.
+1. `--stage tune|main`, `--session P1–P3` (no 4th pilot session), at most 4 tuning blocks; the main stage runs 4 coded ABBA blocks with 60 s rests (rest lengths logged) and the pilot fixed-decoder store `pilot/fixed_decoder.pkl` (`sim/pilot.py`).
+2. Usability: hand-control success and median acquisition time for hand blocks only (the function refuses decoder blocks); rest jitter in `camera-check`; pooled closed-loop numbers and the blinded SD.
+3. Fist clutch: `--fist-ratio`, passed to the tracker process; `checks/fist_check.py` with `--set tune|accept`, a `threshold` command implementing step 2's rule, and an `evaluate` that refuses unless the committed threshold equals the tuning set's.
+4. Fit timing of the three H11b decoders (not deployed, no R² computed).
+5. Fixed on the way: `--min-cutoff` and `--beta` never reached the one-euro filter (the filter was built with the defaults before the flags were applied). The filter is now built with the pilot's parameters.
+6. Aborted sessions (§5.5) for real sessions: `sim/attempts.py`, `python -m sim.runner abort`; see the decision log.

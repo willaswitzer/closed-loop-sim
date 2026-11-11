@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config, decoders, logio
+from . import attempts, config, decoders, logio
 from .loop import Block
 
 H11A_DECODER = "Kalman"      # J-7
@@ -27,6 +27,10 @@ FIT_FRACTION = 0.75          # J-14
 GRU_VAL_FRACTION = 0.2       # of the fit part
 REST_S = 60
 RERUN_EXCLUDED_FRAC = 0.20
+
+
+class SessionAborted(RuntimeError):
+    """A block ended without finishing (quit key): the session attempt is aborted (§5.5)."""
 
 
 def excluded_fraction(block):
@@ -66,14 +70,15 @@ def _calibration_trial_labels(block):
     return lab
 
 
-def run_session(entry, trials, env):
+def run_session(entry, trials, env, attempt=0):
+    """attempt: 0 for the first try; a redo after an abort uses the schedule's seeds + attempt."""
     name, day, kind = entry["session"], entry["day"], entry["kind"]
-    seeds = entry["seeds"]
+    seeds = attempts.seeds_for_attempt(entry["seeds"], attempt)
     out = env.out_dir / name
     out.mkdir(parents=True, exist_ok=False)
     enc = env.encoding_for_day(day)
     rec = {"session": name, "day": day, "kind": kind, "start": datetime.now().isoformat(timespec="seconds"),
-           "encoding_fingerprint": enc.fingerprint(), "blocks": []}
+           "attempt": int(attempt), "seeds": seeds, "encoding_fingerprint": enc.fingerprint(), "blocks": []}
     head, dirty = logio.git_state()
     rec["git_head"], rec["git_dirty"] = head, dirty
 
@@ -89,6 +94,8 @@ def run_session(entry, trials, env):
                               "n_ticks": b.meta["n_ticks"],
                               "compute_ms_p999": float(np.percentile(b.rows["compute_ms"], 99.9)) if b.rows["compute_ms"] else None,
                               "late_ms_max": float(1e3 * max(b.rows["late_s"])) if b.rows["late_s"] else None})
+        if b.meta.get("aborted"):
+            raise SessionAborted(f"block {label}: {b.meta['aborted']}")
         return b
 
     env.log(f"[{name}] practice")

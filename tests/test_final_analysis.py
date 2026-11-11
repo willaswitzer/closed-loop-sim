@@ -146,3 +146,24 @@ def test_frozen_defaults():
     assert abs(rules.DELTA - np.log(1.15) / np.log10(509)) < 1e-12
     assert final.SESSIONS_DIR.name == "sessions" and final.RESULTS_DIR.name == "results"
     guards.check_not_pilot(final.SESSIONS_DIR)
+
+
+def test_every_attempt_listed_with_reason_and_aborted_logs_never_read(tmp_path):
+    res, out = run(tmp_path, seed=14, aborted={"S3": ["automatic: SessionAborted: quit key", "fatigue"], "C1": ["power cut"]})
+    att = res["inventory"]["attempts"]
+    assert [(r["attempt"], r["status"], r["reason"]) for r in att["S3"]] == [
+        (0, "aborted", "automatic: SessionAborted: quit key"), (1, "aborted", "fatigue"), (2, "complete", None)]
+    assert att["C1"][0]["reason"] == "power cut" and att["C1"][1]["status"] == "complete"
+    assert res["inventory"]["unknown"] == [] and res["integrity"]["problems"] == []
+    assert "unblinded" in res                    # the analyzed attempts are the completed ones
+    md = (out / "report.md").read_text()
+    assert "S3: attempt 0 aborted (automatic: SessionAborted: quit key); attempt 1 aborted (fatigue); attempt 2 complete" in md
+
+
+def test_attempt_mismatch_flagged(tmp_path):
+    s, sc = ss.make(tmp_path / "syn", seed=15, aborted={"S2": ["crash"]})
+    rec = json.loads((s / "S2" / "session.json").read_text())
+    rec["attempt"] = 0
+    (s / "S2" / "session.json").write_text(json.dumps(rec))
+    res = final.run(s, sc, tmp_path / "out", unblind_now=False)
+    assert any("S2: completed attempt 0 but 1 aborted" in p for p in res["integrity"]["problems"])

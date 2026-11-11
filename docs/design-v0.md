@@ -299,3 +299,6 @@ Recorded in `docs/decision-log.md`. Items marked *(Willa)* are decided; the rest
 13. **Known-answer 3 (GLM recovery)**, revised after the stated criterion failed (pending Willa): rate recovery < 5% at 20 min, 1/√T shrinkage of the parameter error, and parameters < 5% at 80 min.
 14. **Known-answer 2 (J-19)**: 4 of 5 gates fail on day 0. Open decision (decision log).
 15. **J-7 / J-5** *(Willa)*: the in-loop Kalman (H11a's fixed and adaptive decoders, and H11b's Kalman) is the velocity Kalman; its J-5 selection searches the velocity state only. J-5 run 1 had selected the PVA state; that is superseded. The PVA Kalman is not in the loop.
+16. **Aborted sessions** (§5.5) *(Willa)*. The reason is logged before anything is read. Redo seeds = schedule seeds + attempt index. At most 2 redos per session. Every attempt and its reason is reported (decision log).
+17. **Power for "adaptive stable"** *(Willa)*. A blinded pilot SD feeds the power check before the freeze. If power is < 80%, trials per condition rise to the smallest number reaching 80%, up to a 30-min session. If the cap is not enough, the stability arm becomes descriptive. δ is fixed (decision log, pre-registered).
+18. **Pilot** (§6): procedure, stop rules and the 3-session cap in `docs/pilot-protocol.md`.

@@ -1,8 +1,9 @@
 """Real sessions, the pilot and the camera check (webcam + display).
 
     python -m sim.runner camera-check            # tracking fps, inference time, latency; no task
-    python -m sim.runner pilot [--gain G --radius R --min-cutoff C --beta B]
+    python -m sim.runner pilot --session P1 --stage tune|main [...]   # sim/pilot.py
     python -m sim.runner session                 # the next scheduled session
+    python -m sim.runner abort --session S3 --reason "..."   # a leftover attempt (§5.5)
 
 Session preflight (refuses to start otherwise):
   - the spec is frozen (config.FREEZE_COMMIT) and HEAD descends from it; the tree is clean;
@@ -15,8 +16,11 @@ Session preflight (refuses to start otherwise):
     process, recorded in session.json;
   - latency self-test: 500 real-time ticks with the camera running; p99.9 compute <= 20 ms and
     no tick late by more than 20 ms.
-The pilot writes to pilot/ (the analysis refuses to read it), uses day 0 only, prints only
-usability numbers (fps, latency, tracking loss, speed-clip ticks), never an outcome.
+Aborted attempts (§5.5, Willa 11-11; sim/attempts.py): an attempt that raises (quit key,
+crash, Ctrl-C) gets its reason written to abort.json and is moved to sessions/_aborted/
+before anything else; a leftover directory (power loss) is aborted with the `abort` command
+and a typed reason. A redo uses the schedule's seeds + the attempt index; at most 2 redos.
+The pilot (sim/pilot.py) writes to pilot/, uses day 0 only, and never shows a decoder outcome.
 """
 import argparse
 import json
@@ -27,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import build_encoding, config, data, guards, logio, schedule
+from . import attempts, build_encoding, config, data, guards, logio, schedule
 from .hands import CameraHand
 from .loop import Block, RealClock
 from .protocol import Env, run_session
@@ -104,8 +108,8 @@ def latency_selftest(enc, hand, targets, P, n_ticks=500):
 
 
 # ---------------------------------------------------------------- shared real-time setup
-def setup_camera(renderer, tracker):
-    hand = CameraHand(tracker)
+def setup_camera(renderer, tracker, params=config.TRACKING):
+    hand = CameraHand(tracker, params)
     while True:
         if renderer.message("Hold your hand at a comfortable centre position\nand press SPACE") == "quit":
             raise SystemExit("aborted at setup")
@@ -131,10 +135,21 @@ def rest(renderer):
 def cmd_camera_check(a):
     from .display import Renderer
     from .tracking import Tracker
+    from .pilot import JITTER_HOLD_S, jitter_sd
     tracker = Tracker("camera", a.camera).start()
     r = Renderer(config.TASK["workspace_half_cm"], fullscreen=False)
     try:
         hand = setup_camera(r, tracker)
+        r.message(f"Hold your hand still for {JITTER_HOLD_S:.0f} s\nPress SPACE to start")
+        still, n = [], 0
+        t_end = time.time() + JITTER_HOLD_S
+        while time.time() < t_end:
+            pos, v, ok, age, fist = hand.sample(n, None)
+            still.append(pos)
+            n += 1
+            r.draw(pos, ((0, 0), 1.0))
+            time.sleep(config.BIN)
+        jitter = jitter_sd(still)
         t_end = time.time() + a.seconds
         lost, n = 0, 0
         while time.time() < t_end:
@@ -147,73 +162,29 @@ def cmd_camera_check(a):
             if r.draw(pos, ((0, 0), 1.0)) == "quit":
                 break
             time.sleep(config.BIN)
-        print(json.dumps({**tracker.stats(), "tracking_lost_frac": lost / max(n, 1)}, indent=1))
+        print(json.dumps({**tracker.stats(), "tracking_lost_frac": lost / max(n, 1), "rest_jitter_sd_cm": jitter},
+                         indent=1))
     finally:
         tracker.stop()
         r.close()
 
 
 def cmd_pilot(a):
-    from .display import Renderer
-    from .tracking import Tracker
-    from .decoders import fit
-    guards.check_day(0)
-    tr = dict(config.TRACKING)
-    P = dict(config.TASK)
-    if a.gain is not None:
-        tr["gain_cm_per_unit"] = a.gain
-    if a.radius is not None:
-        P["target_radius_cm"] = P["center_radius_cm"] = a.radius
-    if a.min_cutoff is not None:
-        tr["one_euro_min_cutoff"] = a.min_cutoff
-    if a.beta is not None:
-        tr["one_euro_beta"] = a.beta
-    enc = build_encoding.load_for_day(0)
-    targets, dist = data.target_layout(0)
-    P["target_distance_cm"] = dist
-    out = PILOT / datetime.now().strftime("%Y%m%d-%H%M%S")
-    tracker = Tracker("camera", a.camera).start()
-    r = Renderer(P["workspace_half_cm"], fullscreen=not a.window)
-    try:
-        hand = setup_camera(r, tracker)
-        hand.p = tr
-        lat = latency_selftest(enc, hand, targets, P)
-        usability = {"latency_selftest": lat, "tracking": tr, "task": P, "blocks": {}}
-        seq = [("practice", "hand", 16), ("calibration", "hand", 60)]
-        cal = None
-        for label, mode, n in seq:
-            if r.message(f"Pilot: {label} ({n} trials)\nPress SPACE") == "quit":
-                return
-            b = Block(mode, enc, 1, hand, targets, P, n, 1, clock=RealClock(), renderer=r,
-                      meta={"pilot": True, "label": label}).run()
-            logio.save_block(b, out, label, {"pilot_params": {"tracking": tr}})
-            usability["blocks"][label] = _usability(b, enc)
-            cal = b if label == "calibration" else cal
-        A = cal.arrays()
-        dec = fit("Kalman", A["smoothed"], A["hand_vel"].astype(np.float32), A["hand_pos"], np.ones(len(A["tick"]), bool))
-        if r.message("Pilot: one closed-loop block (24 trials)\nPress SPACE") != "quit":
-            b = Block("decoder", enc, 2, hand, targets, P, 24, 2, decoder=dec, clock=RealClock(), renderer=r,
-                      meta={"pilot": True, "label": "closed_loop"}).run()
-            logio.save_block(b, out, "closed_loop", {"pilot_params": {"tracking": tr}})
-            usability["blocks"]["closed_loop"] = _usability(b, enc)
-        (out / "usability.json").write_text(json.dumps(usability, indent=1))
-        print(json.dumps(usability, indent=1))
-    finally:
-        tracker.stop()
-        r.close()
+    from .pilot import cmd_pilot as run_pilot
+    run_pilot(a)
 
 
-def _usability(b, enc):
-    """Usability numbers only (no outcome): duration, tracking loss, latency, speed clipping."""
-    A = b.arrays()
-    sp = np.hypot(*A["hand_vel"].T) if len(A["tick"]) else np.zeros(0)
-    return {"minutes": len(A["tick"]) * config.BIN / 60, "tracking_lost_frac": float(1 - A["tracked"].mean()),
-            "clutched_frac": float(A["clutched"].mean()),
-            "compute_ms_p999": float(np.percentile(A["compute_ms"], 99.9)),
-            "late_ms_max": float(1e3 * A["late_s"].max()),
-            "render_ms_p99": float(np.percentile(A["render_ms"], 99)),
-            "cam_age_ms_median": float(1e3 * np.median(A["cam_age_s"])),
-            "speed_clipped_frac": float((sp > enc.speed_clip).mean())}
+def check_no_leftover(sessions_dir, name):
+    d = Path(sessions_dir) / name
+    if d.exists():
+        raise SystemExit(f"{d} exists from an unfinished attempt; record why with\n"
+                         f"  python -m sim.runner abort --session {name} --reason \"...\"")
+
+
+def cmd_abort(a):
+    n = attempts.next_attempt(SESSIONS, a.session)
+    dest = attempts.record_abort(SESSIONS, a.session, n, a.reason, SESSIONS / "fixed_decoder.pkl")
+    print(f"attempt {n} of {a.session} aborted ({a.reason}); moved to {dest}. Commit it.")
 
 
 def cmd_session(a):
@@ -226,6 +197,8 @@ def cmd_session(a):
     entry = next_entry(sched, done)
     if a.expect and a.expect != entry["session"]:
         raise SystemExit(f"the next session is {entry['session']}, not {a.expect}")
+    check_no_leftover(SESSIONS, entry["session"])
+    attempt = attempts.next_attempt(SESSIONS, entry["session"])
     guards.check_day(entry["day"])
     from . import quiet
     q = quiet.check()
@@ -254,7 +227,14 @@ def cmd_session(a):
                   RealClock, renderer=r, rest=rest(r))
         if r.message(f"Session {entry['session']}\nPress SPACE to begin") == "quit":
             return
-        rec = run_session(entry, sched["trials"], env)
+        try:
+            rec = run_session(entry, sched["trials"], env, attempt=attempt)
+        except BaseException as e:            # quit key, crash, Ctrl-C: reason first, then move aside
+            if (SESSIONS / entry["session"]).exists():
+                dest = attempts.record_abort(SESSIONS, entry["session"], attempt,
+                                             f"automatic: {type(e).__name__}: {e}", SESSIONS / "fixed_decoder.pkl")
+                print(f"attempt {attempt} aborted and moved to {dest}; commit it")
+            raise
         rec["latency_selftest"] = lat
         rec["quiet_check"] = q
         (SESSIONS / entry["session"] / "session.json").write_text(json.dumps(rec, indent=1))
@@ -272,15 +252,20 @@ def main():
     c.add_argument("--seconds", type=float, default=30)
     c.add_argument("--camera", type=int, default=0)
     p = sub.add_parser("pilot")
-    for k in ("gain", "radius", "min-cutoff", "beta"):
+    p.add_argument("--session", choices=["P1", "P2", "P3"], required=True)
+    p.add_argument("--stage", choices=["tune", "main"], required=True)
+    for k in ("gain", "radius", "min-cutoff", "beta", "fist-ratio"):
         p.add_argument(f"--{k}", type=float)
     p.add_argument("--camera", type=int, default=0)
     p.add_argument("--window", action="store_true")
     s = sub.add_parser("session")
     s.add_argument("--expect", help="refuse unless this is the next scheduled session")
     s.add_argument("--camera", type=int, default=0)
+    ab = sub.add_parser("abort")
+    ab.add_argument("--session", required=True)
+    ab.add_argument("--reason", required=True)
     a = ap.parse_args()
-    {"camera-check": cmd_camera_check, "pilot": cmd_pilot, "session": cmd_session}[a.cmd](a)
+    {"camera-check": cmd_camera_check, "pilot": cmd_pilot, "session": cmd_session, "abort": cmd_abort}[a.cmd](a)
 
 
 if __name__ == "__main__":

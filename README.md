@@ -23,8 +23,7 @@ This repo only reads `~/motor-decoding` (its NWB files and frozen specs). It nev
 - Step 2 (build and dry-run tests) in progress. Open before the pilot:
   - J-19 option (c), one round: rebuild with position/acceleration terms and re-check all gates once (after motor-decoding's E run); then J-5 selection and the J-16 power check on the final model;
   - the latency gate, right before the pilot on a quiet machine;
-  - the runner changes listed in `docs/pilot-protocol.md` §6.
-- Pilot protocol (step 3) drafted: `docs/pilot-protocol.md` (for Willa's review).
+- Pilot protocol (step 3): `docs/pilot-protocol.md`; the pilot command implements it (`sim/pilot.py`). Aborted-session redos: `sim/attempts.py`.
 - Analysis of the 10 sessions written and tested on synthetic sessions only (`analysis/final.py`, `tests/test_final_analysis.py`); frozen with the spec.
 - Later recording days stay blind until E's monkey-M verdicts are committed (J-0).
 

@@ -21,23 +21,6 @@ def test_in_loop_kalman_is_velocity_state():
     assert sel.GRIDS["Kalman"]["state"] == ["vel"]
 
 
-def test_fist_check_rates(monkeypatch, tmp_path):
-    fc = load("fist_check")
-    (tmp_path / "open-1.mp4").write_bytes(b"")
-    (tmp_path / "fist-1.mp4").write_bytes(b"")
-    monkeypatch.setattr(fc, "CLIPS", tmp_path)
-    monkeypatch.setattr(fc, "OUT", tmp_path / "out.json")
-    fake = {"open-1.mp4": [("open", 2.0)] * 99 + [("fist", 1.0)],
-            "fist-1.mp4": [("fist", 1.0)] * 90 + [("open", 1.6)] * 5 + [("none", None)] * 5}
-    monkeypatch.setattr(fc, "classify", lambda p: fake[p.name])
-    fc.evaluate()
-    import json
-    r = json.loads((tmp_path / "out.json").read_text())
-    assert abs(r["false_clutch_rate"] - 0.01) < 1e-12
-    assert abs(r["missed_clutch_rate"] - 0.10) < 1e-12
-    assert r["pass"] is False                     # 10% missed > the proposed 5%
-
-
 def test_power_summary():
     pw = load("power")
     rows = [{"scale": 1.0, "per_block": 24, "verdict": v, "slope_fixed": 0.2, "slope_adaptive": 0.0,

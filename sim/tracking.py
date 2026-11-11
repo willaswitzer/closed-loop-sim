@@ -41,7 +41,7 @@ def check_model(path=MODEL):
         raise RuntimeError(f"{path}: sha256 {h} != {MODEL_SHA256}; download {MODEL_URL}")
 
 
-def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path, ready):
+def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path, ready, fist_threshold=FIST_RATIO):
     import cv2
     import mediapipe as mp_
     import numpy as np
@@ -85,7 +85,7 @@ def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path
             hl = res.hand_landmarks[0]
             lm = hl[landmark]
             ok, x, y = 1.0, float(lm.x), float(lm.y)
-            fist = float(fist_ratio([(p.x, p.y) for p in hl]) < FIST_RATIO)
+            fist = float(fist_ratio([(p.x, p.y) for p in hl]) < fist_threshold)
         if t_prev is not None:
             fps = 0.9 * fps + 0.1 / max(t_cap - t_prev, 1e-6) if fps else 1 / max(t_cap - t_prev, 1e-6)
         t_prev = t_cap
@@ -100,7 +100,8 @@ def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path
 class Tracker:
     """Start/stop the tracker process; latest() returns (seq, t_capture, (x, y), ok, fist)."""
 
-    def __init__(self, source="camera", camera_index=0, landmark=config.TRACKING["landmark"]):
+    def __init__(self, source="camera", camera_index=0, landmark=config.TRACKING["landmark"],
+                 fist_threshold=config.TRACKING["fist_ratio"]):
         check_model()
         ctx = mp.get_context("spawn")
         self.lock = ctx.Lock()
@@ -109,7 +110,7 @@ class Tracker:
         self.ready = ctx.Event()
         self.proc = ctx.Process(target=_tracker_main, daemon=True,
                                 args=(self.shared, self.lock, self.stop_ev, source, camera_index,
-                                      landmark, str(MODEL), self.ready))
+                                      landmark, str(MODEL), self.ready, float(fist_threshold)))
 
     def start(self, timeout=30):
         self.proc.start()
