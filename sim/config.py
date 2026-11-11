@@ -1,0 +1,45 @@
+"""Fixed constants of Experiment J. Values marked PILOT are set at the pilot, then frozen."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MD_ROOT = Path.home() / "motor-decoding"          # read-only
+MD_DATA = MD_ROOT / "data" / "sub-M"
+MD_CACHE = MD_ROOT / "data" / "cache"              # read-only (bit-identity test only)
+CACHE = ROOT / "data" / "cache"                    # this repo's own cache (gitignored)
+
+BIN = 0.02                 # s; one simulator tick
+SMOOTH_SD_BINS = 2.5       # decoder input smoothing (Experiment A / E)
+MIN_RATE_HZ = 0.5          # E's channel filter on day 0's training block
+
+# Recording days (days since 2014-02-03) -> monkey M center-out session date (J-12)
+DAY0 = 0
+RECORDING_DAYS = {0: "20140203", 14: "20140217", 32: "20140307", 144: "20140627",
+                  303: "20141203", 463: "20150512", 508: "20150626"}
+
+# J-0: sessions after day 0 may be read only once E's monkey-M verdicts are committed in
+# motor-decoding. Set to that commit's hash (Willa's OK) to unlock; None keeps day 0 only.
+E_REPORTED_COMMIT = None
+
+# Spec freeze (step 4). None: real sessions refuse to start.
+FREEZE_COMMIT = None
+
+# Task (J-10). PILOT values are placeholders until the pilot sets them.
+TASK = {
+    "n_targets": 8,
+    "target_distance_cm": None,   # read from day 0's trials table (sim.data.target_layout)
+    "target_radius_cm": 1.5,      # PILOT
+    "center_radius_cm": 1.5,      # PILOT
+    "center_hold_s": 0.3,
+    "target_hold_s": 0.5,
+    "timeout_s": 10.0,
+    "workspace_half_cm": 14.0,    # cursor is clamped to +-this on each axis
+}
+TRACKING = {
+    "landmark": 5,                # J-2: index-finger MCP
+    "gain_cm_per_unit": 30.0,     # PILOT: normalized image units -> cm
+    "one_euro_min_cutoff": 1.0,   # PILOT
+    "one_euro_beta": 0.05,        # PILOT
+    "loss_timeout_s": 0.2,        # no landmark for > 200 ms = tracking loss
+    "fist_ratio": 1.3,            # PILOT; J-20 clutch threshold (sim/tracking.py fist_ratio)
+}
+LATENCY_GATE_MS = 20.0

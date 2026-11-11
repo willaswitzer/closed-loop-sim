@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+scratch/
+schedule/key-sealed.json
+*.pyc
+models/mediapipe/*.task
+models/encoding/

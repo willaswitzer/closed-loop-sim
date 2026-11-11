@@ -1,0 +1,161 @@
+"""One session (design §5.4), the same code for real sessions and dry runs.
+
+  practice     16 outward trials, hand control (cursor = hand), not analyzed
+  calibration  60 outward trials, hand control, on the day's encoding model: the decoders'
+               training data (observation block)
+  fit          h11a: the adaptive Kalman is refit on the whole calibration block; S1's fit is
+               also stored as the fixed decoder, which S2-S8 load unchanged.
+               h11b: Wiener, Kalman and GRU are fit on the first 75% of the calibration
+               block (the GRU early-stops on the last fifth of that 75%); their offline R²
+               on the last 25% is recorded; the deployed decoder is that same model.
+  blocks       closed-loop blocks in the schedule's code order, rest between blocks
+Logs carry the block CODE only, never the condition (J-15).
+"""
+import json
+import pickle
+import time
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+from . import config, decoders, logio
+from .loop import Block
+
+H11A_DECODER = "Kalman"      # J-7
+FIT_FRACTION = 0.75          # J-14
+GRU_VAL_FRACTION = 0.2       # of the fit part
+REST_S = 60
+RERUN_EXCLUDED_FRAC = 0.20
+
+
+def excluded_fraction(block):
+    """Fraction of the block's outward trials with tracking lost on > 10% of their ticks
+    (the exclusion rule only; no outcome is computed)."""
+    tracked = np.asarray(block.rows["tracked"], bool)
+    trials = block.task.trials
+    if not trials:
+        return 0.0
+    bad = sum(1 - tracked[t.onset_tick:t.end_tick + 1].mean() > 0.10 for t in trials)
+    return bad / len(trials)
+
+
+class Env:
+    """What differs between a real session and a dry run."""
+
+    def __init__(self, encoding_for_day, hand_factory, out_dir, fixed_store, resolve,
+                 targets, task_params, clock_factory, renderer=None, rest=None, log=print):
+        self.encoding_for_day = encoding_for_day      # day -> EncodingModel
+        self.hand_factory = hand_factory              # (session, block_name) -> hand source
+        self.out_dir = Path(out_dir)
+        self.fixed_store = Path(fixed_store)          # where S1 stores the fixed decoder
+        self.resolve = resolve                        # (session, code) -> condition / decoder
+        self.targets, self.task_params = targets, task_params
+        self.clock_factory = clock_factory
+        self.renderer = renderer
+        self.rest = rest or (lambda s: None)
+        self.log = log
+
+
+def _calibration_trial_labels(block):
+    """Per tick: the index of the outward trial in progress or last started (-1 before the first)."""
+    lab = np.full(len(block.rows["tick"]), -1, dtype=np.int32)
+    for t, e, info in block.task.events:
+        if e == "target_on" and t + 1 < len(lab):
+            lab[t + 1:] = info["trial"]
+    return lab
+
+
+def run_session(entry, trials, env):
+    name, day, kind = entry["session"], entry["day"], entry["kind"]
+    seeds = entry["seeds"]
+    out = env.out_dir / name
+    out.mkdir(parents=True, exist_ok=False)
+    enc = env.encoding_for_day(day)
+    rec = {"session": name, "day": day, "kind": kind, "start": datetime.now().isoformat(timespec="seconds"),
+           "encoding_fingerprint": enc.fingerprint(), "blocks": []}
+    head, dirty = logio.git_state()
+    rec["git_head"], rec["git_dirty"] = head, dirty
+
+    def run_block(label, mode, n, enc_seed, task_seed, decoder=None, extra=None):
+        if env.renderer is not None:
+            env.renderer.status = extra.get("code", "") if extra else label
+        b = Block(mode, enc, enc_seed, env.hand_factory(name, label), env.targets, env.task_params, n,
+                  task_seed, decoder=decoder, clock=env.clock_factory(), renderer=env.renderer,
+                  meta={"session": name, "day": day, "label": label})
+        b.run()
+        logio.save_block(b, out, label, extra)
+        rec["blocks"].append({"label": label, **(extra or {}), "completed": b.meta["completed"],
+                              "n_ticks": b.meta["n_ticks"],
+                              "compute_ms_p999": float(np.percentile(b.rows["compute_ms"], 99.9)) if b.rows["compute_ms"] else None,
+                              "late_ms_max": float(1e3 * max(b.rows["late_s"])) if b.rows["late_s"] else None})
+        return b
+
+    env.log(f"[{name}] practice")
+    run_block("00_practice", "hand", trials["practice"], seeds["practice"], seeds["tasks"][0])
+    env.log(f"[{name}] calibration")
+    cal = run_block("01_calibration", "hand", trials["calibration"], seeds["calibration"], seeds["tasks"][1])
+    A = cal.arrays()
+    X, y, pos = A["smoothed"].astype(np.float32), A["hand_vel"].astype(np.float32), A["hand_pos"]
+    T = len(X)
+
+    env.log(f"[{name}] fit")
+    if kind == "h11a":
+        adaptive = decoders.fit(H11A_DECODER, X, y, pos, np.ones(T, bool))
+        if name == "S1":
+            if env.fixed_store.exists():
+                raise FileExistsError(f"{env.fixed_store} exists: the fixed decoder is calibrated once, in S1")
+            with open(env.fixed_store, "wb") as f:
+                pickle.dump({"model": adaptive.model, "keep": adaptive.keep, "fingerprint": adaptive.fingerprint(),
+                             "session": name}, f)
+        with open(env.fixed_store, "rb") as f:
+            st = pickle.load(f)
+        fixed = decoders.ONLINE[H11A_DECODER](st["model"], st["keep"])
+        assert fixed.fingerprint() == st["fingerprint"]
+        pool = {"fixed": fixed, "adaptive": adaptive}
+        rec["fixed_fingerprint"], rec["adaptive_fingerprint"] = fixed.fingerprint(), adaptive.fingerprint()
+    else:
+        n_fit = int(FIT_FRACTION * T)
+        fit_mask = np.zeros(T, bool)
+        fit_mask[:n_fit] = True
+        n_val = int(GRU_VAL_FRACTION * n_fit)
+        gru_train = np.zeros(T, bool)
+        gru_train[:n_fit - n_val] = True
+        gru_val = np.zeros(T, bool)
+        gru_val[n_fit - n_val:n_fit] = True
+        held = ~fit_mask
+        labels = _calibration_trial_labels(cal)
+        pool, off = {}, {"y_true": y[held], "trial_of_bin": labels[held]}
+        for kind_d in decoders.HYPER:
+            if kind_d == "GRU":
+                h = dict(decoders.HYPER["GRU"], seed=int(seeds["fit"] % 1000) + 1)
+                d = decoders.fit("GRU", X, y, pos, gru_train, gru_val, hyper=h)
+            else:
+                d = decoders.fit(kind_d, X, y, pos, fit_mask)
+            pred = decoders.batch_predict(d, X)[held]
+            off[f"y_pred_{kind_d}"] = pred
+            rec.setdefault("decoder_fingerprints", {})[kind_d] = d.fingerprint()
+            pool[kind_d] = d
+        np.savez_compressed(out / "02_offline.npz", **off)
+
+    n = trials["h11a_block"] if kind == "h11a" else trials["h11b_block"]
+    reruns = []
+    for i, code in enumerate(entry["blocks"]):
+        if i:
+            env.rest(REST_S)
+        cond = env.resolve(name, code)
+        env.log(f"[{name}] block {i + 1}/{len(entry['blocks'])}: {code}")
+        label = f"{i + 3:02d}_block_{code}"
+        b = run_block(label, "decoder", n, seeds["blocks"][i], seeds["tasks"][2 + i],
+                      decoder=pool[cond], extra={"code": code, "block_index": i})
+        if excluded_fraction(b) > RERUN_EXCLUDED_FRAC:
+            reruns.append((i, code, label, cond))
+    # design §5.5: a block with > 20% of its trials excluded is rerun once, at the end
+    for i, code, label, cond in reruns:
+        env.rest(REST_S)
+        env.log(f"[{name}] rerun of block {i + 1}: {code}")
+        run_block(f"{label}_rerun", "decoder", n, seeds["blocks"][i] + 1, seeds["tasks"][2 + i] + 1,
+                  decoder=pool[cond], extra={"code": code, "block_index": i, "rerun_of": label})
+    rec["end"] = datetime.now().isoformat(timespec="seconds")
+    (out / "session.json").write_text(json.dumps(rec, indent=1))
+    return rec

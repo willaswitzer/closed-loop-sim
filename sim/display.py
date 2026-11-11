@@ -1,0 +1,57 @@
+"""pygame renderer: center/outer target, cursor, a status line (condition CODE only, never
+the condition). Escape returns "quit". Headless tests use SDL_VIDEODRIVER=dummy."""
+import os
+
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+import pygame  # noqa: E402
+
+BG, TARGET, CURSOR, TEXT = (20, 20, 24), (60, 160, 90), (240, 240, 240), (150, 150, 160)
+
+
+class Renderer:
+    def __init__(self, workspace_half_cm, fullscreen=True, size=(1000, 1000)):
+        pygame.init()
+        flags = pygame.FULLSCREEN if fullscreen else 0
+        self.screen = pygame.display.set_mode((0, 0) if fullscreen else size, flags)
+        w, h = self.screen.get_size()
+        self.scale = 0.48 * min(w, h) / workspace_half_cm      # px per cm
+        self.cx, self.cy = w // 2, h // 2
+        self.font = pygame.font.SysFont(None, 28)
+        self.status = ""
+
+    def _px(self, xy):
+        return int(self.cx + xy[0] * self.scale), int(self.cy - xy[1] * self.scale)
+
+    def draw(self, cursor, target, task=None):
+        for ev in pygame.event.get():
+            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+                return "quit"
+        self.screen.fill(BG)
+        (tx, ty), r = target
+        pygame.draw.circle(self.screen, TARGET, self._px((tx, ty)), max(2, int(r * self.scale)))
+        pygame.draw.circle(self.screen, CURSOR, self._px(cursor), max(3, int(0.5 * self.scale)))
+        if self.status:
+            self.screen.blit(self.font.render(self.status, True, TEXT), (20, 20))
+        pygame.display.flip()
+        return None
+
+    def message(self, text, wait_key=True):
+        """Full-screen message; with wait_key, blocks until space (returns 'quit' on escape)."""
+        while True:
+            self.screen.fill(BG)
+            for i, line in enumerate(text.split("\n")):
+                img = self.font.render(line, True, CURSOR)
+                self.screen.blit(img, (self.cx - img.get_width() // 2, self.cy - 60 + 34 * i))
+            pygame.display.flip()
+            if not wait_key:
+                return None
+            for ev in pygame.event.get():
+                if ev.type == pygame.KEYDOWN:
+                    if ev.key == pygame.K_ESCAPE:
+                        return "quit"
+                    if ev.key == pygame.K_SPACE:
+                        return None
+            pygame.time.wait(20)
+
+    def close(self):
+        pygame.quit()

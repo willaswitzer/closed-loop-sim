@@ -1,0 +1,113 @@
+"""Outcomes and verdicts from a sessions directory (real: sessions/; dry run: scratch/.../sessions).
+
+    python -m analysis.report --sessions sessions --schedule schedule --unblind
+
+Without --unblind only blinded, per-code block summaries are produced. pilot/ is refused.
+A block rerun under §5.5 replaces its first attempt (both stay in the logs).
+"""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from analysis import outcomes, rules
+from sim import guards, logio, schedule
+
+
+def session_blocks(sdir):
+    guards.check_not_pilot(sdir)
+    blocks = {}
+    for p in sorted(Path(sdir).glob("*_block_*.json")):
+        doc, arrays = logio.load_block(p)
+        rows = outcomes.trial_outcomes(doc, arrays)
+        blocks[p.stem] = {"code": doc["meta"]["code"], "rerun_of": doc["meta"].get("rerun_of"), "rows": rows}
+    for name, b in list(blocks.items()):
+        if b["rerun_of"]:
+            blocks.pop(b["rerun_of"], None)
+    return blocks
+
+
+def logt(rows):
+    return np.log([r["acq_time_s"] for r in rows if not r["excluded"]])
+
+
+def blinded(sessions_dir):
+    out = {}
+    for sdir in sorted(Path(sessions_dir).iterdir()):
+        if sdir.is_dir():
+            out[sdir.name] = {k: {"code": b["code"], **outcomes.block_summary(b["rows"])}
+                              for k, b in session_blocks(sdir).items()}
+    return out
+
+
+def unblinded(sessions_dir, schedule_dir, n_boot=rules.N_BOOT):
+    sched = schedule.load(schedule_dir)
+    res = {"per_session": {}}
+    fixed, adaptive, days = [], [], []
+    s1 = s8 = None
+    off, closed = {}, {}
+    for e in sched["sessions"]:
+        sdir = Path(sessions_dir) / e["session"]
+        if not (sdir / "session.json").exists():
+            continue
+        blocks = session_blocks(sdir)
+        by_cond = {}
+        for b in blocks.values():
+            cond = schedule.condition_of(e["session"], b["code"], schedule_dir)
+            by_cond.setdefault(cond, []).extend(b["rows"])
+        res["per_session"][e["session"]] = {"day": e["day"],
+                                            **{c: outcomes.block_summary(r) for c, r in by_cond.items()}}
+        if e["kind"] == "h11a":
+            if e["session"] == "S8":
+                s8 = by_cond
+                continue
+            if e["session"] == "S1":
+                s1 = by_cond
+            days.append(e["day"])
+            fixed.append(logt(by_cond["fixed"]))
+            adaptive.append(logt(by_cond["adaptive"]))
+        else:
+            z = np.load(sdir / "02_offline.npz")
+            for d in ("Wiener", "Kalman", "GRU"):
+                off.setdefault(d, []).append((z["y_true"], z[f"y_pred_{d}"], z["trial_of_bin"]))
+                closed.setdefault(d, []).append(logt(by_cond[d]))
+    if len(days) == 7:
+        res["H11a"] = rules.h11a(days, fixed, adaptive, n_boot=n_boot)
+        if s8 is not None:
+            res["H11a"]["learning_check"] = {c: rules.learning_check(logt(s1[c]), logt(s8[c]))
+                                             for c in ("fixed", "adaptive")}
+    if len(off.get("Wiener", [])) == 2:
+        res["H11b"] = rules.h11b(off, closed, n_boot=n_boot)
+    return res
+
+
+def _jsonable(o):
+    if isinstance(o, dict):
+        return {str(k): _jsonable(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_jsonable(v) for v in o]
+    if isinstance(o, (np.bool_,)):
+        return bool(o)
+    if isinstance(o, (np.floating, np.integer)):
+        return o.item()
+    return o
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sessions", required=True)
+    ap.add_argument("--schedule", required=True)
+    ap.add_argument("--unblind", action="store_true")
+    ap.add_argument("--out")
+    a = ap.parse_args()
+    guards.install_write_guard()
+    res = unblinded(a.sessions, a.schedule) if a.unblind else blinded(a.sessions)
+    text = json.dumps(_jsonable(res), indent=1)
+    if a.out:
+        Path(a.out).write_text(text)
+    print(text)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,166 @@
+"""Decoders in the loop: fit with motor-decoding's vendored code, run one step per tick.
+
+Every online class reproduces its vendored batch `predict` exactly (tests/test_decoders.py),
+so the model whose offline R² is scored is the model that runs in the loop (J-14).
+Inputs are the causally smoothed pooled counts; channels below 0.5 Hz in the calibration
+block's training part are dropped, as Experiments A and E do.
+"""
+import hashlib
+
+import numpy as np
+import torch
+from torch import nn
+
+from . import config
+from vendor.motor_decoding.decoders import KalmanDecoder, WienerDecoder, active_units
+from vendor.motor_decoding.decoders.linear import VEL_COLS
+from vendor.motor_decoding.decoders.rnn import GRUDecoder
+
+# J-5: placeholders until the dry-run selection (sim/select_hyper.py) fixes them before the freeze.
+HYPER = {
+    "Wiener": {"n_lags": 10, "alpha": 1e3},
+    "Kalman": {"lag": 0, "q_scale": 1.0, "r_shrink": 0.5, "state": "pva"},
+    "GRU": {"hidden": 128, "seed": 1},
+}
+
+
+class OnlineSmoother:
+    """Causal half-Gaussian smoothing, one bin at a time (= decoders.causal_gaussian_smooth)."""
+
+    def __init__(self, n, sd=config.SMOOTH_SD_BINS):
+        L = int(np.ceil(4 * sd))
+        k = np.exp(-0.5 * (np.arange(L + 1) / sd) ** 2)
+        self.k = (k / k.sum()).astype(np.float64)
+        self.buf = np.zeros((L + 1, n), dtype=np.float32)
+
+    def step(self, x):
+        self.buf[1:] = self.buf[:-1]
+        self.buf[0] = x
+        out = np.zeros(self.buf.shape[1], dtype=np.float32)
+        for w, row in zip(self.k, self.buf):     # same accumulation order as the batch version
+            out += w * row
+        return out
+
+
+class Online:
+    """Base: wraps a fitted decoder and the channel mask it reads."""
+    kind = None
+
+    def __init__(self, model, keep):
+        self.model, self.keep = model, np.asarray(keep, bool)
+        self.reset()
+
+    def reset(self):
+        pass
+
+    def fingerprint(self):
+        h = hashlib.sha256(self.kind.encode())
+        h.update(self.keep.tobytes())
+        for a in self._arrays():
+            h.update(np.ascontiguousarray(a).tobytes())
+        return h.hexdigest()[:16]
+
+
+class OnlineWiener(Online):
+    kind = "Wiener"
+
+    def reset(self):
+        m = self.model
+        self.buf = np.zeros((m.n_lags, int(self.keep.sum())), dtype=np.float32)
+
+    def step(self, x):
+        m = self.model
+        self.buf[1:] = self.buf[:-1]
+        self.buf[0] = x[self.keep]
+        z = ((self.buf.reshape(-1) - m.scaler.mu) / m.scaler.sd).astype(np.float32)
+        return z @ m.W + m.y_mean
+
+    def _arrays(self):
+        m = self.model
+        return [m.W, m.scaler.mu, m.scaler.sd, m.y_mean]
+
+
+class OnlineKalman(Online):
+    kind = "Kalman"
+
+    def reset(self):
+        m = self.model
+        self.x = np.zeros(m.M.shape[0])
+        self.delay = np.zeros((m.lag + 1, int(self.keep.sum())), dtype=np.float32)
+
+    def step(self, x):
+        m = self.model
+        self.delay[1:] = self.delay[:-1]
+        self.delay[0] = x[self.keep]
+        z = ((self.delay[m.lag] - m.scaler.mu) / m.scaler.sd).astype(np.float32).astype(np.float64)
+        self.x = m.M @ self.x + m.K @ z
+        return (self.x + m.s_mean)[VEL_COLS[m.state]].astype(np.float32)
+
+    def _arrays(self):
+        m = self.model
+        return [m.M, m.K, m.s_mean, m.scaler.mu, m.scaler.sd]
+
+
+class OnlineGRU(Online):
+    kind = "GRU"
+
+    def reset(self):
+        m = self.model
+        net = m.net.eval()
+        self.cells = []
+        for k in range(m.n_layers):
+            n_in = m.hidden if k else int(self.keep.sum())
+            c = nn.GRUCell(n_in, m.hidden)
+            for p in ["weight_ih", "weight_hh", "bias_ih", "bias_hh"]:
+                getattr(c, p).data.copy_(getattr(net.gru, f"{p}_l{k}").data)
+            self.cells.append(c.eval())
+        self.h = [torch.zeros(1, m.hidden) for _ in self.cells]
+        self.mu = torch.from_numpy(m.x_mu.astype(np.float32))
+        self.sd = torch.from_numpy(m.x_sd.astype(np.float32))
+
+    @torch.no_grad()
+    def step(self, x):
+        m = self.model
+        z = ((torch.from_numpy(x[self.keep].astype(np.float32)) - self.mu) / self.sd)[None]
+        for k, c in enumerate(self.cells):
+            self.h[k] = c(z, self.h[k])
+            z = self.h[k]
+        out = m.net.out(z)[0].numpy()
+        return (out * m.y_sd + m.y_mu).astype(np.float32)
+
+    def _arrays(self):
+        return [p.detach().numpy() for p in self.model.net.parameters()]
+
+
+ONLINE = {"Wiener": OnlineWiener, "Kalman": OnlineKalman, "GRU": OnlineGRU}
+
+
+def fit(kind, X, y, position, fit_mask, val_mask=None, hyper=None):
+    """Fit one decoder on calibration data and return its online wrapper.
+    X [T, C] smoothed counts; y [T, 2] hand velocity (cm/s); position [T, 2] hand position
+    (cm; Kalman pva); fit_mask: training bins; val_mask: GRU early-stopping bins."""
+    h = dict(HYPER[kind] if hyper is None else hyper)
+    keep = active_units(X, fit_mask, config.BIN, config.MIN_RATE_HZ)
+    Xk = X[:, keep]
+    if kind == "Wiener":
+        model = WienerDecoder(**h).fit(Xk, y, fit_mask)
+    elif kind == "Kalman":
+        model = KalmanDecoder(**h).fit(Xk, y, fit_mask, position=position, bin_size=config.BIN)
+    elif kind == "GRU":
+        torch.set_num_threads(max(1, torch.get_num_threads()))
+        model = GRUDecoder(**h).fit(Xk, y, fit_mask, val_mask)
+    else:
+        raise ValueError(kind)
+    return ONLINE[kind](model, keep)
+
+
+def r2(y_true, y_pred):
+    """Mean over the two axes of R² (Experiment A's definition)."""
+    sse = ((y_true - y_pred) ** 2).sum(0)
+    sst = ((y_true - y_true.mean(0)) ** 2).sum(0)
+    return float((1 - sse / sst).mean())
+
+
+def batch_predict(online, X):
+    """The vendored batch prediction for the channels the online decoder reads."""
+    return online.model.predict(X[:, online.keep])
