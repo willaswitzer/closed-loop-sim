@@ -19,4 +19,32 @@ This repo only reads `~/motor-decoding` (its NWB files and frozen specs). It nev
 
 ## Status
 
-- 2026-11-11: design v0 drafted and choices made (`docs/design-v0.md`). Build and dry-run tests in progress. No pilot or session has been run.
+- 2026-11-11: design v0 drafted and choices made (`docs/design-v0.md`; amendments in its §11; decisions in `docs/decision-log.md`). No pilot or session has been run.
+- Step 2 (build and dry-run tests) in progress: 73 tests pass. Open before the freeze:
+  - the J-19 encoding-model check fails 4 of 5 gates on day 0 (`checks/encoding_known_answer.json`); decision pending;
+  - the latency gate and the J-16 power check (scripts ready; they run after motor-decoding's E run);
+  - the fist-detection check (clips recorded at the pilot) and its acceptance threshold;
+  - the revised GLM-recovery criterion (pending OK).
+- Later recording days stay blind until E's monkey-M verdicts are committed (J-0).
+
+## Layout
+
+```
+sim/          simulator: data (read-only loader), encoding, decoders, task, loop, hands, tracking,
+              display, schedule, protocol, dryrun, runner, build_encoding, guards, config
+analysis/     outcomes, decision rules, report
+checks/       known-answer checks and pre-freeze runs, each writing a committed JSON
+models/       encoding/day<d>.npz + manifest (committed); mediapipe/ (downloaded, hash-checked)
+vendor/       motor-decoding code, byte-identical to a pinned commit (PROVENANCE.md)
+tests/        pytest suite (dry-run mode, no webcam)
+docs/         design, decision log, lab notebook
+```
+
+## Reproduce (dry run, no webcam)
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.lock
+curl -L -o models/mediapipe/hand_landmarker.task <URL in sim/tracking.py>   # sha256 checked
+.venv/bin/python -m pytest -q
+.venv/bin/python -m sim.dryrun --driver simulated-user
+```
