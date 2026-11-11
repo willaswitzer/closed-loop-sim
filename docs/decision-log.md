@@ -56,3 +56,11 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - The latency gate runs right before the pilot, not after E: motor-decoding's item 28 training starts after E, and CPU contention would make the measurement meaningless.
 - Quiet-machine rule for the latency gate and real sessions (`sim/quiet.py`): 1-minute load average < 1 and no other heavy Python process (> 20% CPU or a training command). Checked before (and, for the gate, after) the run and recorded in the output; the latency gate refuses to run otherwise, and so does a real session's preflight.
 - The power check runs with 3 workers so it slows item 28 less.
+
+## 2026-11-11 — Standing rule: stopping processes by PID only (Willa)
+- Never stop processes with `pkill`/`pgrep` name patterns. Every background job writes its PID to `scratch/pids/<name>.pid` at start (`tools/bg.sh start`); stopping means `kill` on that PID after checking `ps -p PID -o command=` matches the expected command (`tools/bg.sh stop`, which refuses otherwise). Added to `CLAUDE.md`.
+- Why: earlier today Claude stopped its own watcher with `pkill -f` on a fragment of the watcher's command line; it matched only the watcher (E's training process, PID 80711, was checked afterwards and was still running), but a looser pattern could have killed E's run.
+- The E watcher running at the time (started before the rule) was recorded by a verified lookup: PID 85097, `scratch/pids/e-watcher.pid`.
+
+## 2026-11-11 — Quiet check excludes the simulator's own process tree (Claude)
+- `sim/quiet.py` now excludes this process, its parent and ALL descendants (it excluded only direct children before), so the session preflight and the latency gate never refuse because of the simulator's own tracker, pool workers or their helpers. Test: `tests/test_checks.py::test_quiet_check_excludes_own_process_tree`.

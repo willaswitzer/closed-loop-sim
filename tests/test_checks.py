@@ -60,3 +60,33 @@ def test_quiet_check_shape(monkeypatch):
     assert r["quiet"] is False and r["heavy_python"][0]["pid"] == 1
     monkeypatch.setattr(quiet.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": "  2 0 1.0 /bin/zsh\n"})())
     assert quiet.check()["quiet"] is True
+
+
+def test_quiet_check_excludes_own_process_tree():
+    """The check must not count the simulator's own processes: a child and a grandchild of the
+    test process, both python with a training-pattern command line (so they would be flagged
+    if foreign), are excluded; the same command line in a foreign process is flagged."""
+    import subprocess
+    import sys
+    import time
+    from sim import quiet
+    code = ("import subprocess, sys, time\n"
+            "g = subprocess.Popen([sys.executable, '-c', '# train\\nimport time\\ntime.sleep(30)'])\n"
+            "print(g.pid, flush=True)\n"
+            "time.sleep(30)  # train")
+    child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    try:
+        grandchild = int(child.stdout.readline())
+        time.sleep(0.3)
+        r = quiet.check()
+        flagged = {h["pid"] for h in r["heavy_python"]}
+        assert child.pid in r["excluded_own_pids"] and grandchild in r["excluded_own_pids"]
+        assert child.pid not in flagged and grandchild not in flagged
+        rows = quiet._table()
+        assert child.pid in quiet.own_tree(rows) and grandchild in quiet.own_tree(rows)
+        assert grandchild not in quiet.own_tree(rows, root=999_999_999)   # foreign root: not excluded
+    finally:
+        cmd = subprocess.run(["ps", "-p", str(grandchild), "-o", "command="], capture_output=True, text=True).stdout
+        if "# train" in cmd:                       # standing rule: kill a PID only after checking its command
+            subprocess.run(["kill", str(grandchild)])
+        child.kill()
