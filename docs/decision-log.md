@@ -132,3 +132,22 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - Why the ceiling sits below the analytic ~0.8: the interval resamples the 7 sessions with replacement, and one session (S1, day 0) has the leverage. 34% of resamples omit it, and without it Σ(x − x̄)² drops from 5.88 to 2.03, widening the bootstrap distribution of the slope.
 - The rule is not applied yet: the decision is made with the pilot's SD before the freeze. Reported to Willa, with no change to any rule.
 - Correction to the entry above: "a two-sided-test of slope_F − slope_A > 0" should read "the lower bound of the 95% CI of slope_F − slope_A above 0" (the interaction rule as written in `analysis/rules.py`).
+
+## 2026-11-11 — PRE-REGISTERED before running (Willa): one alternative interval for H11a, and the rule for adopting it
+- **Alternative (the only one evaluated):** a t-based CI on the 7 session means (S1–S7), with y_s^c = the session's trial-weighted mean log T in condition c.
+  - **Stability:** the OLS slope of y_s^A on x_s; SE = √(SSR / (n − 2) / Sxx); 90% CI with t(5 df). Holds iff the upper bound is below +δ.
+  - **Interaction:** the OLS slope of d_s = y_s^A − y_s^F on x_s, 95% CI with t(5 df). Holds iff its upper bound is below 0, which is the lower bound of the 95% CI of slope_F − slope_A above 0 (the same direction as the current rule).
+- **Evaluation** (`checks/interval_eval.py`, committed with this entry, run after it):
+  - **Data:** synthetic; two blocks per condition; session offsets drawn independently per session × condition (no shared component, so the difference's session SD is √2 × the session SD; conservative).
+  - **Grid:** within-block SD 0.2 / 0.3 / 0.4 / 0.5 × 24 / 32 / 40 / 48 trials per block × session SD 0.05 (assumed) and 0.10 (information).
+  - **Scenarios:** null (slope_F = slope_A = 0) and effect (slope_F = the design's assumed effect, slope_A = 0). The design states one effect size, J-16's "about a 15% change in T", read as a 15% rise from day 0 to day 508: slope_F = log(1.15) / log10(509) = δ ≈ 0.0516.
+  - **Replicates:** 2000 per cell for the t-based coverage and power; 1000 per cell for the bootstrap's interaction power (n_boot 2000).
+  - **Coverage** of the bound each rule uses, nominal 0.95 for both. Stability: P(true slope_A ≤ the 90% CI's upper bound), one-sided. Interaction: P(true slope_d inside the 95% CI), two-sided. A 90% CI's two-sided coverage is nominally 0.90, so "≥ 0.94" is read as applying to the one-sided bound the stability rule uses.
+  - **Power:** stability in the null scenario (true slope_A = 0); interaction in the effect scenario.
+- **Adoption rule, applied separately to each of the two rules:** the t-based CI replaces the session bootstrap for a rule only if both conditions hold at within-block SD 0.3 and session SD 0.05:
+  - coverage ≥ 0.94 in both scenarios at every trial count in the grid;
+  - power ≥ 0.80 at at least one trial count in the grid.
+  - The trial count itself is still set at the pilot by the registered remedy (pilot SD, 30-min cap).
+  - Otherwise that rule keeps the bootstrap. If the stability rule keeps it, the stability arm is descriptive, as already registered.
+  - Nothing else changes: δ, the formulas, the "not supported" clauses and the bootstrap for H11b and the learning check.
+- Monte Carlo note: with 2000 replicates a coverage estimate has SE ≈ 0.005, so a true 0.95 is observed at ≥ 0.94 with probability ≈ 0.98.
