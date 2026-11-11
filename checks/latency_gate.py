@@ -10,6 +10,10 @@ drawing without a window).
 Gated, per decoder: compute time per tick (hand sample -> task update) p99.9 <= 20 ms, and
 no missed tick (no tick starting more than 20 ms late). Reported, not gated: render time,
 tracker inference time and frame rate.
+Runs only on a quiet machine (Willa 2026-11-11; sim/quiet.py: load average < 1, no other
+heavy Python process), checked before the run and again after it; both checks are recorded,
+and a run whose machine was not quiet at either check does not count. Scheduled right
+before the pilot.
 Output: checks/latency_gate.json.
 
     python checks/latency_gate.py [--ticks 30000]
@@ -50,6 +54,10 @@ def main():
     ap.add_argument("--ticks", type=int, default=30_000)
     a = ap.parse_args()
     guards.install_write_guard()
+    from sim import quiet
+    pre = quiet.check()
+    if not pre["quiet"]:
+        raise SystemExit(f"machine not quiet, latency gate not run: {pre}")
     head, dirty = logio.git_state()
     m = build_encoding.load_for_day(0)
     targets, dist = data.target_layout(0)
@@ -60,7 +68,8 @@ def main():
     val = (np.arange(T) >= int(0.6 * T)) & (np.arange(T) < int(0.75 * T))
     tracker = Tracker(source="blank").start()
     renderer = Renderer(P["workspace_half_cm"], fullscreen=False)
-    res = {"git_head": head, "git_dirty": dirty, "ticks": a.ticks, "hyper": decoders.HYPER, "decoders": {}}
+    res = {"git_head": head, "git_dirty": dirty, "ticks": a.ticks, "hyper": decoders.HYPER,
+           "encoding_fingerprint": m.fingerprint(), "quiet_before": pre, "decoders": {}}
     try:
         time.sleep(3)
         for kind in ("Wiener", "Kalman", "GRU"):
@@ -84,7 +93,9 @@ def main():
     finally:
         tracker.stop()
         renderer.close()
-    res["all_pass"] = all(v["pass"] for v in res["decoders"].values())
+    res["quiet_after"] = quiet.check()
+    res["machine_quiet"] = pre["quiet"] and not res["quiet_after"]["heavy_python"]
+    res["all_pass"] = res["machine_quiet"] and all(v["pass"] for v in res["decoders"].values())
     OUT.write_text(json.dumps(res, indent=1))
     print("ALL PASS" if res["all_pass"] else "GATE FAILED")
 

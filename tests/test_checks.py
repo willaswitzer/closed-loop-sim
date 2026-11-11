@@ -46,3 +46,17 @@ def test_power_summary():
     s = pw.summarize(rows, ["scale", "per_block"])["scale=1.0|per_block=24"]
     assert s["n"] == 4 and s["P(supported)"] == 0.25 and s["P(inconclusive)"] == 0.5
     assert s["P(adaptive_stable)"] == 0.25 and abs(s["mean_ci90_adaptive_width"] - 0.2) < 1e-12
+
+
+def test_quiet_check_shape(monkeypatch):
+    from sim import quiet
+    monkeypatch.setattr(quiet.os, "getloadavg", lambda: (3.0, 0, 0))
+    r = quiet.check()
+    assert r["quiet"] is False and r["load1"] == 3.0
+    monkeypatch.setattr(quiet.os, "getloadavg", lambda: (0.2, 0, 0))
+    fake = "  1 0 95.0 /usr/bin/python3 experiments/random_target.py\n  2 0 1.0 /bin/zsh\n"
+    monkeypatch.setattr(quiet.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": fake})())
+    r = quiet.check()
+    assert r["quiet"] is False and r["heavy_python"][0]["pid"] == 1
+    monkeypatch.setattr(quiet.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": "  2 0 1.0 /bin/zsh\n"})())
+    assert quiet.check()["quiet"] is True

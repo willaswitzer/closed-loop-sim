@@ -51,3 +51,8 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 
 ## 2026-11-11 — Fist check acceptance (Willa)
 - False-clutch ≤ 1% of open-hand frames, missed-clutch ≤ 5% of fist frames (`checks/fist_check.py`; clips at the pilot).
+
+## 2026-11-11 — Latency gate deferred; quiet-machine rule (Willa)
+- The latency gate runs right before the pilot, not after E: motor-decoding's item 28 training starts after E, and CPU contention would make the measurement meaningless.
+- Quiet-machine rule for the latency gate and real sessions (`sim/quiet.py`): 1-minute load average < 1 and no other heavy Python process (> 20% CPU or a training command). Checked before (and, for the gate, after) the run and recorded in the output; the latency gate refuses to run otherwise, and so does a real session's preflight.
+- The power check runs with 3 workers so it slows item 28 less.

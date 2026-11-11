@@ -11,6 +11,8 @@ Session preflight (refuses to start otherwise):
   - calendar rule (Willa 11-11): at most 2 sessions per calendar day, >= 2 h from the end of
     the previous session to the start of this one;
   - the recording day is allowed by the blind guard and its encoding model is in the manifest;
+  - quiet machine (Willa 11-11; sim/quiet.py): load average < 1 and no other heavy Python
+    process, recorded in session.json;
   - latency self-test: 500 real-time ticks with the camera running; p99.9 compute <= 20 ms and
     no tick late by more than 20 ms.
 The pilot writes to pilot/ (the analysis refuses to read it), uses day 0 only, prints only
@@ -225,6 +227,10 @@ def cmd_session(a):
     if a.expect and a.expect != entry["session"]:
         raise SystemExit(f"the next session is {entry['session']}, not {a.expect}")
     guards.check_day(entry["day"])
+    from . import quiet
+    q = quiet.check()
+    if not q["quiet"]:
+        raise SystemExit(f"machine not quiet; close other heavy processes first: {q}")
     enc_cache = {}
     targets, dist = data.target_layout(0)
     P = dict(config.TASK, target_distance_cm=dist)
@@ -250,6 +256,7 @@ def cmd_session(a):
             return
         rec = run_session(entry, sched["trials"], env)
         rec["latency_selftest"] = lat
+        rec["quiet_check"] = q
         (SESSIONS / entry["session"] / "session.json").write_text(json.dumps(rec, indent=1))
         print(f"session {entry['session']} done; commit sessions/{entry['session']} now")
     finally:
