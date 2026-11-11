@@ -1,0 +1,64 @@
+{
+ "git_head": "fbbebf9101eff22e74d5bd112a09950012fe4e65",
+ "git_dirty": [],
+ "rule": {
+  "target_power": 0.8,
+  "reps": 500,
+  "n_boot": 2000,
+  "base_per_block": 24,
+  "multiple": 8,
+  "session_limit_min": 30.0,
+  "session_sd": 0.05,
+  "info_session_sd": 0.1
+ },
+ "delta": 0.0516352104704834,
+ "grid": {
+  "within_sd": [
+   0.2,
+   0.3,
+   0.4,
+   0.5
+  ],
+  "per_block": [
+   24,
+   32,
+   40,
+   48
+  ]
+ },
+ "note": "pre-pilot, indicative; the decision is made with the pilot's blinded SD",
+ "power": {
+  "session_sd=0.05|within_sd=0.2|per_block=24": 0.552,
+  "session_sd=0.05|within_sd=0.2|per_block=32": 0.574,
+  "session_sd=0.05|within_sd=0.2|per_block=40": 0.562,
+  "session_sd=0.05|within_sd=0.2|per_block=48": 0.612,
+  "session_sd=0.05|within_sd=0.3|per_block=24": 0.404,
+  "session_sd=0.05|within_sd=0.3|per_block=32": 0.474,
+  "session_sd=0.05|within_sd=0.3|per_block=40": 0.448,
+  "session_sd=0.05|within_sd=0.3|per_block=48": 0.516,
+  "session_sd=0.05|within_sd=0.4|per_block=24": 0.284,
+  "session_sd=0.05|within_sd=0.4|per_block=32": 0.334,
+  "session_sd=0.05|within_sd=0.4|per_block=40": 0.346,
+  "session_sd=0.05|within_sd=0.4|per_block=48": 0.4,
+  "session_sd=0.05|within_sd=0.5|per_block=24": 0.204,
+  "session_sd=0.05|within_sd=0.5|per_block=32": 0.256,
+  "session_sd=0.05|within_sd=0.5|per_block=40": 0.256,
+  "session_sd=0.05|within_sd=0.5|per_block=48": 0.306,
+  "session_sd=0.1|within_sd=0.2|per_block=24": 0.308,
+  "session_sd=0.1|within_sd=0.2|per_block=32": 0.332,
+  "session_sd=0.1|within_sd=0.2|per_block=40": 0.288,
+  "session_sd=0.1|within_sd=0.2|per_block=48": 0.342,
+  "session_sd=0.1|within_sd=0.3|per_block=24": 0.274,
+  "session_sd=0.1|within_sd=0.3|per_block=32": 0.296,
+  "session_sd=0.1|within_sd=0.3|per_block=40": 0.242,
+  "session_sd=0.1|within_sd=0.3|per_block=48": 0.298,
+  "session_sd=0.1|within_sd=0.4|per_block=24": 0.214,
+  "session_sd=0.1|within_sd=0.4|per_block=32": 0.26,
+  "session_sd=0.1|within_sd=0.4|per_block=40": 0.214,
+  "session_sd=0.1|within_sd=0.4|per_block=48": 0.256,
+  "session_sd=0.1|within_sd=0.5|per_block=24": 0.176,
+  "session_sd=0.1|within_sd=0.5|per_block=32": 0.208,
+  "session_sd=0.1|within_sd=0.5|per_block=40": 0.18,
+  "session_sd=0.1|within_sd=0.5|per_block=48": 0.234
+ }
+}

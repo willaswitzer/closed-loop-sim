@@ -124,3 +124,11 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
   - fixed_rises is biased the other way by practice (conservative).
 - **Pre-S1 practice** (pilot protocol §7, `sim/practice.py`, `python -m sim.runner practice`): once, after C2 and before S1. 16-trial hand-control blocks until the median acquisition time changes by < 5% between the last two blocks, capped at 6 blocks. No decoder blocks. S1's preflight refuses until it is done.
 - **Tests:** `tests/test_rules.py::test_strong_adaptive_improvement_without_drift_is_stable` (slope −0.3, no drift: stable, verdict "supported" when fixed rises, never "not supported" because of the adaptive arm); `test_adaptive_rising_beyond_margin_fails_stability`; `tests/test_final_analysis.py::test_end_to_end_improving_adaptive_is_stable`; `tests/test_practice.py`.
+
+## 2026-11-11 — Stability power under the one-sided rule, pre-pilot grid (Claude; `checks/power_stability_grid.json`, code fbbebf9)
+- Power = P(90% CI upper bound of slope_A < +δ | true slope 0). 500 replicates, n_boot 2000, two blocks per condition, sessions resampled as pre-registered.
+- At the assumed session SD 0.05: within-block SD 0.2 → 0.55 / 0.57 / 0.56 / 0.61 at 24 / 32 / 40 / 48 trials per block; 0.3 → 0.40–0.52; 0.4 → 0.28–0.40; 0.5 → 0.20–0.31. At 0.10 (information): 0.18–0.34. Monte Carlo SE ≈ 0.02, so the small non-monotone steps are noise.
+- Ceiling: with almost no trial noise (within SD 0.01) and session SD 0.05, power is 0.67. **No trial count reaches 80% at the assumed session SD.** Under the pre-registered rule the stability arm would become descriptive whatever the pilot SD.
+- Why the ceiling sits below the analytic ~0.8: the interval resamples the 7 sessions with replacement, and one session (S1, day 0) has the leverage. 34% of resamples omit it, and without it Σ(x − x̄)² drops from 5.88 to 2.03, widening the bootstrap distribution of the slope.
+- The rule is not applied yet: the decision is made with the pilot's SD before the freeze. Reported to Willa, with no change to any rule.
+- Correction to the entry above: "a two-sided-test of slope_F − slope_A > 0" should read "the lower bound of the 95% CI of slope_F − slope_A above 0" (the interaction rule as written in `analysis/rules.py`).
