@@ -1,0 +1,26 @@
+{
+ "git_head": "870b84a47e3aba05f247a0753599d0256d0b8708",
+ "git_dirty": [],
+ "part": "alt",
+ "session_sd": 0.05,
+ "reps": 1000,
+ "n_boot": 2000,
+ "power": {
+  "within_sd=0.2|per_block=24": 0.601,
+  "within_sd=0.2|per_block=32": 0.631,
+  "within_sd=0.2|per_block=40": 0.649,
+  "within_sd=0.2|per_block=48": 0.681,
+  "within_sd=0.3|per_block=24": 0.417,
+  "within_sd=0.3|per_block=32": 0.52,
+  "within_sd=0.3|per_block=40": 0.546,
+  "within_sd=0.3|per_block=48": 0.552,
+  "within_sd=0.4|per_block=24": 0.272,
+  "within_sd=0.4|per_block=32": 0.338,
+  "within_sd=0.4|per_block=40": 0.378,
+  "within_sd=0.4|per_block=48": 0.443,
+  "within_sd=0.5|per_block=24": 0.189,
+  "within_sd=0.5|per_block=32": 0.249,
+  "within_sd=0.5|per_block=40": 0.286,
+  "within_sd=0.5|per_block=48": 0.325
+ }
+}
