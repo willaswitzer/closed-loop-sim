@@ -34,3 +34,7 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 ## 2026-11-11 — J-5/J-7 conflict (Willa)
 - J-7 makes H11a's decoder the velocity Kalman, but J-5 run 1 searched the PVA state too and selected it (0.596). The in-loop Kalman's selection is restricted to the velocity state (lag, q and r shrink as before); the selected settings are recorded in `checks/select_hyper.json` (run 3). Run 2 (both states, repeated edge rule) was stopped before writing output.
 - H11b uses the same velocity Kalman. The PVA Kalman was allowed in H11b as a labelled extra decoder; Claude did not add it (a fourth decoder lengthens the C sessions and changes the ABCCBA schedule). It can be added before the freeze if Willa wants it.
+
+## 2026-11-11 — J-5 settings (run 3, d901853; provisional until the J-19 decision)
+- Wiener 5 lags, α 1e3 (offline R² 0.575); velocity Kalman lag 0, q 0.3, r shrink 0 (0.528); GRU hidden 512 (0.676; 1024 gave 0.648 and was not kept). Written into `sim/decoders.py` HYPER.
+- Observation: the velocity Kalman scores below the PVA state (0.596 in run 1). It is the in-loop Kalman by J-7.

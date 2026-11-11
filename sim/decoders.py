@@ -16,11 +16,13 @@ from vendor.motor_decoding.decoders import KalmanDecoder, WienerDecoder, active_
 from vendor.motor_decoding.decoders.linear import VEL_COLS
 from vendor.motor_decoding.decoders.rnn import GRUDecoder
 
-# J-5: placeholders until the dry-run selection (sim/select_hyper.py) fixes them before the freeze.
+# J-5 (checks/select_hyper.json, run 3 from d901853): offline R² on dry-run calibration blocks;
+# the Kalman restricted to the velocity state (J-7). Provisional until the J-19 encoding decision
+# (re-selected if the encoding model changes). GRU seed: per session, from the schedule (>= 1).
 HYPER = {
-    "Wiener": {"n_lags": 10, "alpha": 1e3},
-    "Kalman": {"lag": 0, "q_scale": 1.0, "r_shrink": 0.5, "state": "vel"},   # J-7: velocity state only
-    "GRU": {"hidden": 128, "seed": 1},
+    "Wiener": {"n_lags": 5, "alpha": 1e3},
+    "Kalman": {"lag": 0, "q_scale": 0.3, "r_shrink": 0.0, "state": "vel"},
+    "GRU": {"hidden": 512, "seed": 1},
 }
 
 
