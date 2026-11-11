@@ -4,6 +4,7 @@
     python -m sim.runner pilot --session P1 --stage tune|main [...]   # sim/pilot.py
     python -m sim.runner session                 # the next scheduled session
     python -m sim.runner abort --session S3 --reason "..."   # a leftover attempt (§5.5)
+    python -m sim.runner practice                # once, after C2 and before S1 (sim/practice.py)
 
 Session preflight (refuses to start otherwise):
   - the spec is frozen (config.FREEZE_COMMIT) and HEAD descends from it; the tree is clean;
@@ -181,6 +182,46 @@ def check_no_leftover(sessions_dir, name):
                          f"  python -m sim.runner abort --session {name} --reason \"...\"")
 
 
+def cmd_practice(a):
+    """Pre-S1 practice: hand-control blocks only, on day 0's model, until sim/practice.py's rule."""
+    from . import practice, quiet
+    from .display import Renderer
+    from .tracking import Tracker
+    check_git()
+    sched = schedule.load()
+    entry = next_entry(sched, completed_sessions())
+    if entry["session"] != "S1":
+        raise SystemExit(f"the pre-S1 practice runs after C2, right before S1 (next session: {entry['session']})")
+    q = quiet.check()
+    if not q["quiet"]:
+        raise SystemExit(f"machine not quiet: {q}")
+    enc = build_encoding.load_for_day(0)
+    targets, dist = data.target_layout(0)
+    P = dict(config.TASK, target_distance_cm=dist)
+    out = SESSIONS / practice.DIRNAME
+    tracker = Tracker("camera", a.camera).start()
+    r = Renderer(P["workspace_half_cm"])
+    try:
+        hand = setup_camera(r, tracker)
+
+        def make_block(i):
+            if r.message(f"Practice block {i + 1} (hand control, {practice.TRIALS} trials)\nPress SPACE") == "quit":
+                raise SystemExit("practice stopped; rerun to start it again")
+            b = Block("hand", enc, 500 + i, hand, targets, P, practice.TRIALS, 500 + i, clock=RealClock(),
+                      renderer=r, meta={"label": f"practice_{i + 1}"}).run()
+            logio.save_block(b, out, f"practice_{i + 1:02d}")
+            if b.meta.get("aborted"):
+                raise SystemExit("practice stopped; rerun to start it again")
+            return b.mode, b.task.trials, P["timeout_s"]
+        rec = practice.run(SESSIONS, make_block)
+        rec["quiet_check"] = q
+        (out / "practice.json").write_text(json.dumps(rec, indent=1))
+        print(f"practice done ({rec['reason']}); commit sessions/{practice.DIRNAME}")
+    finally:
+        tracker.stop()
+        r.close()
+
+
 def cmd_abort(a):
     n = attempts.next_attempt(SESSIONS, a.session)
     dest = attempts.record_abort(SESSIONS, a.session, n, a.reason, SESSIONS / "fixed_decoder.pkl")
@@ -198,6 +239,9 @@ def cmd_session(a):
     if a.expect and a.expect != entry["session"]:
         raise SystemExit(f"the next session is {entry['session']}, not {a.expect}")
     check_no_leftover(SESSIONS, entry["session"])
+    if entry["session"] == "S1":
+        from . import practice
+        practice.check_done(SESSIONS)
     attempt = attempts.next_attempt(SESSIONS, entry["session"])
     guards.check_day(entry["day"])
     from . import quiet
@@ -261,11 +305,14 @@ def main():
     s = sub.add_parser("session")
     s.add_argument("--expect", help="refuse unless this is the next scheduled session")
     s.add_argument("--camera", type=int, default=0)
+    pr = sub.add_parser("practice")
+    pr.add_argument("--camera", type=int, default=0)
     ab = sub.add_parser("abort")
     ab.add_argument("--session", required=True)
     ab.add_argument("--reason", required=True)
     a = ap.parse_args()
-    {"camera-check": cmd_camera_check, "pilot": cmd_pilot, "session": cmd_session, "abort": cmd_abort}[a.cmd](a)
+    {"camera-check": cmd_camera_check, "pilot": cmd_pilot, "session": cmd_session, "abort": cmd_abort,
+     "practice": cmd_practice}[a.cmd](a)
 
 
 if __name__ == "__main__":

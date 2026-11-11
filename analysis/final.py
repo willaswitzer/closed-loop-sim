@@ -73,7 +73,9 @@ def inventory(sessions_dir, sched):
         f = p / "session.json"
         rec = json.loads(f.read_text()) if f.exists() else {}
         (inv["complete"] if "end" in rec else inv["aborted"]).append(n)
-    inv["unknown"] = sorted(set(present) - set(names) - {attempts.ABORTED})
+    inv["unknown"] = sorted(set(present) - set(names) - {attempts.ABORTED, "_practice"})
+    pp = sessions_dir / "_practice" / "practice.json"
+    inv["pre_s1_practice"] = json.loads(pp.read_text()) if pp.exists() else None
     inv["attempts"] = {}
     for n in names:
         rows = [{"attempt": r["attempt"], "status": "aborted", "reason": r["reason"], "logged_at": r["logged_at"]}
@@ -264,6 +266,9 @@ def markdown(res):
     integ = res["integrity"]
     L += ["## Integrity", "", f"- sealed key matches its hash: {integ['sealed_key_matches']}"]
     L += [f"- PROBLEM: {x}" for x in integ["problems"]] or ["- no problems found"]
+    pr = inv.get("pre_s1_practice")
+    L += [f"- pre-S1 practice (hand control): {len(pr['blocks'])} blocks, {pr['reason']}" if pr
+          else "- pre-S1 practice: no record"]
     reruns = {s: v["reruns"] for s, v in integ["sessions"].items() if v.get("reruns")}
     L += [f"- block reruns (§5.5): {reruns or 'none'}", ""]
     blocks = [b for s in res["blinded"].values() for b in s.values()]
@@ -285,8 +290,14 @@ def markdown(res):
               f"| fixed − adaptive | {_f(a['slope_diff'])} | 95% {_ci(a['ci95_diff'])} | |", "",
               "Contrast (across sessions, not paired): slope over S1–S7 of each session's mean log T in a "
               "condition on log10(1 + recording day), OLS; CIs resample sessions, then runs of 4 trials.", "",
-              f"Margin δ = {_f(a['delta'], 4)}. Fixed rises: {a['fixed_rises']}; adaptive within ±δ: "
-              f"{a['adaptive_stable']}; interaction: {a['interaction']}.", ""]
+              f"Margin δ = {_f(a['delta'], 4)}. Fixed rises (95% CI > 0): {a['fixed_rises']}; adaptive stable "
+              f"(non-inferiority: 90% CI upper bound < +δ): {a['adaptive_stable']}; interaction (95% CI of "
+              f"fixed − adaptive > 0): {a['interaction']}.", "",
+              "**Practice confound.** S1 (day 0) is always the first H11a session, so session order correlates "
+              "with recording day, and my practice gains push both slopes down. The adaptive slope alone is "
+              "therefore confounded with practice and biased toward passing the stability test. The "
+              "learning-adjusted comparison is the interaction (fixed − adaptive slope, on the same resampled "
+              "sessions), where practice common to both conditions cancels.", ""]
         lc = a.get("learning_check")
         if lc:
             L += ["Learning check (S8 − S1, mean log T; reported, does not change the verdict):", ""]

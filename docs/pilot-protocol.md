@@ -153,3 +153,13 @@ The parameters are then committed (§3) and the spec freeze waits for Willa's OK
 4. Fit timing of the three H11b decoders (not deployed, no R² computed).
 5. Fixed on the way: `--min-cutoff` and `--beta` never reached the one-euro filter (the filter was built with the defaults before the flags were applied). The filter is now built with the pilot's parameters.
 6. Aborted sessions (§5.5) for real sessions: `sim/attempts.py`, `python -m sim.runner abort`; see the decision log.
+
+## 7. Pre-S1 practice (Willa 2026-11-11; not part of the pilot, recorded here with it)
+
+Once, after C2 and right before S1 (`python -m sim.runner practice`):
+- **Blocks:** 16-trial hand-control blocks (cursor = hand) on day 0's encoding model. **No decoder blocks.**
+- **Stop rule:** stop when the median acquisition time (failures at the timeout) changes by less than 5% between the last two blocks, |m_k − m_k−1| / m_k−1 < 0.05, or after 6 blocks, whichever comes first.
+- **Shown after each block:** that block's hand-control median only.
+- **Logs:** go to `sessions/_practice/`. The analysis lists the practice (blocks and stop reason) and never analyzes it.
+- **Enforced:** S1's preflight refuses until `practice.json` records the practice as done. It runs once; a stopped run is restarted from block 1, and its earlier logs are kept in `stopped-<time>/`.
+- **Why:** S1 (day 0) is always the first H11a session, so my practice gains are confounded with recording day in slope_A. Practising to a plateau beforehand shrinks that confound. The interaction removes the part common to both conditions.

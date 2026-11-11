@@ -109,3 +109,26 @@ def test_adaptive_stable_contrast_is_across_sessions_not_paired():
     fixed2 = [[b + 3.0 * i for b in c] for i, c in enumerate(fixed)]       # change only the fixed data
     r2 = rules.h11a(days, fixed2, adaptive, n_boot=500)
     assert r2["slope_adaptive"] == r1["slope_adaptive"] and r2["ci90_adaptive"] == r1["ci90_adaptive"]
+
+
+def test_strong_adaptive_improvement_without_drift_is_stable():
+    """One-sided non-inferiority (Willa 2026-11-11): an adaptive decoder that gets much better
+    across days (e.g. practice) passes the stability arm and never triggers 'not supported'."""
+    rng = np.random.default_rng(5)
+    x = np.log10(1 + np.array(DAYS))
+    improving = cells(0.9 - 0.3 * x, 0.15, rng)                 # slope -0.3: strong improvement, no drift
+    # fixed rises: the full verdict is supported
+    r = rules.h11a(DAYS, cells(0.7 + 0.3 * x, 0.15, rng), improving, n_boot=2000)
+    assert r["ci90_adaptive"][1] < -rules.DELTA                 # resolved improvement, far below -δ
+    assert r["adaptive_stable"] and r["verdict"] == "supported", r
+    # fixed flat: H11a is not supported because of the fixed arm, never because of the adaptive one
+    r = rules.h11a(DAYS, cells(0.7 + 0 * x, 0.15, rng), improving, n_boot=2000)
+    assert r["adaptive_stable"] and not r["ci95_adaptive"][0] > rules.DELTA
+    assert not r["fixed_rises"]
+
+
+def test_adaptive_rising_beyond_margin_fails_stability():
+    rng = np.random.default_rng(6)
+    x = np.log10(1 + np.array(DAYS))
+    r = rules.h11a(DAYS, cells(0.7 + 0.5 * x, 0.15, rng), cells(0.7 + 0.15 * x, 0.15, rng), n_boot=2000)
+    assert not r["adaptive_stable"] and r["verdict"] == "not supported"     # adaptive 95% lower > δ

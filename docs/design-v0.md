@@ -197,7 +197,7 @@ If simulator sessions run in recording-day order, my own practice gains (times f
 **H11a (sessions 1–7; session 8 reported):**
 - For each condition, regress the block summary (mean log T per session) on log10(1 + recording day).
   - **Fixed rises:** slope_fixed > 0, with the CI excluding 0.
-  - **Adaptive stable:** slope_adaptive's 90% CI lies within ±δ, where δ is the slope that would give a 15% rise in T from day 0 to day 508. *(CHOICE J-17: δ; ★ 15%.)*
+  - **Adaptive stable:** *(superseded by §11.19: one-sided, the 90% CI's upper bound < +δ)* slope_adaptive's 90% CI lies within ±δ, where δ is the slope that would give a 15% rise in T from day 0 to day 508. *(CHOICE J-17: δ; ★ 15%.)*
   - **Interaction (also required):** slope_fixed − slope_adaptive > 0, with the CI excluding 0.
 - **Verdicts:**
   - **Supported:** all three hold.
@@ -302,3 +302,5 @@ Recorded in `docs/decision-log.md`. Items marked *(Willa)* are decided; the rest
 16. **Aborted sessions** (§5.5) *(Willa)*. The reason is logged before anything is read. Redo seeds = schedule seeds + attempt index. At most 2 redos per session. Every attempt and its reason is reported (decision log).
 17. **Power for "adaptive stable"** *(Willa)*. The contrast is across sessions: the OLS slope over S1–S7 of each session's adaptive mean log T on log10(1 + day). Its power is computed from the pilot's blinded within-block SD plus an assumed session-level SD of 0.05 log units, with 0.10 reported for information. If power is ≥ 80% at a feasible count (multiples of 8, within a 30-min session), the smallest such count is used. Otherwise the stability arm becomes descriptive, decided before the freeze. δ is fixed (decision log, pre-registered).
 18. **Pilot** (§6): procedure, stop rules and the 3-session cap in `docs/pilot-protocol.md`.
+19. **"Adaptive stable" is one-sided** *(Willa)*. It is non-inferiority: the upper bound of slope_A's 90% CI is below +δ, and any improvement passes. slope_A alone is confounded with practice, because S1 (day 0) always comes first. The learning-adjusted comparison is the interaction (slope_F − slope_A on the same resampled sessions), whose rule is unchanged.
+20. **Pre-S1 practice** *(Willa)*. Once, after C2 and before S1: 16-trial hand-control blocks until the median acquisition time changes by < 5% between the last two blocks, capped at 6 blocks. No decoder blocks. S1's preflight refuses until it is done.

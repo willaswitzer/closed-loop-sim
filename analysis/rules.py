@@ -65,10 +65,17 @@ def h11a(days, fixed, adaptive, n_boot=N_BOOT, seed=0, delta=DELTA, run_len=RUN_
       x_s = log10(1 + day_s);  y_s^c = mean log T over all kept outward trials of session s's
       condition-c blocks (trial-weighted, cell_mean);
       slope_c = sum_s (x_s - xbar)(y_s^c - ybar^c) / sum_s (x_s - xbar)^2
-      adaptive stable: 90% CI of slope_adaptive inside (-delta, +delta);
+      adaptive stable (one-sided non-inferiority, Willa 2026-11-11): the UPPER bound of the
+        90% CI of slope_adaptive < +delta (log T rising = worse; any improvement passes);
       fixed rises: 95% CI of slope_fixed above 0;
       interaction: 95% CI of slope_fixed - slope_adaptive above 0 (the same resampled sessions).
-    CIs: sessions resampled with replacement, runs of run_len trials within each drawn cell."""
+    CIs: sessions resampled with replacement, runs of run_len trials within each drawn cell.
+    Practice confound: S1 (day 0) is always the first H11a session, so session order correlates
+    with x (mean r = 0.50 over the schedule's random orders of S2-S7); my practice gains push both
+    slopes down. slope_adaptive alone is therefore confounded with practice (biased toward passing
+    the one-sided stability test); the learning-adjusted comparison is the interaction,
+    slope_fixed - slope_adaptive, on the same resampled sessions, in which practice common to both
+    conditions cancels."""
     rng = np.random.default_rng(seed)
     S = len(days)
     x = np.log10(1 + np.asarray(days, float))
@@ -88,7 +95,7 @@ def h11a(days, fixed, adaptive, n_boot=N_BOOT, seed=0, delta=DELTA, run_len=RUN_
     ci_a95 = _q(sa_b, 2.5, 97.5)
     ci_i = _q(sf_b - sa_b, 2.5, 97.5)
     fixed_rises = ci_f[0] > 0
-    adaptive_stable = -delta < ci_a90[0] and ci_a90[1] < delta
+    adaptive_stable = ci_a90[1] < delta                    # one-sided non-inferiority
     interaction = ci_i[0] > 0
     # Not supported takes precedence: a fixed slope resolved below the margin is "stable" by
     # the same margin that defines the adaptive decoder's stability.

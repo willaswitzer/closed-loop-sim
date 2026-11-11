@@ -167,3 +167,11 @@ def test_attempt_mismatch_flagged(tmp_path):
     (s / "S2" / "session.json").write_text(json.dumps(rec))
     res = final.run(s, sc, tmp_path / "out", unblind_now=False)
     assert any("S2: completed attempt 0 but 1 aborted" in p for p in res["integrity"]["problems"])
+
+
+def test_end_to_end_improving_adaptive_is_stable(tmp_path):
+    res, out = run(tmp_path, seed=16, trial_sd=0.15, slope={"fixed": 0.5, "adaptive": -0.3})
+    a = res["unblinded"]["H11a"]
+    assert a["adaptive_stable"] and a["verdict"] == "supported"
+    md = (out / "report.md").read_text()
+    assert "non-inferiority" in md and "Practice confound" in md and "interaction" in md

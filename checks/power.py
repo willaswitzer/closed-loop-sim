@@ -16,7 +16,8 @@ The contrast (analysis/rules.h11a) is ACROSS sessions, not paired: with x_s = lo
 and y_s = the mean log T over all kept outward trials of session s's two adaptive blocks,
 s = S1..S7,
     slope_A = sum_s (x_s - xbar)(y_s - ybar) / sum_s (x_s - xbar)^2,
-"adaptive stable" iff its 90% bootstrap CI lies inside (-δ, +δ). Var(y_s) = sigma_session^2 +
+"adaptive stable" iff the UPPER bound of its 90% bootstrap CI is below +δ (one-sided
+non-inferiority, Willa 2026-11-11: improvement is never a failure). Var(y_s) = sigma_session^2 +
 sigma_within^2 / n_s, so the variance component that enters is the session-level SD of the
 adaptive condition's mean (day-to-day variation in me), on top of the within-block trial SD.
 Model: y_s levels drawn per session and condition with SD SESSION_SD (assumed, 0.05 log units),
@@ -153,6 +154,25 @@ def required_per_block(sd, cap, power_fn=stability_power, base=STABILITY["base_p
         n += multiple
 
 
+GRID = {"within_sd": (0.2, 0.3, 0.4, 0.5), "per_block": (24, 32, 40, 48)}
+
+
+def stability_grid():
+    """Before the pilot (no pilot SD yet): power of the one-sided stability rule over a grid of
+    within-block SDs and trial counts, at the assumed session SD (0.05) and at 0.10 (information).
+    Indicative only; the decision uses the pilot's SD (stability_main)."""
+    head, dirty = logio.git_state()
+    res = {"git_head": head, "git_dirty": dirty, "rule": STABILITY, "delta": rules.DELTA, "grid": GRID,
+           "note": "pre-pilot, indicative; the decision is made with the pilot's blinded SD", "power": {}}
+    for ssd in (STABILITY["session_sd"], STABILITY["info_session_sd"]):
+        for sd in GRID["within_sd"]:
+            for n in GRID["per_block"]:
+                pw = stability_power(sd, n, session_sd=ssd)
+                res["power"][f"session_sd={ssd}|within_sd={sd}|per_block={n}"] = pw
+                print(f"session_sd {ssd}  within_sd {sd}  per_block {n}: {pw:.3f}", flush=True)
+    (config.ROOT / "checks" / "power_stability_grid.json").write_text(json.dumps(res, indent=1))
+
+
 def stability_main(paths):
     us = []
     for p in paths:
@@ -197,10 +217,13 @@ def main():
     ap.add_argument("--h11b-reps", type=int, default=10)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--stability", nargs="+", metavar="USABILITY_JSON")
+    ap.add_argument("--stability-grid", action="store_true")
     a = ap.parse_args()
     guards.install_write_guard()
     if a.stability:
         return stability_main(a.stability)
+    if a.stability_grid:
+        return stability_grid()
     head, dirty = logio.git_state()
     jobs = [(s, n, r) for s in SCALES for n in PER_BLOCK for r in range(a.reps)]
     with Pool(a.workers) as pool:
