@@ -1,0 +1,175 @@
+"""Effect-size update for H11a's power check (Willa 2026-11-11), pre-registered in
+docs/decision-log.md and committed BEFORE E's report. It refuses to run until E's report exists
+(config.E_REPORTED_COMMIT set: the blind guard then allows day LATE_DAY). Simulated user only:
+no human data, no pilot data.
+
+Procedure (fixed now):
+  1. E's kept fraction K: from motor-decoding's results/drift_sessions.csv at E_REPORTED_COMMIT
+     (read-only), the row for the latest recording day used in J (LATE_DAY = 508, session
+     2015-06-26), decoder Kalman, the naive condition, the main (not deduplicated) variant.
+     E's Kalman is the PVA Kalman, not J's in-loop velocity Kalman, so K is reported next to
+     the simulator's own offline kept fraction of the fixed decoder (step 4) as a descriptive
+     cross-check. It does not set the effect.
+  2. Encoding models: day 0 and LATE_DAY (sim.build_encoding, the committed manifest).
+  3. Decoders (velocity Kalman, sim/decoders.py HYPER at run time): FIXED is fit on a 60-trial
+     hand-control calibration block on day 0. ADAPTIVE is refit on a fresh 60-trial calibration
+     block of the model it runs on (day 0: a new seed, as S8; late: LATE_DAY).
+  4. Closed loop, simulated user (sim.hands.SimulatedUser, a feedback controller on the cursor):
+     the four cells fixed x {day 0, late} and adaptive x {day 0, late}, 200 outward trials each,
+     as 8 blocks of 25. Fixed seeds below. Also recorded: the fixed decoder's offline R² on the
+     last 25% of a calibration block of each model, and their ratio (the simulator's kept fraction).
+  5. Effect: Delta = [m(F, late) - m(F, 0)] - [m(A, late) - m(A, 0)], m = mean log acquisition
+     time over kept outward trials (analysis/outcomes; failures at the timeout). Reported with a
+     block-bootstrap 95% CI (runs of 4 within each cell). The effect slope Delta / log10(1 + LATE_DAY)
+     replaces the 15% assumption as slope_F - slope_A (slope_A = 0) in the power check.
+  6. Power check: bootstrap interaction power (analysis/rules.h11a, the current session
+     bootstrap) at that effect, with the design in force (checks/design_power_decision.json),
+     session SD 0.05 (0.10 for information), within-block SD 0.2-0.5, 24-48 trials per block,
+     1000 replicates; plus the cell at the pilot's blinded SD when --pilot-sd is given.
+  7. Rule (pre-registered): if interaction power at the pilot's blinded within-block SD, session
+     SD 0.05 and 24 trials per block is < 0.80, H11a is reported as estimation only (the effect
+     with its CI; no supported / not-supported verdict), decided before the freeze.
+
+    python checks/effect_update.py [--pilot-sd SD]
+"""
+import argparse
+import csv
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from analysis import outcomes, rules  # noqa: E402
+from sim import build_encoding, config, data, decoders, guards, hands, logio  # noqa: E402
+from sim.loop import Block  # noqa: E402
+
+OUT = config.ROOT / "checks" / "effect_update.json"
+LATE_DAY = 508
+SEED_BASE = 700_000
+CAL_TRIALS, BLOCK_TRIALS, N_BLOCKS = 60, 25, 8
+WITHIN, PER_BLOCK, SESSION_SD = (0.2, 0.3, 0.4, 0.5), (24, 32, 40, 48), (0.05, 0.10)
+REPS, N_BOOT = 1000, 2000
+
+
+def e_kept_fraction():
+    if config.E_REPORTED_COMMIT is None:
+        raise SystemExit("E has not reported (config.E_REPORTED_COMMIT is None)")
+    text = subprocess.run(["git", "-C", str(config.MD_ROOT), "show",
+                           f"{config.E_REPORTED_COMMIT}:results/drift_sessions.csv"],
+                          capture_output=True, text=True, check=True).stdout
+    rows = list(csv.DictReader(text.splitlines()))
+    need = {"variant", "session", "decoder", "condition", "K"}
+    if not rows or not need <= set(rows[0]):
+        raise SystemExit(f"drift_sessions.csv columns {sorted(rows[0]) if rows else []} lack {sorted(need)}: "
+                         "stop and ask Willa (the procedure names these columns from E's spec)")
+    hit = [r for r in rows if r["session"].replace("-", "").startswith(config.RECORDING_DAYS[LATE_DAY])
+           and r["decoder"].lower().startswith("kalman") and r["condition"].lower() == "naive"
+           and r["variant"].lower() in ("main", "primary", "pooled")]
+    if len(hit) != 1:
+        raise SystemExit(f"expected one K row for day {LATE_DAY}, Kalman, naive, main; found {len(hit)}: ask Willa")
+    return {"K": float(hit[0]["K"]), "row": hit[0]}
+
+
+def calibration(enc, seed, targets, P):
+    b = Block("hand", enc, seed, hands.SimulatedUser(seed), targets, P, CAL_TRIALS, seed).run()
+    A = b.arrays()
+    T = len(A["tick"])
+    X, y = A["smoothed"].astype(np.float32), A["hand_vel"].astype(np.float32)
+    dec = decoders.fit("Kalman", X, y, A["hand_pos"], np.ones(T, bool))
+    return dec, (X, y, A["hand_pos"], T)
+
+
+def offline_r2(dec, cal):
+    X, y, _, T = cal
+    held = np.arange(T) >= int(0.75 * T)
+    return decoders.r2(y[held], decoders.batch_predict(dec, X)[held])
+
+
+def closed_loop(enc, dec, seed, targets, P, n_blocks=N_BLOCKS, n_trials=BLOCK_TRIALS):
+    cell = []
+    for k in range(n_blocks):
+        s = seed + k
+        b = Block("decoder", enc, s, hands.SimulatedUser(s), targets, P, n_trials, s, decoder=dec).run()
+        doc = {"meta": {"task_params": P}, "trials": b.trials()}
+        rows = outcomes.trial_outcomes(doc, b.arrays())
+        cell.append(np.log([r["acq_time_s"] for r in rows if not r["excluded"]]))
+    return cell
+
+
+def effect(cells, n_boot=N_BOOT, seed=0):
+    m = {k: rules.cell_mean(c) for k, c in cells.items()}
+    d = (m["F_late"] - m["F_0"]) - (m["A_late"] - m["A_0"])
+    rng = np.random.default_rng(seed)
+    b = {k: rules.boot_cell(c, rng, (n_boot,), rules.RUN_LEN) for k, c in cells.items()}
+    db = (b["F_late"] - b["F_0"]) - (b["A_late"] - b["A_0"])
+    return {"cell_means": m, "delta": float(d), "ci95": rules._q(db, 2.5, 97.5),
+            "effect_slope": float(d / np.log10(1 + LATE_DAY))}
+
+
+def interaction_power(days, slope_f, within_sd, per_block, session_sd, seed, reps=REPS, n_boot=N_BOOT):
+    rng = np.random.default_rng(seed)
+    x = np.log10(1 + np.array(days, float))
+
+    def cond(slope):
+        return [[slope * xi + u + within_sd * rng.normal(size=per_block) for _ in range(2)]
+                for xi, u in zip(x, session_sd * rng.normal(size=len(x)))]
+    hits = 0
+    for _ in range(reps):
+        f, a = cond(slope_f), cond(0.0)
+        hits += rules.h11a(list(days), f, a, n_boot=n_boot, seed=int(rng.integers(2**31)))["interaction"]
+    return hits / reps
+
+
+def design_days():
+    p = config.ROOT / "checks" / "design_power_decision.json"
+    alt = p.exists() and json.loads(p.read_text())["adopt_alternative"]
+    return (0, 0, 0, 0, LATE_DAY, LATE_DAY, LATE_DAY) if alt else (0, 14, 32, 144, 303, 463, 508)
+
+
+def simulate_effect(enc0, enc_late, targets, P, n_blocks=N_BLOCKS, n_trials=BLOCK_TRIALS):
+    fixed, cal_f = calibration(enc0, SEED_BASE + 1, targets, P)
+    ad0, cal_a0 = calibration(enc0, SEED_BASE + 2, targets, P)
+    adl, cal_al = calibration(enc_late, SEED_BASE + 3, targets, P)
+    _, cal_late_for_fixed = calibration(enc_late, SEED_BASE + 4, targets, P)
+    cells = {"F_0": closed_loop(enc0, fixed, SEED_BASE + 100, targets, P, n_blocks, n_trials),
+             "A_0": closed_loop(enc0, ad0, SEED_BASE + 200, targets, P, n_blocks, n_trials),
+             "F_late": closed_loop(enc_late, fixed, SEED_BASE + 300, targets, P, n_blocks, n_trials),
+             "A_late": closed_loop(enc_late, adl, SEED_BASE + 400, targets, P, n_blocks, n_trials)}
+    r0, rl = offline_r2(fixed, cal_f), offline_r2(fixed, cal_late_for_fixed)
+    return cells, {"fixed_offline_r2_day0": r0, "fixed_offline_r2_late": rl, "simulator_kept_fraction": rl / r0}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pilot-sd", type=float)
+    a = ap.parse_args()
+    guards.install_write_guard()
+    guards.check_day(LATE_DAY)                                  # refuses until E has reported (J-0)
+    head, dirty = logio.git_state()
+    k = e_kept_fraction()
+    enc0, encl = build_encoding.load_for_day(0), build_encoding.load_for_day(LATE_DAY)
+    targets, dist = data.target_layout(0)
+    P = dict(config.TASK, target_distance_cm=dist)
+    cells, offl = simulate_effect(enc0, encl, targets, P)
+    eff = effect(cells)
+    days = design_days()
+    res = {"git_head": head, "git_dirty": dirty, "E_REPORTED_COMMIT": config.E_REPORTED_COMMIT,
+           "E_K_kalman_pva_day508": k, "simulator": offl, "effect": eff, "design_days": days, "power": {}}
+    for i, ssd in enumerate(SESSION_SD):
+        for j, w in enumerate(WITHIN):
+            for kk, n in enumerate(PER_BLOCK):
+                res["power"][f"session_sd={ssd}|within_sd={w}|per_block={n}"] = interaction_power(
+                    days, eff["effect_slope"], w, n, ssd, 800_000 + 100 * i + 10 * j + kk)
+    if a.pilot_sd is not None:
+        p = interaction_power(days, eff["effect_slope"], a.pilot_sd, 24, 0.05, 900_000)
+        res["decisive"] = {"pilot_sd": a.pilot_sd, "power": p,
+                           "H11a": "verdicts (fixed rises + interaction)" if p >= 0.80 else "estimation only"}
+    OUT.write_text(json.dumps(res, indent=1, default=str))
+    print(json.dumps({k2: res[k2] for k2 in ("effect", "simulator", "decisive") if k2 in res}, indent=1, default=str))
+
+
+if __name__ == "__main__":
+    main()
