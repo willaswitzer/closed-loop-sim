@@ -3,6 +3,10 @@
 Per channel c, the expected count in bin t is
     lambda_c(t) = exp(b_c + w_c . phi(t)) * exp(g_c(t) - var(g_c) / 2)
     phi(t) = [vx, vy, speed] at bins t, t-1, ..., t-L+1  (speed clipped, J-3)
+             + optionally [ax, ay] at t (a = per-bin velocity difference / dt, magnitude clipped)
+             + optionally [px, py] at t (position, each axis clipped)
+    (position and acceleration terms added 2026-11-11 under J-19 option (c); whether each
+    enters is selected on validation with tau and L)
     g(t) = A z(t),  z: k independent AR(1) latents with coefficient rho and unit variance
 and the count is Poisson(lambda_c(t)). The GLM part is fit to monkey M's recordings with the
 velocity LEADING the counts by tau bins (counts at t regressed on v(t + tau - j)); in the
@@ -27,6 +31,9 @@ RIDGE = 1.0               # fixed, on the scaled features (not selected)
 LAG_GRID = (1, 3, 5, 10)  # L, bins of velocity history
 LAG_EXT = (15, 20)        # grid-edge rule: tried once if the best L is the top of LAG_GRID
 LEAD_GRID = (0, 2, 4, 6, 8, 10)   # tau, bins (0-200 ms)
+TERM_SETS = ((), ("acc",), ("pos",), ("acc", "pos"))
+ACC_SCALE = 100.0         # cm/s^2 -> feature units
+POS_SCALE = 5.0           # cm -> feature units
 K_GRID = (0, 1, 2, 3, 4, 5)
 K_EXT = (6, 7, 8, 10)     # grid-edge rule: tried once if the best k is 5
 SILENT_RATE = 1e-6        # a channel with no training spikes emits nothing
@@ -46,15 +53,33 @@ def _smooth(X):
     return out
 
 
-def features(velocity, n_lags, speed_clip):
-    """phi for every bin: [T, 3 * n_lags]; bins before the start read zeros."""
+def n_features(n_lags, terms):
+    return 3 * n_lags + 2 * ("acc" in terms) + 2 * ("pos" in terms)
+
+
+def _clip_norm(a, limit):
+    n = np.hypot(a[..., 0], a[..., 1])
+    f = np.where(n > limit, limit / np.maximum(n, 1e-12), 1.0)
+    return a * f[..., None]
+
+
+def features(velocity, n_lags, speed_clip, position=None, terms=(), pos_clip=np.inf, acc_clip=np.inf):
+    """phi for every bin: [T, n_features]; bins before the start read zeros. Acceleration is
+    (v(t) - v(t-1)) / dt with v(-1) = 0."""
     v = np.asarray(velocity, dtype=np.float64)
     sp = np.minimum(np.hypot(v[:, 0], v[:, 1]), speed_clip)
     base = np.column_stack([v, sp]) / VEL_SCALE
     T = len(base)
-    out = np.zeros((T, 3 * n_lags))
+    out = np.zeros((T, n_features(n_lags, terms)))
     for j in range(n_lags):
         out[j:, 3 * j:3 * j + 3] = base[: T - j]
+    col = 3 * n_lags
+    if "acc" in terms:
+        a = np.diff(v, axis=0, prepend=np.zeros((1, 2))) / config.BIN
+        out[:, col:col + 2] = _clip_norm(a, acc_clip) / ACC_SCALE
+        col += 2
+    if "pos" in terms:
+        out[:, col:col + 2] = np.clip(np.asarray(position, dtype=np.float64), -pos_clip, pos_clip) / POS_SCALE
     return out
 
 
@@ -148,9 +173,13 @@ def _fa_loglik(E_train, E_val, k):
 class EncodingModel:
     """Fitted encoding model for one recording day. Use `Simulator` for online generation."""
 
-    def __init__(self, b, W, n_lags, tau, speed_clip, A, rho, silent, meta):
+    def __init__(self, b, W, n_lags, tau, speed_clip, A, rho, silent, meta, terms=(),
+                 pos_clip=np.inf, acc_clip=np.inf):
         self.b, self.W = np.asarray(b, float), np.asarray(W, float)
         self.n_lags, self.tau, self.speed_clip = int(n_lags), int(tau), float(speed_clip)
+        self.terms = tuple(t for t in ("acc", "pos") if t in terms)
+        self.pos_clip, self.acc_clip = float(pos_clip), float(acc_clip)
+        assert self.W.shape[1] == n_features(self.n_lags, self.terms)
         self.A, self.rho = np.asarray(A, float).reshape(len(self.b), -1), float(rho)
         self.silent = np.asarray(silent, bool)
         self.meta = dict(meta)
@@ -158,42 +187,47 @@ class EncodingModel:
     # ------------------------------------------------------------- fitting
     @classmethod
     def fit(cls, counts, velocity, train, val, speed_clip, meta=None, lag_grid=LAG_GRID,
-            lead_grid=LEAD_GRID, k_grid=K_GRID, refine=8, seed=0):
-        """counts [T, C] pooled counts; velocity [T, 2] cm/s; train, val boolean masks.
-        Selects (L, tau) on validation Poisson log-likelihood, then k on validation FA
-        log-likelihood; nothing touches the test block."""
+            lead_grid=LEAD_GRID, k_grid=K_GRID, refine=8, seed=0, position=None,
+            term_sets=((),), pos_clip=np.inf, acc_clip=np.inf):
+        """counts [T, C] pooled counts; velocity, position [T, 2] (cm/s, cm); train, val boolean
+        masks. Selects (terms, tau, L) on validation Poisson log-likelihood, then k on
+        validation FA log-likelihood; nothing touches the test block."""
         Y = np.asarray(counts, dtype=np.float64)
         silent = Y[train].sum(0) == 0
         live = ~silent
         best = None
         sel = {}
-        for tau in lead_grid:
-            vt = lead(velocity, tau)
-            for L in lag_grid:
-                Phi = features(vt, L, speed_clip)
-                b, W = fit_poisson(Phi[train], Y[train][:, live])
-                ll = poisson_ll(Y[val][:, live], np.exp(b + Phi[val] @ W.T))
-                sel[f"tau{tau}_L{L}"] = ll
-                if best is None or ll > best[0]:
-                    best = (ll, tau, L, b, W)
-        if best[2] == max(lag_grid) and lag_grid == LAG_GRID:      # grid-edge rule, once
-            vt = lead(velocity, best[1])
+        kw = {"pos_clip": pos_clip, "acc_clip": acc_clip}
+
+        def try_one(terms, tau, L):
+            nonlocal best
+            pt = None if position is None else lead(position, tau)
+            Phi = features(lead(velocity, tau), L, speed_clip, pt, terms, **kw)
+            b, W = fit_poisson(Phi[train], Y[train][:, live])
+            ll = poisson_ll(Y[val][:, live], np.exp(b + Phi[val] @ W.T))
+            sel[f"{'+'.join(terms) or 'vel'}_tau{tau}_L{L}"] = ll
+            if best is None or ll > best[0]:
+                best = (ll, terms, tau, L, b, W)
+
+        for terms in term_sets:
+            for tau in lead_grid:
+                for L in lag_grid:
+                    try_one(terms, tau, L)
+        if best[3] == max(lag_grid) and lag_grid == LAG_GRID:      # grid-edge rule, once
+            terms0, tau0 = best[1], best[2]
             for L in LAG_EXT:
-                Phi = features(vt, L, speed_clip)
-                b, W = fit_poisson(Phi[train], Y[train][:, live])
-                ll = poisson_ll(Y[val][:, live], np.exp(b + Phi[val] @ W.T))
-                sel[f"tau{best[1]}_L{L}"] = ll
-                if ll > best[0]:
-                    best = (ll, best[1], L, b, W)
-        _, tau, L, b_live, W_live = best
+                try_one(terms0, tau0, L)
+        _, terms, tau, L, b_live, W_live = best
         b = np.full(Y.shape[1], np.log(SILENT_RATE))
-        W = np.zeros((Y.shape[1], 3 * L))
+        W = np.zeros((Y.shape[1], n_features(L, terms)))
         b[live], W[live] = b_live, W_live
-        model = cls(b, W, L, tau, speed_clip, np.zeros((Y.shape[1], 0)), 0.0, silent, meta or {})
+        model = cls(b, W, L, tau, speed_clip, np.zeros((Y.shape[1], 0)), 0.0, silent, meta or {},
+                    terms, pos_clip, acc_clip)
 
         # shared latent on smoothed residuals (live channels)
         vt = lead(velocity, tau)
-        mu_glm = model.glm_rate_batch(vt)
+        pt = None if position is None else lead(position, tau)
+        mu_glm = model.glm_rate_batch(vt, pt)
         E = _smooth(Y) - _smooth(mu_glm)
         E_tr, E_va = E[train][:, live], E[val][:, live]
         k_ll = {k: _fa_loglik(E_tr, E_va, k) for k in k_grid}
@@ -201,7 +235,7 @@ class EncodingModel:
             k_ll.update({k: _fa_loglik(E_tr, E_va, k) for k in K_EXT})
         k = max(k_ll, key=k_ll.get)
         model.meta.update({"selection_ll": sel, "k_ll": {str(kk): v for kk, v in k_ll.items()},
-                           "n_lags": L, "tau": tau, "k": k})
+                           "n_lags": L, "tau": tau, "k": k, "terms": list(terms)})
         if k == 0:
             return model
         fa = FactorAnalysis(n_components=k, random_state=0).fit(E_tr)
@@ -222,7 +256,7 @@ class EncodingModel:
 
         def log_ratio(log_s):
             model.A = A0 * np.exp(log_s)
-            sim = model.simulate(velocity, seed=seed, already_led=False, lead_tau=tau)
+            sim = model.simulate(velocity, seed=seed, position=position, already_led=False, lead_tau=tau)
             Es = (_smooth(sim) - _smooth(mu_glm))[train][:, live]
             return float(np.log(max(_shared_power(Es, U), 1e-12) / target))
 
@@ -246,28 +280,31 @@ class EncodingModel:
         return model
 
     # ------------------------------------------------------------- rates
-    def glm_rate_batch(self, velocity):
+    def glm_rate_batch(self, velocity, position=None):
         """Expected counts per bin without the shared latent: [T, C]."""
-        Phi = features(velocity, self.n_lags, self.speed_clip)
+        Phi = features(velocity, self.n_lags, self.speed_clip, position, self.terms, self.pos_clip, self.acc_clip)
         rate = np.exp(np.clip(self.b + Phi @ self.W.T, -30, 10))
         rate[:, self.silent] = 0.0
         return rate
 
-    def simulate(self, velocity, seed, already_led=True, lead_tau=None):
+    def simulate(self, velocity, seed, position=None, already_led=True, lead_tau=None):
         """Offline batch simulation through the online Simulator (same RNG order).
-        already_led=False with lead_tau: the velocity is shifted by tau first, as in fitting
-        (used for checks against the recording); in the closed loop tau is never applied."""
+        already_led=False with lead_tau: velocity and position are shifted by tau first, as in
+        fitting (used for checks against the recording); in the closed loop tau is never applied."""
         v = np.asarray(velocity, dtype=np.float64)
+        p = np.zeros_like(v) if position is None else np.asarray(position, dtype=np.float64)
         if not already_led:
-            v = lead(v, self.tau if lead_tau is None else lead_tau)
+            tau = self.tau if lead_tau is None else lead_tau
+            v, p = lead(v, tau), lead(p, tau)
         sim = Simulator(self, seed)
-        return np.stack([sim.step(v[t]) for t in range(len(v))])
+        return np.stack([sim.step(v[t], p[t]) for t in range(len(v))])
 
     # ------------------------------------------------------------- io
     def to_dict(self):
         return {"b": self.b, "W": self.W, "n_lags": self.n_lags, "tau": self.tau,
                 "speed_clip": self.speed_clip, "A": self.A, "rho": self.rho,
-                "silent": self.silent, "meta": json.dumps(self.meta, sort_keys=True, default=float)}
+                "silent": self.silent, "meta": json.dumps(self.meta, sort_keys=True, default=float),
+                "terms": json.dumps(list(self.terms)), "pos_clip": self.pos_clip, "acc_clip": self.acc_clip}
 
     def save(self, path):
         np.savez(path, **self.to_dict())
@@ -275,19 +312,26 @@ class EncodingModel:
     @classmethod
     def load(cls, path):
         z = np.load(path, allow_pickle=False)
+        extra = {}
+        if "terms" in z.files:
+            extra = {"terms": tuple(json.loads(str(z["terms"]))), "pos_clip": float(z["pos_clip"]),
+                     "acc_clip": float(z["acc_clip"])}
         return cls(z["b"], z["W"], int(z["n_lags"]), int(z["tau"]), float(z["speed_clip"]),
-                   z["A"], float(z["rho"]), z["silent"], json.loads(str(z["meta"])))
+                   z["A"], float(z["rho"]), z["silent"], json.loads(str(z["meta"])), **extra)
 
     def fingerprint(self):
         h = hashlib.sha256()
         for k in ("b", "W", "A", "silent"):
             h.update(np.ascontiguousarray(getattr(self, k)).tobytes())
         h.update(json.dumps([self.n_lags, self.tau, self.speed_clip, self.rho]).encode())
+        if self.terms:
+            h.update(json.dumps([list(self.terms), self.pos_clip, self.acc_clip]).encode())
         return h.hexdigest()[:16]
 
 
 class Simulator:
-    """Online generator: one call per 20 ms tick, my hand velocity in, counts out."""
+    """Online generator: one call per 20 ms tick, my intended hand velocity and position in,
+    counts out."""
 
     def __init__(self, model, seed):
         self.m = model
@@ -299,13 +343,26 @@ class Simulator:
         self.half_var = 0.5 * (model.A ** 2).sum(1)
         self.innov = np.sqrt(1 - model.rho ** 2)
         self.last_rate = None
+        self.prev_v = np.zeros(2)
+        self.phi = np.zeros(n_features(model.n_lags, model.terms))
 
-    def step(self, v):
+    def step(self, v, p=None):
         m = self.m
+        v = np.asarray(v, dtype=np.float64)
         sp = min(float(np.hypot(v[0], v[1])), m.speed_clip)
         self.buf[1:] = self.buf[:-1]
         self.buf[0] = (v[0] / VEL_SCALE, v[1] / VEL_SCALE, sp / VEL_SCALE)
-        eta = m.b + m.W @ self.buf.reshape(-1)
+        phi = self.phi
+        L3 = 3 * m.n_lags
+        phi[:L3] = self.buf.reshape(-1)
+        col = L3
+        if "acc" in m.terms:
+            phi[col:col + 2] = _clip_norm((v - self.prev_v) / config.BIN, m.acc_clip) / ACC_SCALE
+            col += 2
+        if "pos" in m.terms:
+            phi[col:col + 2] = np.clip(np.asarray(p, dtype=np.float64), -m.pos_clip, m.pos_clip) / POS_SCALE
+        self.prev_v = v
+        eta = m.b + m.W @ phi
         if len(self.z):
             self.z = m.rho * self.z + self.innov * self.rng_z.standard_normal(len(self.z))
             eta = eta + m.A @ self.z - self.half_var
@@ -323,13 +380,16 @@ def synthetic_drift(model, rotation_deg, gain_sd, frac_silent, seed):
     W = model.W.copy()
     C = len(model.b)
     ang = np.deg2rad(rotation_deg) * rng.choice([-1, 1], C)
-    for j in range(model.n_lags):
-        wx, wy = W[:, 3 * j].copy(), W[:, 3 * j + 1].copy()
-        W[:, 3 * j] = np.cos(ang) * wx - np.sin(ang) * wy
-        W[:, 3 * j + 1] = np.sin(ang) * wx + np.cos(ang) * wy
+    pairs = [3 * j for j in range(model.n_lags)] + list(range(3 * model.n_lags, W.shape[1], 2))
+    for j0 in pairs:                                   # every (x, y) column pair is rotated
+        j = j0
+        wx, wy = W[:, j].copy(), W[:, j + 1].copy()
+        W[:, j] = np.cos(ang) * wx - np.sin(ang) * wy
+        W[:, j + 1] = np.sin(ang) * wx + np.cos(ang) * wy
     b = model.b + rng.normal(0, gain_sd, C)
     silent = model.silent.copy()
     silent[rng.choice(C, int(round(frac_silent * C)), replace=False)] = True
     meta = dict(model.meta, source="synthetic", drift={"rotation_deg": rotation_deg, "gain_sd": gain_sd,
                                                          "frac_silent": frac_silent, "seed": seed})
-    return EncodingModel(b, W, model.n_lags, model.tau, model.speed_clip, model.A, model.rho, silent, meta)
+    return EncodingModel(b, W, model.n_lags, model.tau, model.speed_clip, model.A, model.rho, silent, meta,
+                         model.terms, model.pos_clip, model.acc_clip)

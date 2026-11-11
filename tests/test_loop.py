@@ -88,3 +88,15 @@ def test_compute_time_quick():
     """Quick version of the latency gate (the full gate is checks/latency_gate.py)."""
     a = _run(n=2000)
     assert np.percentile(a["compute_ms"], 99.9) < config.LATENCY_GATE_MS
+
+
+def test_intended_position_holds_while_clutched():
+    b = Block("hand", toy_model(), 0, hands.SimulatedUser(1, hand_range_cm=10.0), data.target_layout(0)[0],
+              dict(config.TASK), 12, 0).run()
+    A = b.arrays()
+    cl = A["clutched"][1:] & A["clutched"][:-1] & ~A["reset"][1:]
+    assert cl.any()
+    d = np.diff(A["intended_pos"], axis=0)
+    assert np.abs(d[cl]).max() < 1e-12
+    unclamped = np.all(np.abs(A["cursor"]) < config.TASK["workspace_half_cm"], axis=1)
+    assert np.allclose(A["intended_pos"][unclamped], A["cursor"][unclamped], atol=1e-9)

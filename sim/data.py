@@ -104,5 +104,16 @@ def speed_clip(day=config.DAY0):
     return float(np.percentile(np.linalg.norm(s["velocity"][s["trial_ids"] >= 0], axis=1), 99))
 
 
+def kinematic_clips(day=config.DAY0):
+    """99th percentiles on rewarded-trial bins: |position| per axis (cm), and the magnitude of
+    the per-bin acceleration (cm/s^2), for the encoding model's position/acceleration terms."""
+    s = session(day)
+    m = s["trial_ids"] >= 0
+    v = s["velocity"].astype(np.float64)
+    a = np.diff(v, axis=0, prepend=v[:1]) / config.BIN
+    return (float(np.percentile(np.abs(s["position"][m]), 99)),
+            float(np.percentile(np.hypot(a[m, 0], a[m, 1]), 99)))
+
+
 def smooth(counts):
     return causal_gaussian_smooth(counts, config.SMOOTH_SD_BINS)

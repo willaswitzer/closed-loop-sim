@@ -109,7 +109,7 @@ class Block:
                           "decoder": None if decoder is None else decoder.kind,
                           "decoder_fingerprint": None if decoder is None else decoder.fingerprint()})
         self.rows = {k: [] for k in ("tick", "late_s", "hand_pos", "hand_vel", "tracked", "cam_age_s",
-                                     "clutched", "counts", "rate", "smoothed", "decoded", "cursor", "phase",
+                                     "clutched", "intended_pos", "counts", "rate", "smoothed", "decoded", "cursor", "phase",
                                      "target", "reset", "compute_ms", "render_ms")}
 
     def run(self):
@@ -127,7 +127,10 @@ class Block:
                 self.hand_origin = self.hand_origin + (pos - self.prev_pos)
             self.prev_pos = pos
             v_enc = np.asarray(vel, dtype=np.float64) if (tracked and not clutched) else np.zeros(2)
-            counts = self.enc.step(v_enc)
+            # intended position: the hand relative to its block-start origin, shifted by every
+            # clutch so it holds while clutched (in hand mode it equals the cursor)
+            p_int = pos - self.hand_origin
+            counts = self.enc.step(v_enc, p_int)
             xs = self.smoother.step(counts)
             decoded = np.zeros(2, dtype=np.float32)
             if self.decoder is not None:
@@ -159,7 +162,7 @@ class Block:
             r = self.rows
             r["tick"].append(tick); r["late_s"].append(late)
             r["hand_pos"].append(pos); r["hand_vel"].append(vel); r["tracked"].append(tracked)
-            r["cam_age_s"].append(age); r["clutched"].append(clutched); r["counts"].append(counts); r["rate"].append(self.enc.last_rate)
+            r["cam_age_s"].append(age); r["clutched"].append(clutched); r["intended_pos"].append(p_int); r["counts"].append(counts); r["rate"].append(self.enc.last_rate)
             r["smoothed"].append(xs); r["decoded"].append(decoded); r["cursor"].append(self.cursor.copy())
             r["phase"].append(PHASE_CODE[phase]); r["target"].append((*target[0], target[1]))
             r["reset"].append(reset); r["compute_ms"].append(compute_ms); r["render_ms"].append(render_ms)
@@ -179,7 +182,7 @@ class Block:
                     a = a.astype(np.uint16)
                 else:
                     a = a.astype(dtypes[k])
-            elif a.dtype == np.float64 and k not in ("hand_pos", "hand_vel", "cursor", "late_s"):
+            elif a.dtype == np.float64 and k not in ("hand_pos", "hand_vel", "cursor", "late_s", "intended_pos"):
                 a = a.astype(np.float32)
             out[k] = a
         return out

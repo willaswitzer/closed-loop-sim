@@ -14,6 +14,9 @@ def synthetic_velocity(T, seed):
 
 
 def _recovery(T, seed=0):
+    """Fit data simulated from known parameters; return the relative parameter error, the
+    per-parameter z-scores against the asymptotic SE (inverse Fisher information at the true
+    parameters) and the expected relative error sqrt(trace(I^-1)) / ||theta||."""
     rng = np.random.default_rng(seed)
     v = synthetic_velocity(T, seed + 1)
     Phi = features(v, 3, speed_clip=1e9)
@@ -23,21 +26,31 @@ def _recovery(T, seed=0):
     lam_true = np.exp(b_true + Phi @ W_true.T)
     Y = rng.poisson(lam_true)
     b, W = fit_poisson(Phi, Y.astype(float), ridge=1e-6)
-    par = np.linalg.norm(np.c_[b, W] - np.c_[b_true, W_true]) / np.linalg.norm(np.c_[b_true, W_true])
-    rate = np.linalg.norm(np.exp(b + Phi @ W.T) - lam_true) / np.linalg.norm(lam_true)
-    return par, rate
+    X = np.column_stack([np.ones(T), Phi])
+    theta_true, theta_hat = np.c_[b_true, W_true], np.c_[b, W]
+    z, exp_sq = [], 0.0
+    for c in range(C):
+        cov = np.linalg.inv((X * lam_true[:, c:c + 1]).T @ X)
+        se = np.sqrt(np.diag(cov))
+        z.append((theta_hat[c] - theta_true[c]) / se)
+        exp_sq += np.trace(cov)
+    norm = np.linalg.norm(theta_true)
+    return np.linalg.norm(theta_hat - theta_true) / norm, np.concatenate(z), np.sqrt(exp_sq) / norm
 
 
 def test_glm_recovery():
-    """Known-answer 3 (criterion revised 2026-11-11, pending Willa's OK): the draft's "parameters
-    within 5% at 20 min" FAILED as worded (0.079 here): with collinear velocity lags the
-    individual weights are noisy at 20 min. Tested instead: the rate function within 5% at
-    20 min, parameter error shrinking ~1/sqrt(T), and parameters within 5% at 80 min."""
-    par20, rate20 = _recovery(60_000)
-    par80, _ = _recovery(240_000)
-    assert rate20 < 0.05
-    assert 0.4 < par80 / par20 < 0.65              # 1/sqrt(4) = 0.5
-    assert par80 < 0.05
+    """Known-answer 3, recovered vs known simulated parameters (criterion revised 2026-11-11
+    after the draft's "within 5% at 20 min" failed as worded (0.079); Willa's OK on the
+    condition that it checks parameters with tolerances fixed before rerunning; these
+    tolerances are derived from the asymptotic theory, not from the observed error):
+      at 20 min: the parameter error <= 1.5 x its asymptotic expectation, and at most 1% of
+                 the 200 parameters with |z| > 3 (expected 0.27%);
+      at 80 min: parameter error < 5%."""
+    rel20, z20, exp20 = _recovery(60_000)
+    rel80, _, _ = _recovery(240_000)
+    assert rel20 <= 1.5 * exp20
+    assert np.mean(np.abs(z20) > 3) <= 0.01
+    assert rel80 < 0.05
 
 
 def model_k0(C=5, L=3, seed=0):
@@ -124,3 +137,39 @@ def test_synthetic_drift_is_marked_and_refused():
     assert m.meta["source"] == "synthetic"
     assert m.silent.sum() == 1
     assert m.fingerprint() != model_k0().fingerprint()
+
+
+def model_terms(seed=0):
+    rng = np.random.default_rng(seed)
+    C, L = 6, 3
+    return EncodingModel(rng.uniform(-2, -1, C), rng.normal(0, 0.3, (C, encoding.n_features(L, ("acc", "pos")))),
+                         L, 2, 21.0, np.zeros((C, 0)), 0.0, np.zeros(C, bool), {"source": "fit"},
+                         ("acc", "pos"), pos_clip=9.0, acc_clip=150.0)
+
+
+def test_simulator_with_terms_matches_batch():
+    m = model_terms()
+    v = synthetic_velocity(800, 4) * 3
+    p = np.cumsum(v, 0) * 0.02
+    sim = Simulator(m, 0)
+    rates = []
+    for t in range(len(v)):
+        sim.step(v[t], p[t])
+        rates.append(sim.last_rate)
+    assert np.allclose(np.array(rates), m.glm_rate_batch(v, p), rtol=1e-10)
+    f = features(v, 3, 21.0, p, ("acc", "pos"), 9.0, 150.0)
+    assert np.abs(f[:, -2:]).max() <= 9.0 / encoding.POS_SCALE + 1e-12
+    assert np.hypot(*f[:, -4:-2].T).max() <= 150.0 / encoding.ACC_SCALE + 1e-12
+
+
+def test_terms_save_load_and_drift(tmp_path):
+    m = model_terms()
+    m.save(tmp_path / "m.npz")
+    m2 = EncodingModel.load(tmp_path / "m.npz")
+    assert m2.terms == ("acc", "pos") and m2.fingerprint() == m.fingerprint()
+    assert m2.fingerprint() != model_k0().fingerprint()
+    d = encoding.synthetic_drift(m, 90, 0.0, 0.0, 0)
+    # a 90-degree rotation of every (x, y) pair keeps each pair's norm
+    W, Wd = m.W, d.W
+    for j in [0, 3, 6, 9, 11]:
+        assert np.allclose(np.hypot(W[:, j], W[:, j + 1]), np.hypot(Wd[:, j], Wd[:, j + 1]))

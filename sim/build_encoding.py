@@ -8,7 +8,7 @@ import argparse
 import json
 
 from . import config, data, guards
-from .encoding import EncodingModel
+from .encoding import TERM_SETS, EncodingModel
 
 DIR = config.ROOT / "models" / "encoding"
 MANIFEST = DIR / "manifest.json"
@@ -21,9 +21,11 @@ def build(day):
     s = data.session(day)
     train, val, _ = data.splits(day)
     clip = data.speed_clip(config.DAY0)          # J-3: monkey M's day-0 99th percentile, for every day
+    pos_clip, acc_clip = data.kinematic_clips(config.DAY0)
     meta = {"day": day, "session": s["session"], "channels": labels, "n_missing_labels": missing,
-            "source": "fit", "speed_clip_from_day": config.DAY0}
-    return EncodingModel.fit(Y, s["velocity"], train, val, clip, meta=meta)
+            "source": "fit", "clips_from_day": config.DAY0}
+    return EncodingModel.fit(Y, s["velocity"], train, val, clip, meta=meta, position=s["position"],
+                             term_sets=TERM_SETS, pos_clip=pos_clip, acc_clip=acc_clip)
 
 
 def load_for_day(day, allow_unlisted=False):
@@ -50,7 +52,8 @@ def main():
     man = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     man[str(a.day)] = m.fingerprint()
     MANIFEST.write_text(json.dumps(man, indent=1, sort_keys=True))
-    print(f"day {a.day}: L={m.n_lags} tau={m.tau} k={m.A.shape[1]} rho={m.rho:.3f} fingerprint {m.fingerprint()}")
+    print(f"day {a.day}: terms={m.terms} L={m.n_lags} tau={m.tau} k={m.A.shape[1]} rho={m.rho:.3f} "
+          f"fingerprint {m.fingerprint()}")
 
 
 if __name__ == "__main__":
