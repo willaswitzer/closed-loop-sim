@@ -1,0 +1,52 @@
+import hashlib
+import json
+
+import pytest
+
+from sim import schedule
+
+
+def test_structure(tmp_path):
+    sch = schedule.write(tmp_path, seed=7)
+    names = [s["session"] for s in sch["sessions"]]
+    assert names == ["C1", "C2"] + [f"S{i}" for i in range(1, 9)]
+    days = [s["day"] for s in sch["sessions"]]
+    assert days[:3] == [0, 0, 0] and days[-1] == 0
+    assert sorted(days[3:9]) == sorted(schedule.LATER_DAYS)
+    key = json.loads((tmp_path / "key-sealed.json").read_text())["key"]
+    firsts = []
+    for s in sch["sessions"][:2]:
+        b = s["blocks"]
+        assert b == [b[0], b[1], b[2], b[2], b[1], b[0]]
+        assert sorted(key[s["session"]].values()) == sorted(schedule.DECODERS)
+        firsts.append(key[s["session"]][b[0]])
+    assert firsts[0] != firsts[1]
+    patterns = []
+    for s in sch["sessions"][2:]:
+        b = s["blocks"]
+        assert b[0] == b[3] and b[1] == b[2] and b[0] != b[1]
+        assert sorted(key[s["session"]].values()) == ["adaptive", "fixed"]
+        patterns.append(key[s["session"]][b[0]])
+    assert all(p != q for p, q in zip(patterns, patterns[1:]))      # ABBA / BAAB alternate
+    assert "fixed" not in json.dumps(sch) and "adaptive" not in json.dumps(sch)
+
+
+def test_key_hash_checked(tmp_path):
+    sch = schedule.write(tmp_path, seed=1)
+    code = sch["sessions"][2]["blocks"][0]
+    assert schedule.condition_of("S1", code, tmp_path) in ("fixed", "adaptive")
+    (tmp_path / "key-sealed.json").write_text("{}")
+    with pytest.raises(RuntimeError):
+        schedule.condition_of("S1", code, tmp_path)
+
+
+def test_generated_once(tmp_path):
+    schedule.write(tmp_path, seed=1)
+    with pytest.raises(FileExistsError):
+        schedule.write(tmp_path, seed=2)
+
+
+def test_seeded_reproducible():
+    a, ka = schedule.make(5)
+    b, kb = schedule.make(5)
+    assert a == b and ka == kb

@@ -6,4 +6,3 @@ scratch/
 schedule/key-sealed.json
 *.pyc
 models/mediapipe/*.task
-models/encoding/

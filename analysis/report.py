@@ -29,6 +29,7 @@ def session_blocks(sdir):
 
 
 def logt(rows):
+    """Ordered log acquisition times of one block's kept outward trials."""
     return np.log([r["acq_time_s"] for r in rows if not r["excluded"]])
 
 
@@ -52,33 +53,38 @@ def unblinded(sessions_dir, schedule_dir, n_boot=rules.N_BOOT):
         if not (sdir / "session.json").exists():
             continue
         blocks = session_blocks(sdir)
-        by_cond = {}
-        for b in blocks.values():
+        by_cond, cells = {}, {}
+        for b in blocks.values():                    # sorted by label = block order
             cond = schedule.condition_of(e["session"], b["code"], schedule_dir)
             by_cond.setdefault(cond, []).extend(b["rows"])
+            cells.setdefault(cond, []).append(logt(b["rows"]))
         res["per_session"][e["session"]] = {"day": e["day"],
                                             **{c: outcomes.block_summary(r) for c, r in by_cond.items()}}
         if e["kind"] == "h11a":
             if e["session"] == "S8":
-                s8 = by_cond
+                s8 = cells
                 continue
             if e["session"] == "S1":
-                s1 = by_cond
+                s1 = cells
             days.append(e["day"])
-            fixed.append(logt(by_cond["fixed"]))
-            adaptive.append(logt(by_cond["adaptive"]))
+            fixed.append(cells["fixed"])
+            adaptive.append(cells["adaptive"])
         else:
             z = np.load(sdir / "02_offline.npz")
             for d in ("Wiener", "Kalman", "GRU"):
                 off.setdefault(d, []).append((z["y_true"], z[f"y_pred_{d}"], z["trial_of_bin"]))
-                closed.setdefault(d, []).append(logt(by_cond[d]))
+                closed.setdefault(d, []).append(cells[d])
     if len(days) == 7:
         res["H11a"] = rules.h11a(days, fixed, adaptive, n_boot=n_boot)
+        res["H11a_sensitivity_descriptive"] = {L: {k: v[k] for k in ("verdict", "ci95_fixed", "ci90_adaptive", "ci95_diff")}
+                                               for L, v in rules.sensitivity(rules.h11a, days, fixed, adaptive, n_boot=n_boot).items()}
         if s8 is not None:
-            res["H11a"]["learning_check"] = {c: rules.learning_check(logt(s1[c]), logt(s8[c]))
+            res["H11a"]["learning_check"] = {c: rules.learning_check(s1[c], s8[c], n_boot=n_boot)
                                              for c in ("fixed", "adaptive")}
     if len(off.get("Wiener", [])) == 2:
         res["H11b"] = rules.h11b(off, closed, n_boot=n_boot)
+        res["H11b_sensitivity_descriptive"] = {L: {"verdict": v["verdict"], "pairs": v["pairs"]}
+                                               for L, v in rules.sensitivity(rules.h11b, off, closed, n_boot=n_boot).items()}
     return res
 
 

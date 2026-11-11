@@ -10,10 +10,14 @@ Per outward trial:
   fitts_id       log2(1 + D / W): D = onset cursor -> target centre, W = target diameter
   trial_time_s   onset -> trial end (acquisition + hold, or the timeout)
   excluded       tracking lost on > 10% of the trial's ticks (design §5.5)
+  n_clutches     clutch engagements during the trial (onset -> end; one already engaged at
+                 onset counts) (J-20, secondary; acquisition time includes clutch time)
+  clutch_time_s  time spent clutched during the trial
 Per block (excluded trials left out):
   mean_log_t     mean of log(acq_time_s) over all outward trials (J-11)
   success_rate, path_eff (mean over successes), bps (Fitts throughput: sum of fitts_id over
-  successes / sum of trial_time_s over all trials), n, n_excluded
+  successes / sum of trial_time_s over all trials), clutches_per_trial, clutch_time_s
+  (mean per trial), n, n_excluded
 """
 import numpy as np
 
@@ -36,8 +40,10 @@ def trial_outcomes(doc, arrays):
         row = {"trial": tr["index"], "target_id": tr["target_id"], "success": bool(tr["success"]),
                "fitts_id": float(np.log2(1 + D / (2 * r_t))),
                "trial_time_s": (end - on + 1) * DT, "tracking_lost_frac": lost,
-               "excluded": lost > EXCLUDE_TRACKING_FRAC, "n_entries": len(tr["entry_ticks"]),
-               "clutched_frac": float(np.mean(arrays["clutched"][ticks])) if "clutched" in arrays and end >= on else 0.0}
+               "excluded": lost > EXCLUDE_TRACKING_FRAC, "n_entries": len(tr["entry_ticks"])}
+        cl = np.asarray(arrays["clutched"][ticks], bool) if "clutched" in arrays and end >= on else np.zeros(0, bool)
+        row["n_clutches"] = int(cl[:1].sum() + (cl[1:] & ~cl[:-1]).sum())
+        row["clutch_time_s"] = float(cl.sum() * DT)
         if tr["success"]:
             acq = tr["acquire_tick"]
             row["acq_time_s"] = (acq - on) * DT
@@ -66,4 +72,6 @@ def block_summary(rows):
             "mean_log_t": float(np.mean(np.log(t))),
             "success_rate": float(succ.mean()),
             "path_eff": float(np.nanmean(pe)) if np.isfinite(pe).any() else float("nan"),
-            "bps": float(ids[succ].sum() / tt.sum())}
+            "bps": float(ids[succ].sum() / tt.sum()),
+            "clutches_per_trial": float(np.mean([r["n_clutches"] for r in kept])),
+            "clutch_time_s": float(np.mean([r["clutch_time_s"] for r in kept]))}

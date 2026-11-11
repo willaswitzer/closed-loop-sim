@@ -105,18 +105,22 @@ def _lag_overlap(rho, lag, k):
 
 
 def _fit_rho(E, max_lag=25):
-    """rho from the off-diagonal lagged cross-covariance of smoothed residuals E [T, C]
-    (Poisson noise is private, so it adds nothing off the diagonal)."""
+    """rho from the lagged cross-covariance of smoothed residuals E [T, C], off the diagonal
+    only (Poisson noise is private). For a shared AR(1) the lag-l off-diagonal covariance is
+    C0 * S_l / S_0, so c(l) = sum_{c != d} C0_cd C_l_cd is proportional to S_l and cannot cancel
+    across loadings of mixed sign (2026-11-11 fix: the first version summed C_l_cd, which did)."""
     E = E - E.mean(0)
-    s = E.sum(1)
-    def offdiag(lag):
-        a, b = (E[lag:], E[: len(E) - lag]) if lag else (E, E)
-        sa, sb = (s[lag:], s[: len(s) - lag]) if lag else (s, s)
-        return float((sa * sb).mean() - (a * b).sum(1).mean())
-    c0 = offdiag(0)
+    T = len(E)
+    off = ~np.eye(E.shape[1], dtype=bool)
+    C0 = (E.T @ E / T)[off]
+    def c(lag):
+        Cl = E[lag:].T @ E[:T - lag] / (T - lag)
+        Cl = 0.5 * (Cl + Cl.T)
+        return float((C0 * Cl[off]).sum())
+    c0 = c(0)
     if c0 <= 0:
         return 0.0
-    obs = np.array([offdiag(l) / c0 for l in range(1, max_lag + 1)])
+    obs = np.array([c(l) / c0 for l in range(1, max_lag + 1)])
     k = _kernel()
     grid = np.linspace(0.0, 0.995, 400)
     err = [np.sum((obs - np.array([_lag_overlap(r, l, k) for l in range(1, max_lag + 1)])
