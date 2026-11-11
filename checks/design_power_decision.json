@@ -1,0 +1,20 @@
+{
+ "git_head": "b35078e2ea875adeec905b90ce569f7b9b2c9b79",
+ "git_dirty": [],
+ "cell": "session_sd 0.05, within_sd 0.3, 24 trials per block",
+ "interaction_power_current": 0.124,
+ "interaction_power_alt": 0.417,
+ "gain": 0.293,
+ "order_day_corr_current": {
+  "mean": 0.4974201017970032,
+  "p05": 0.15392056258653,
+  "p95": 0.8403433110002881
+ },
+ "order_day_corr_alt": {
+  "mean": 0.21849820937481396,
+  "p05": -0.4330127018922194,
+  "p95": 0.8660254037844388
+ },
+ "adopt_alternative": true,
+ "design": "alternative (S1 day 0; S2-S7 = 3 x day 0, 3 x day 508)"
+}

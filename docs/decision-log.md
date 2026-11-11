@@ -179,3 +179,15 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - **4. Estimation-only H11a (Willa).** If, after these steps, H11a's interaction power is still < 0.80, H11a is reported as estimation only, decided before the freeze: the slopes and the interaction with their CIs, and no supported / not-supported verdict.
   - **Evaluated at:** the pilot's blinded within-block SD, session SD 0.05 and 24 trials per block (the stability remedy is moot now the arm is descriptive), with the updated effect from step 3 and the design in force after step 2.
   - **Not yet done:** the analysis code (`analysis/rules.py`, `analysis/final.py`) still puts the stability arm in the verdict and has no estimation-only mode. Implementing both is a code change waiting for Willa's go-ahead.
+
+## 2026-11-11 — Results of the pre-registered runs (from 25c1da1; outputs `checks/design_power_*.json`)
+- **H11b power** (current rule, reversal scenario as registered), session SD 0.05: at 16 trials per block (the design), 0.79 / 0.64 / 0.47 / 0.35 at within SD 0.2 / 0.3 / 0.4 / 0.5. At 48 per block: 0.92 / 0.84 / 0.72 / 0.59. At session SD 0.10 (information): 0.37–0.74.
+- **Alternative H11a design** (S1 day 0; S2–S7 = 3 × day 0, 3 × day 508), interaction power, session SD 0.05: within SD 0.3 → 0.42 / 0.52 / 0.55 / 0.55 at 24 / 32 / 40 / 48 per block; within SD 0.2 → 0.60–0.68. At session SD 0.10 (information): 0.15–0.34.
+- **Decision by the registered rule: ADOPT the alternative design.** Interaction power at within SD 0.3, session SD 0.05, 24 per block is 0.417 vs the current 0.124 (+0.293 ≥ 0.15). The mean order–day correlation is 0.22 (5–95%: −0.43 to 0.87) vs 0.50 (0.15 to 0.84): lower.
+- **Not yet implemented** (code and spec changes, waiting for Willa's go-ahead):
+  - the schedule (`sim/schedule.py` LATER_DAYS and the S2–S7 day assignment);
+  - the README's dated definition of "days" (recording days 0, 14, 32, 144, 303, 463, 508);
+  - the encoding models to build after E (only day 508 beyond day 0);
+  - the dry run and tests.
+  - Consequence to note: x now takes two values (0 and log10(509)), so the slopes are two-group contrasts scaled by log10(509).
+- **Still < 0.80 under the adopted design** (0.42 at the registered cell), so unless the post-E effect update (step 3) raises it, H11a is reported as estimation only, per the registered rule.
