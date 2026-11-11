@@ -12,7 +12,7 @@ rates are committed (checks/fist_check.json). The first SETTLE_S of each clip is
 (getting into the pose). Reported per label: frames, no-hand rate, and
   false-clutch rate  = open-hand frames classified as fist
   missed-clutch rate = fist frames not classified as fist (no-hand frames count as missed)
-Acceptance (PROPOSED, for Willa to set before the freeze): false-clutch <= 1%, missed-clutch <= 5%.
+Acceptance (Willa 2026-11-11): false-clutch <= 1%, missed-clutch <= 5%.
 """
 import argparse
 import json
@@ -26,7 +26,7 @@ from sim import config, guards, tracking  # noqa: E402
 CLIPS = config.ROOT / "data" / "clips"
 OUT = config.ROOT / "checks" / "fist_check.json"
 SETTLE_S = 0.5
-ACCEPT = {"false_clutch_max": 0.01, "missed_clutch_max": 0.05}   # PROPOSED
+ACCEPT = {"false_clutch_max": 0.01, "missed_clutch_max": 0.05}   # Willa 2026-11-11
 
 
 def record(label, seconds, camera):
@@ -82,7 +82,7 @@ def evaluate():
         label = p.name.split("-")[0]
         if label in rows:
             rows[label] += classify(p)
-    res = {"fist_ratio_threshold": tracking.FIST_RATIO, "settle_s": SETTLE_S, "acceptance_proposed": ACCEPT}
+    res = {"fist_ratio_threshold": tracking.FIST_RATIO, "settle_s": SETTLE_S, "acceptance": ACCEPT}
     for label, r in rows.items():
         n = len(r)
         res[label] = {"frames": n, "no_hand": sum(c == "none" for c, _ in r) / max(n, 1),

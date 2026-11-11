@@ -38,3 +38,16 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 ## 2026-11-11 — J-5 settings (run 3, d901853; provisional until the J-19 decision)
 - Wiener 5 lags, α 1e3 (offline R² 0.575); velocity Kalman lag 0, q 0.3, r shrink 0 (0.528); GRU hidden 512 (0.676; 1024 gave 0.648 and was not kept). Written into `sim/decoders.py` HYPER.
 - Observation: the velocity Kalman scores below the PVA state (0.596 in run 1). It is the in-loop Kalman by J-7.
+
+## 2026-11-11 — J-19 option (c), one round (Willa)
+- **Disclosure:** gates G1 and G3 were revised AFTER the first run failed 4 of 5 gates, before the freeze; the day-0 test block is used a SECOND time for the re-check. One round only: a gate that still fails is reported as a known limit of the simulator, with no further iteration.
+- **G1:** median model-vs-real PSTH r ≥ 0.7 × the noise ceiling, ceiling = √(Spearman–Brown split-half reliability) of the test block's real PSTHs (targets split by trial parity). *Correction (Claude):* the earlier report called 0.59 "the ceiling" on the training block; that is the Spearman–Brown reliability; the correlation ceiling is its square root (0.77). The gate uses the square root.
+- **G3:** drift-adjusted tolerance on the test block: median |sim/real − 1| ≤ 0.10 + d, with d the recording's own median |test/train − 1| (0.130 on day 0), measured in the check.
+- **Model:** optional hand acceleration and position terms (each clipped at monkey M's day-0 99th percentile), selected on validation Poisson likelihood jointly with τ and L. Intended position holds while clutched.
+- G2, G4, G5 unchanged. The rebuild and re-check run after motor-decoding's E run ends (shared CPU).
+
+## 2026-11-11 — GLM-recovery criterion (Willa: OK with tolerances fixed before rerunning)
+- Recovered vs known parameters, tolerances from asymptotic theory (fixed and committed before the rerun): at 20 min the relative error ≤ 1.5 × its asymptotic expectation √tr(I⁻¹)/‖θ‖ and ≤ 1% of parameters with |z| > 3; at 80 min < 5%. Result: 0.079 vs expected 0.085 (ratio 0.93), 0% with |z| > 3; 80 min 0.043. Passes.
+
+## 2026-11-11 — Fist check acceptance (Willa)
+- False-clutch ≤ 1% of open-hand frames, missed-clutch ≤ 5% of fist frames (`checks/fist_check.py`; clips at the pilot).

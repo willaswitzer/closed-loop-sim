@@ -1,5 +1,22 @@
 """Known-answer 2 (J-19): the day-0 encoding model reproduces monkey M's held-out activity.
 
+REVISION 2 (Willa 2026-11-11, option c, one round only): G1 and G3 were restated AFTER the
+first run failed 4 of 5 gates (3d16a58 / e305c43), before the freeze; the model then gained
+optional position and acceleration terms (selected on validation only) and all gates are
+re-checked ONCE on the same test block, which is therefore used a second time. If a gate
+still fails, it is reported as a known limit of the simulator; there is no further round.
+  G1 (revised)  ceiling = sqrt(Spearman-Brown split-half reliability) of the real test-block
+                PSTH: test trials of each target split by parity (targets with >= 2 test
+                trials), r between the halves' PSTHs per live channel, r_half = median over
+                channels, R = 2 r_half / (1 + r_half), ceiling = sqrt(max(R, 0)). The model r
+                is computed on the same targets against the full real PSTH.
+                Gate: median model r >= 0.7 x ceiling (not evaluable, = fail, if R <= 0).
+  G3 (revised)  drift-adjusted tolerance on the test block: d = median over live channels of
+                |real_test / real_train - 1| (the recording's own within-session drift,
+                measured in this script). Gate: median |sim / real - 1| <= 0.10 + d.
+  G2, G4, G5 unchanged.
+Revision 1 (the first run's definitions) follows.
+
 Operational definitions, written and committed BEFORE this script was first run (2026-11-11).
 All on day 0's Experiment A test block (the last 15% of rewarded trials; used once here),
 "live" channels = the model's non-silent channels. The recorded velocity drives the model
@@ -54,34 +71,60 @@ def main():
     train, val, test = data.splits(0)
     live = ~m.silent
     vt = lead(s["velocity"].astype(np.float64), m.tau)
-    lam = m.glm_rate_batch(vt)
-    sim = m.simulate(s["velocity"], seed=0, already_led=False)
+    pt = lead(s["position"].astype(np.float64), m.tau)
+    lam = m.glm_rate_batch(vt, pt)
+    sim = m.simulate(s["velocity"], seed=0, position=s["position"], already_led=False)
 
-    # G1 PSTH
+    # G1 PSTH (revision 2: relative to the test block's noise ceiling)
     tr = s["trials"]
     tr = tr[(tr.result == "R")]
     test_ids = np.unique(s["trial_ids"][test])
     Ys, Ls = _smooth(Y), _smooth(lam)
     t = s["t"]
-    psth_real, psth_model = [], []
+    psth_real, psth_model, half_a, half_b = [], [], [], []
     targets = sorted(tr.target_id.unique())
-    for tg in targets:
-        rows = tr[(tr.target_id == tg) & tr.index.isin(test_ids) & np.isfinite(tr.go_cue_time)]
-        segs_r, segs_m = [], []
+
+    def seg_mean(rows, X):
+        segs = []
         for _, r in rows.iterrows():
             g = np.searchsorted(t, r.go_cue_time)
             a, b = g + WINDOW[0], g + WINDOW[1] + 1
             if a >= 0 and b <= len(t):
-                segs_r.append(Ys[a:b])
-                segs_m.append(Ls[a:b])
-        if segs_r:
-            psth_real.append(np.mean(segs_r, 0))
-            psth_model.append(np.mean(segs_m, 0))
+                segs.append(X[a:b])
+        return np.mean(segs, 0) if segs else None
+
+    n_split_targets = 0
+    for tg in targets:
+        rows = tr[(tr.target_id == tg) & tr.index.isin(test_ids) & np.isfinite(tr.go_cue_time)]
+        if len(rows) < 2:
+            continue
+        ha, hb = seg_mean(rows.iloc[0::2], Ys), seg_mean(rows.iloc[1::2], Ys)
+        full_r, full_m = seg_mean(rows, Ys), seg_mean(rows, Ls)
+        if ha is None or hb is None:
+            continue
+        n_split_targets += 1
+        half_a.append(ha); half_b.append(hb); psth_real.append(full_r); psth_model.append(full_m)
     PR, PM = np.concatenate(psth_real), np.concatenate(psth_model)
-    r_psth = np.array([np.corrcoef(PR[:, c], PM[:, c])[0, 1] for c in np.flatnonzero(live)])
-    g1 = {"median_r": float(np.nanmedian(r_psth)), "n_targets_with_trials": len(psth_real),
-          "per_channel_r": r_psth.round(4).tolist()}
-    g1["pass"] = g1["median_r"] >= 0.7
+    HA, HB = np.concatenate(half_a), np.concatenate(half_b)
+
+    def colr(A, B):
+        out = []
+        for c in np.flatnonzero(live):
+            if A[:, c].std() > 0 and B[:, c].std() > 0:
+                out.append(np.corrcoef(A[:, c], B[:, c])[0, 1])
+            else:
+                out.append(np.nan)
+        return np.array(out)
+    r_psth = colr(PR, PM)
+    r_half = float(np.nanmedian(colr(HA, HB)))
+    R_sb = 2 * r_half / (1 + r_half)
+    ceiling = float(np.sqrt(R_sb)) if R_sb > 0 else float("nan")
+    g1 = {"median_r": float(np.nanmedian(r_psth)), "n_targets_split": n_split_targets,
+          "r_half_median": r_half, "spearman_brown": R_sb, "ceiling": ceiling,
+          "threshold": 0.7 * ceiling if np.isfinite(ceiling) else None,
+          "per_channel_r": np.round(r_psth, 4).tolist()}
+    g1["pass"] = bool(np.isfinite(ceiling) and g1["median_r"] >= 0.7 * ceiling)
+    g1["first_run_definition_pass"] = g1["median_r"] >= 0.7
 
     # G2 pseudo-R2
     def dev(y, mu):
@@ -98,8 +141,11 @@ def main():
     # G3 mean rate
     real_m, sim_m = Y[test][:, live].mean(0), sim[test][:, live].mean(0)
     ratio = sim_m / np.maximum(real_m, 1e-12)
-    g3 = {"median_abs_dev": float(np.median(np.abs(ratio - 1))), "per_channel_ratio": ratio.round(4).tolist()}
-    g3["pass"] = g3["median_abs_dev"] <= 0.10
+    drift = float(np.median(np.abs(real_m / np.maximum(Y[train][:, live].mean(0), 1e-12) - 1)))
+    g3 = {"median_abs_dev": float(np.median(np.abs(ratio - 1))), "within_session_drift": drift,
+          "tolerance": 0.10 + drift, "per_channel_ratio": ratio.round(4).tolist()}
+    g3["pass"] = g3["median_abs_dev"] <= 0.10 + drift
+    g3["first_run_definition_pass"] = g3["median_abs_dev"] <= 0.10
 
     # G4 shared noise
     k = m.A.shape[1]
@@ -127,7 +173,8 @@ def main():
     g5 = {"r2_real": r_real, "r2_syn": r_syn, "ratio": r_syn / r_real}
     g5["pass"] = r_syn >= 0.8 * r_real
 
-    res = {"git_head": head, "git_dirty": dirty, "encoding_fingerprint": m.fingerprint(),
+    res = {"revision": 2, "git_head": head, "git_dirty": dirty, "encoding_fingerprint": m.fingerprint(),
+           "terms": list(m.terms), "n_lags": m.n_lags, "tau": m.tau, "k": int(m.A.shape[1]),
            "n_live_channels": int(live.sum()), "n_test_trials": int(len(test_ids)),
            "G1_psth": g1, "G2_pseudo_r2": g2, "G3_mean_rate": g3, "G4_shared_noise": g4, "G5_decoder": g5}
     res["all_pass"] = all(res[g]["pass"] for g in ("G1_psth", "G2_pseudo_r2", "G3_mean_rate", "G4_shared_noise", "G5_decoder"))
