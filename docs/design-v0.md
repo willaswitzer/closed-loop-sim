@@ -267,3 +267,34 @@ The H11b offline R² and the dry-run H11a are recomputed with deduplicated encod
 - **Drift:** drift comes from electrode-pooled sorted units on 6 later days. The encoding model captures tuning and rate drift only as far as the GLM can.
 - **My adaptation:** I can learn a fixed decoder's quirks across sessions (as BCI users do). This works against H11a and is part of what is measured.
 - **Intervals:** they cover trial noise only, with sessions fixed.
+
+---
+
+## 11. Amendments during the build (2026-11-11; all before any pilot or session)
+
+Recorded in `docs/decision-log.md`. Items marked *(Willa)* are decided; the rest are build decisions for review at the freeze.
+
+1. **J-20 clutch** *(Willa)*. A fist (MediaPipe landmarks: mean fingertip-to-wrist distance over wrist-to-middle-MCP distance below a threshold set at the pilot) engages the clutch. While clutched, the intended velocity fed to the encoding model is zero, the decoder keeps running on rest activity, and in hand-control blocks the cursor holds while the hand moves.
+   - Acquisition time includes clutch time.
+   - Secondary outcomes: clutch count and clutch time per trial, summarized per condition.
+   - Known-answer check (`checks/fist_check.py`): labelled clips of open hand and fist, recorded at the pilot. It reports false-clutch and missed-clutch rates. Acceptance threshold set before the freeze; proposed false-clutch ≤ 1% and missed-clutch ≤ 5%.
+2. **Intervals** *(Willa)*. These replace §7's trial bootstrap:
+   - Block bootstrap: runs of 4 consecutive outward trials within a block (runs never cross blocks), resampled within each session × condition cell.
+   - Comparisons across sessions (H11a's slopes, H11b's two sessions) also resample sessions with replacement.
+   - H11b's offline R² resamples runs of 4 held-out calibration trials, with the same indices for every decoder.
+   - Run lengths 2 and 8 are reported as a descriptive sensitivity check.
+   - The S8 − S1 learning check has no sessions to resample, so it uses the within-session bootstrap only.
+3. **Hand velocity** (§2.1). Per-tick difference of the position estimate, linearly extrapolated from the last two frames by at most one frame interval. This replaces the zero-order hold; integrating the velocity reproduces the position exactly.
+4. **Tracker in a separate process** (§2, §9). OpenCV and pygame both bundle SDL; the process also keeps inference off the 50 Hz loop.
+5. **Return trials** (§3). If the center is not re-acquired within 10 s, the cursor is reset to the center (logged).
+6. **Fits** (§2.4, §5.3).
+   - H11a: the adaptive Kalman is refit on the whole calibration block.
+   - H11b: decoders are fit on the first 75%; the GRU trains on the first 60% and early-stops on 60–75%; offline R² is on the last 25%.
+7. **Encoding-model grids** (§2.2). L ∈ {1, 3, 5, 10}, extended once to {15, 20}; k ∈ {0..5}, extended once to {6, 7, 8, 10}. Day 0: L = 20, τ = 80 ms, k = 10, ρ = 0.918.
+8. **J-5 criterion.** Offline R² on dry-run calibration blocks (`checks/select_hyper.py`), so that the decoders are tuned as an offline pipeline would tune them, which is what H11b tests.
+9. **Bits per second** (§4). Σ Fitts ID over successful trials ÷ Σ (onset → trial end) over all outward trials.
+10. **Exclusion** (§5.5). Counted on the outward trial's ticks (onset → end).
+11. **H11a precedence** (§7). "Not supported" is checked first, then "supported", else "inconclusive".
+12. **Simulated user** (§8). The hand is bounded to ±20 cm per axis and clutches near the bound.
+13. **Known-answer 3 (GLM recovery)**, revised after the stated criterion failed (pending Willa): rate recovery < 5% at 20 min, 1/√T shrinkage of the parameter error, and parameters < 5% at 80 min.
+14. **Known-answer 2 (J-19)**: 4 of 5 gates fail on day 0. Open decision (decision log).

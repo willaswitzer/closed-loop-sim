@@ -1,0 +1,32 @@
+# Decision log — Experiment J (append only)
+
+Each entry: date, decision, who decided, why. Corrections are new entries, never edits.
+
+## 2026-11-11 — Design v0 choices (Willa)
+- Defaults (★) for J-0 to J-19, with three changes: (1) "days" in H11 are simulated recording days, written into the README with the H11a/H11b split before any session (done, cddff7f); (2) at most two sessions per calendar day, ≥ 2 h apart, all 10 by 2026-11-21; (3) J-3 limit: velocity/speed-driven activity lacks hold and planning structure, which favours velocity decoders.
+- J-0: no recording day after day 0 is read until E's monkey-M verdicts are committed. Enforced by `sim/guards.py` (`E_REPORTED_COMMIT`).
+
+## 2026-11-11 — Vendored code (Willa: agreed)
+- motor-decoding's `data.py`, `decoders/{__init__,linear,rnn}.py` copied byte-identical from commit ad94d4ed50e4, plus three verbatim functions; hashes in `vendor/motor_decoding/PROVENANCE.md`, re-checked by `tests/test_vendor.py`. `get_session` is disabled (it writes motor-decoding's cache).
+
+## 2026-11-11 — Build decisions (Claude; for Willa's review before the freeze)
+- Tracker runs in its own process: OpenCV and pygame both bundle SDL and must not load together; it also keeps landmark inference off the 50 Hz loop.
+- Hand velocity per tick = per-tick difference of the position estimate, linearly extrapolated from the last two frames by at most one frame interval (design §2.1 said zero-order hold, which would make velocity alternate between 0 and 1.5× at 30 fps frames and 50 Hz ticks). Integrating the velocity reproduces the position exactly.
+- Return trial: if the center is not re-acquired within the 10 s timeout, the cursor is reset to the center (logged).
+- H11a: the adaptive Kalman is refit on the whole calibration block; H11b decoders on its first 75% (GRU: first 60%, early stop on 60–75%), offline R² on the last 25%.
+- Encoding-model grids: history L and latent k landed on the grid's top edge, so each was extended once (rule 10 analogue): L ∈ {1,3,5,10} + {15,20}; k ∈ {0..5} + {6,7,8,10}. Day 0 selects L = 20, τ = 4 bins (80 ms), k = 10.
+- Shared-noise amplitude: a log-scale bisection matching the off-diagonal residual covariance projected on the real FA subspace (the first two schemes oscillated; separate RNG streams for latent and spikes).
+- Simulated user: the hand is bounded to ±20 cm per axis. Without it the dry-run hand ran away (to 20 m) when the decoder lagged.
+- H11a rule: "not supported" is checked first (fixed slope's 95% CI below δ, or adaptive's 95% CI above δ), so a fixed slope resolved below the margin is not called a rise.
+
+## 2026-11-11 — J-20 clutch (Willa: approved)
+- While I make a fist, intended velocity is zero (the decoder keeps running on rest activity) and the hand can be re-centred. Acquisition time includes clutch time. Clutch count and time per trial and per condition are secondary outcomes. A fist-detection known-answer check on labelled clips reports false- and missed-clutch rates; the acceptance threshold is set before the freeze (proposed: ≤ 1% and ≤ 5%).
+- Why: in the dry run the cursor–hand offset random-walked until the hand hit its range, and blocks "went bad" (success 25–96% across blocks with the same decoder). With the clutch: 96–100%.
+
+## 2026-11-11 — Intervals (Willa: fixed now)
+- Block bootstrap: runs of 4 consecutive outward trials within a block, resampled within each session × condition cell; comparisons across sessions also resample sessions. Run lengths 2 and 8 reported as a descriptive sensitivity check.
+
+## 2026-11-11 — Corrections and failures (Claude)
+- **`_fit_rho` bug:** the latent's AR coefficient was estimated from the SUM of off-diagonal lagged covariances, which cancels for loadings of mixed sign (a test returned 0 for a true 0.85). Fixed to Σ C₀·C_l. Day 0's ρ changed 0.863 → 0.918; the model was rebuilt from e6d8a8a on a clean tree (0441f6d).
+- **GLM recovery test, criterion failed as worded:** "parameters within 5% at 20 min" gave 0.079 (collinear velocity lags make single weights noisy). The estimator is consistent (0.043 at 80 min, ≈ 1/√4). The test now checks rate recovery < 5% at 20 min (0.017), 1/√T shrinkage and parameters < 5% at 80 min. **Pending Willa's OK** (a criterion changed after it failed).
+- **J-19 encoding gates: 4 of 5 FAIL** (`checks/encoding_known_answer.json`, e305c43; definitions committed before the run, 3d16a58). G1 PSTH median r 0.26 (< 0.7); G2 pass (94.7%); G3 mean-rate deviation 0.133 (> 0.10); G4 eigenvalue ratios 2.39, 2.52 (> 2); G5 synthetic/real Wiener R² 0.75 (< 0.8; real 0.540 = E prep). Model unchanged. **Open decision for Willa.** Post hoc diagnostics (descriptive, `scratch/diag_j19.py`): test block has 1–5 trials per target; on training trials the real data's own split-half PSTH reliability is 0.42 (ceiling 0.59) against the model's 0.52; real rates shift 13% from training to test block (sim vs real on training: 2.2%); G4 in-sample ratios 0.75–1.49.

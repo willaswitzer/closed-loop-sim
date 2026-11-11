@@ -7,8 +7,9 @@ Per block: fit on the first 75% of ticks (the GRU trains on the first 60% and ea
 blocks. Offline R² is the selection criterion on purpose: H11b asks whether offline R²
 predicts closed-loop performance, so the decoders are tuned the way an offline pipeline
 would tune them. Rule 9: the GRU's selection seed (0) is never a reported seed (session GRU
-seeds are >= 1). Rule 10: a best value at a grid edge extends that grid once, kept only if it
-gains >= 0.01 R².
+seeds are >= 1). Rule 10 (as motor-decoding's E prep applies it): a best value at a grid edge
+is extended (doubled / halved, x10 / /10 for alpha and q, +2 for lag) while each step gains
+>= 0.01 R², at most MAX_EXTENSIONS steps. (Run 1 extended only once; corrected in run 2.)
 
 Output: checks/select_hyper.json; the chosen settings are then written into sim/decoders.py
 HYPER by hand, in a separate commit.
@@ -38,6 +39,7 @@ GRIDS = {
 EXTEND = {"n_lags": (None, 60), "alpha": (0.1, 1e6), "lag": (None, 8), "q_scale": (0.03, 10.0),
           "hidden": (16, 512)}
 NUMERIC_EDGES = ("n_lags", "alpha", "lag", "q_scale", "hidden")
+MAX_EXTENSIONS = 4
 
 
 def blocks():
@@ -86,19 +88,28 @@ def search(kind, grid, data_blocks, log):
 
     best = max((run(v) for v in itertools.product(*[grid[k] for k in keys])), key=lambda x: x[0])
     extensions = []
-    for k in keys:                                       # rule 10, once per parameter
+    for k in keys:                                       # rule 10: extend while the gain >= 0.01
         if k not in NUMERIC_EDGES:
             continue
         lo_ext, hi_ext = EXTEND[k]
-        val = best[1][k]
-        ext = hi_ext if val == grid[k][-1] else lo_ext if val == grid[k][0] else None
-        if ext is None:
-            continue
-        cand = dict(best[1], **{k: ext})
-        r, h = run([cand[kk] for kk in keys])
-        extensions.append({"param": k, "value": ext, "r2": r, "kept": r >= best[0] + 0.01})
-        if r >= best[0] + 0.01:
+        for _ in range(MAX_EXTENSIONS):
+            val = best[1][k]
+            if val == max(v for v in grid[k] + [best[1][k]]) and hi_ext is not None:
+                ext = val * 2 if k in ("hidden", "n_lags") else (val + 2 if k == "lag" else val * 10)
+            elif val == min(grid[k]) and lo_ext is not None:
+                ext = val // 2 if k in ("hidden", "n_lags") else (None if k == "lag" else val / 10)
+            else:
+                break
+            if ext is None or ext in grid[k]:
+                break
+            cand = dict(best[1], **{k: ext})
+            r, h = run([cand[kk] for kk in keys])
+            kept = r >= best[0] + 0.01
+            extensions.append({"param": k, "value": ext, "r2": r, "kept": kept})
+            if not kept:
+                break
             best = (r, h)
+            grid = dict(grid, **{k: grid[k] + [ext]})
     return {"best": best[1], "best_r2": best[0], "extensions": extensions,
             "all": {k: {"mean": v[0], "per_block": v[1]} for k, v in tried.items()}}
 
