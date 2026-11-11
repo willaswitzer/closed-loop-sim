@@ -11,18 +11,23 @@ Output: checks/power.json.
 
     python checks/power.py [--reps 20] [--workers 6]
 
-STABILITY MODE (Willa 2026-11-11; pre-registered in docs/decision-log.md before any pilot):
-the power of H11a's "adaptive stable" arm at the pilot's blinded variance estimate (the pooled
-within-block SD of log acquisition time over the pilot's four coded blocks, sim/pilot.py).
-Model: S1-S7 at recording days 0-508, two blocks per condition per session, log T i.i.d.
-normal with that SD and a true slope of 0, analysed by analysis/rules.h11a (runs of 4,
-sessions resampled; n_boot 2000) over 500 replicates. Power = P(adaptive 90% CI within ±δ).
-Remedy if power < 0.80 at 24 trials per block: the smallest per-block count (multiples of 8,
-same 4-block structure) reaching 0.80, capped at the largest count whose estimated H11a
-session (practice through the last block, from the pilot's timings) fits SESSION_LIMIT_MIN;
-if the cap is not enough, the stability arm is reported descriptively. δ is fixed.
-Descriptive only: the same power with a between-session SD of 0.05 and 0.10 (day-to-day
-variation in me, which the within-block SD does not contain).
+STABILITY MODE (Willa 2026-11-11; pre-registered in docs/decision-log.md before any pilot).
+The contrast (analysis/rules.h11a) is ACROSS sessions, not paired: with x_s = log10(1 + day_s)
+and y_s = the mean log T over all kept outward trials of session s's two adaptive blocks,
+s = S1..S7,
+    slope_A = sum_s (x_s - xbar)(y_s - ybar) / sum_s (x_s - xbar)^2,
+"adaptive stable" iff its 90% bootstrap CI lies inside (-δ, +δ). Var(y_s) = sigma_session^2 +
+sigma_within^2 / n_s, so the variance component that enters is the session-level SD of the
+adaptive condition's mean (day-to-day variation in me), on top of the within-block trial SD.
+Model: y_s levels drawn per session and condition with SD SESSION_SD (assumed, 0.05 log units),
+trials i.i.d. normal around them with the pilot's blinded pooled within-block SD; true slope 0;
+two blocks per condition; analysed by rules.h11a (runs of 4, sessions resampled, n_boot 2000);
+500 replicates. Power = P(adaptive stable).
+Rule: the smallest per-block count (multiples of 8 from 24, same 4-block structure) with power
+>= 0.80 at SESSION_SD = 0.05, up to the largest count whose estimated H11a session (practice
+through the last block, from the pilot's timings) fits 30 min. If no feasible count reaches
+0.80, the stability arm is descriptive (decided before the freeze; trials stay at the cap).
+For information only: the same powers at a session SD of 0.10. δ is fixed.
 Output: checks/power_stability.json.
 
     python checks/power.py --stability pilot/P2/main-*/usability.json [more pilot main stages]
@@ -90,7 +95,9 @@ def h11b_rep(rep):
 
 
 STABILITY = {"target_power": 0.80, "reps": 500, "n_boot": 2000, "base_per_block": 24, "multiple": 8,
-             "session_limit_min": 30.0, "descriptive_session_sd": (0.05, 0.10)}
+             "session_limit_min": 30.0,
+             "session_sd": 0.05,              # ASSUMED between-session SD of a condition's mean log T (Willa 11-11)
+             "info_session_sd": 0.10}         # reported for information; never decides
 DAYS = (0, 14, 32, 144, 303, 463, 508)
 
 
@@ -130,11 +137,13 @@ def cap_per_block(seconds_per_trial, fixed_minutes, limit=STABILITY["session_lim
 
 
 def required_per_block(sd, cap, power_fn=stability_power, base=STABILITY["base_per_block"],
-                       multiple=STABILITY["multiple"], target=STABILITY["target_power"]):
+                       multiple=STABILITY["multiple"], target=STABILITY["target_power"],
+                       session_sd=STABILITY["session_sd"]):
+    """Decided at the assumed session SD (within-block SD from the pilot + session SD)."""
     table = {}
     n = base
     while True:
-        table[n] = power_fn(sd, n)
+        table[n] = power_fn(sd, n, session_sd=session_sd)
         if table[n] >= target:
             return {"per_block": n, "per_condition": 2 * n, "remedy": "none" if n == base else "raise trials",
                     "power": table}
@@ -154,8 +163,9 @@ def stability_main(paths):
     pp = pool_pilot(us)
     cap = cap_per_block(pp["seconds_per_trial"], pp["fixed_minutes"])
     req = required_per_block(pp["sd"], cap)
-    req["descriptive_with_session_sd"] = {s: stability_power(pp["sd"], req["per_block"], session_sd=s)
-                                          for s in STABILITY["descriptive_session_sd"]}
+    info = STABILITY["info_session_sd"]
+    req["information_only"] = {"session_sd": info,
+                               "power": {n: stability_power(pp["sd"], n, session_sd=info) for n in req["power"]}}
     head, dirty = logio.git_state()
     res = {"git_head": head, "git_dirty": dirty, "rule": STABILITY, "delta": rules.DELTA, "pilot": pp,
            "pilot_files": [str(p) for p in paths], "cap_per_block": cap, **req}

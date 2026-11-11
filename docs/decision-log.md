@@ -99,3 +99,18 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - Pilot stop rule (Willa): if pilot 3 does not meet every usability target, the pilot stops, the failed targets are reported, and nothing is tuned further without Willa's OK.
 - Bug fixed: the pilot's `--min-cutoff` and `--beta` never reached the one-euro filter (it was built with the defaults). No pilot has run, so no data are affected.
 - Fist check: the missed-clutch rate is computed from counts. `1 − 0.95` gave 0.0500…04 > 0.05, which would have failed an exact-boundary result.
+
+## 2026-11-11 — PRE-REGISTERED (revision, before the freeze and any pilot): the "adaptive stable" contrast and the variance in its power decision (Willa)
+- **The contrast is across sessions (recording days), not paired within a session.** With x_s = log10(1 + day_s) and y_s = the mean log T over all kept outward trials of session s's two adaptive blocks (trial-weighted; failures at the timeout), s = S1…S7:
+  slope_A = Σ_s (x_s − x̄)(y_s − ȳ) / Σ_s (x_s − x̄)².
+  "Adaptive stable" holds iff the 90% CI of slope_A lies inside (−δ, +δ). The CI resamples sessions with replacement, then runs of 4 trials within each drawn cell. The fixed condition's data do not enter slope_A or its CI (`tests/test_rules.py::test_adaptive_stable_contrast_is_across_sessions_not_paired`). The same formula gives slope_F; the interaction is slope_F − slope_A on the same resampled sessions.
+- **The variance component entering it:** Var(y_s) = σ²_session + σ²_within / n_s. Here σ_session is the session-level SD of the adaptive condition's mean log T, i.e. day-to-day variation in me.
+- **ASSUMPTION: σ_session = 0.05 log units.** It is assumed, not measured; the pilot cannot measure it without unblinding or more sessions.
+- **Rule (replaces the 2026-11-11 remedy's power model; the cap, multiples of 8 and trials-at-the-cap are unchanged, confirmed by Willa):**
+  - Compute power with the pilot's blinded within-block SD plus σ_session = 0.05.
+  - If power ≥ 80% at a feasible count (multiples of 8 from 24 per block, within the 30-min cap), use the smallest such count.
+  - If not, H11a's stability arm becomes descriptive. This is decided before the freeze.
+  - Power at σ_session = 0.10 is reported for information and never decides.
+  - δ = log(1.15) / log10(509) ≈ 0.0516 is fixed.
+- **Derived, for information:** Σ_s (x_s − x̄)² = 5.877. The session SD alone sets a floor on slope_A's SE of σ_session / √5.877, whatever the trial count. That gives a 90% half-width of 0.034 at σ_session = 0.05 (under δ = 0.052) and 0.068 at 0.10 (over δ). So at 0.10 the arm could not be resolved stable with any number of trials.
+- **Test added:** `tests/test_pilot.py::test_pilot_flags_reach_filter_tracker_task_and_display` drives `cmd_pilot` with fake camera, tracker and display and checks that every pilot flag reaches its consumer: `--min-cutoff` and `--beta` the filter, `--gain` the hand mapping, `--fist-ratio` the tracker process, `--radius` both target radii, `--camera` the tracker, `--window` the display. Defaults reach them when no flag is given. Checked against the old code: with the bug put back, the test fails (min_cutoff 1.0 ≠ 0.7).

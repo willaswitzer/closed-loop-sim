@@ -59,7 +59,16 @@ def _q(a, lo, hi):
 # ------------------------------------------------------------------ H11a
 def h11a(days, fixed, adaptive, n_boot=N_BOOT, seed=0, delta=DELTA, run_len=RUN_LEN):
     """days: recording day of sessions 1-7; fixed, adaptive: per session, a cell (list of
-    blocks of ordered log-times). Slope of the cell mean log T on log10(1 + day), per condition."""
+    blocks of ordered log-times). Slope of the cell mean log T on log10(1 + day), per condition.
+
+    The contrasts are ACROSS sessions (recording days), not paired within a session:
+      x_s = log10(1 + day_s);  y_s^c = mean log T over all kept outward trials of session s's
+      condition-c blocks (trial-weighted, cell_mean);
+      slope_c = sum_s (x_s - xbar)(y_s^c - ybar^c) / sum_s (x_s - xbar)^2
+      adaptive stable: 90% CI of slope_adaptive inside (-delta, +delta);
+      fixed rises: 95% CI of slope_fixed above 0;
+      interaction: 95% CI of slope_fixed - slope_adaptive above 0 (the same resampled sessions).
+    CIs: sessions resampled with replacement, runs of run_len trials within each drawn cell."""
     rng = np.random.default_rng(seed)
     S = len(days)
     x = np.log10(1 + np.asarray(days, float))

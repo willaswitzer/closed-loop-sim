@@ -283,6 +283,8 @@ def markdown(res):
               f"| fixed | {_f(a['slope_fixed'])} | 95% {_ci(a['ci95_fixed'])} | {_f(a['fold_change_day0_to_508']['fixed'], 2)} |",
               f"| adaptive | {_f(a['slope_adaptive'])} | 90% {_ci(a['ci90_adaptive'])} | {_f(a['fold_change_day0_to_508']['adaptive'], 2)} |",
               f"| fixed − adaptive | {_f(a['slope_diff'])} | 95% {_ci(a['ci95_diff'])} | |", "",
+              "Contrast (across sessions, not paired): slope over S1–S7 of each session's mean log T in a "
+              "condition on log10(1 + recording day), OLS; CIs resample sessions, then runs of 4 trials.", "",
               f"Margin δ = {_f(a['delta'], 4)}. Fixed rises: {a['fixed_rises']}; adaptive within ±δ: "
               f"{a['adaptive_stable']}; interaction: {a['interaction']}.", ""]
         lc = a.get("learning_check")

@@ -91,12 +91,18 @@ def test_stability_power_rule():
     pw = load("power")
     assert pw.STABILITY["target_power"] == 0.80 and pw.STABILITY["multiple"] == 8
     assert pw.cap_per_block(seconds_per_trial=6.0, fixed_minutes=8.0) == 48     # (30-8)*60/24 = 55 -> 48
-    fake = lambda sd, n: {24: 0.5, 32: 0.7, 40: 0.82}.get(n, 0.9)
+    calls = []
+
+    def fake(sd, n, session_sd):
+        calls.append(session_sd)
+        return {24: 0.5, 32: 0.7, 40: 0.82}.get(n, 0.9)
     r = pw.required_per_block(0.3, cap=48, power_fn=fake)
     assert r["per_block"] == 40 and r["per_condition"] == 80 and r["remedy"] == "raise trials"
+    assert set(calls) == {0.05}                      # decided at the assumed between-session SD
+    assert pw.STABILITY["session_sd"] == 0.05 and pw.STABILITY["info_session_sd"] == 0.10
     r = pw.required_per_block(0.3, cap=32, power_fn=fake)
     assert r["remedy"] == "stability arm descriptive" and r["per_block"] == 32
-    assert pw.required_per_block(0.3, cap=48, power_fn=lambda sd, n: 0.95)["remedy"] == "none"
+    assert pw.required_per_block(0.3, cap=48, power_fn=lambda sd, n, session_sd: 0.95)["remedy"] == "none"
     # the real power function: small SD -> stable resolved; large SD -> not
     assert pw.stability_power(0.05, 24, reps=20, n_boot=300) >= 0.9
     assert pw.stability_power(0.8, 24, reps=20, n_boot=300) <= 0.3
@@ -110,3 +116,75 @@ def test_pool_pilot():
     pp = pw.pool_pilot([u(0.3, 90), u(0.4, 90)])
     assert abs(pp["sd"] - np.sqrt((0.09 + 0.16) / 2)) < 1e-12
     assert abs(pp["fixed_minutes"] - (1.5 + 3.0 + 0.1 + 3.5)) < 1e-12
+
+
+def test_session_sd_lowers_stability_power():
+    pw = load("power")
+    p0 = pw.stability_power(0.1, 24, reps=40, n_boot=300, seed=3, session_sd=0.0)
+    p1 = pw.stability_power(0.1, 24, reps=40, n_boot=300, seed=3, session_sd=0.10)
+    assert p0 >= 0.9 and p1 < p0 - 0.3
+
+
+# ---------------------------------------------------------------- every pilot flag reaches its consumer
+class _Captured(Exception):
+    pass
+
+
+def test_pilot_flags_reach_filter_tracker_task_and_display(tmp_path, monkeypatch):
+    """Drives cmd_pilot itself (fake camera, tracker and display) up to the latency self-test, so a
+    flag dropped anywhere on the path (today's one-euro bug) fails here."""
+    import sim.display
+    import sim.tracking
+    from sim import runner
+    seen = {}
+
+    class FakeTracker:
+        def __init__(self, source, camera_index, fist_threshold=None, **kw):
+            seen["camera"], seen["fist_threshold"] = camera_index, fist_threshold
+
+        def start(self):
+            return self
+
+        def latest(self):
+            return (1, 0.0, (0.5, 0.5), True, False)
+
+        def stop(self):
+            seen["tracker_stopped"] = True
+
+    class FakeRenderer:
+        def __init__(self, half, fullscreen=True):
+            seen["fullscreen"] = fullscreen
+
+        def message(self, text, wait_key=True):
+            return None
+
+        def close(self):
+            pass
+
+    def fake_selftest(enc, hand, targets, P):
+        seen["hand"], seen["P"] = hand, P
+        raise _Captured
+
+    monkeypatch.setattr(sim.tracking, "Tracker", FakeTracker)
+    monkeypatch.setattr(sim.display, "Renderer", FakeRenderer)
+    monkeypatch.setattr(runner, "latency_selftest", fake_selftest)
+    monkeypatch.setattr(pilot, "PILOT", tmp_path / "pilot")
+    a = SimpleNamespace(session="P1", stage="tune", gain=21.5, radius=1.1, min_cutoff=0.7, beta=0.3,
+                        fist_ratio=1.17, camera=2, window=True)
+    with pytest.raises(_Captured):
+        pilot.cmd_pilot(a)
+    h = seen["hand"]
+    assert h.filter.min_cutoff == 0.7 and h.filter.beta == 0.3          # --min-cutoff, --beta
+    assert h.p["gain_cm_per_unit"] == 21.5                              # --gain
+    assert seen["fist_threshold"] == 1.17                               # --fist-ratio -> tracker process
+    assert seen["P"]["target_radius_cm"] == seen["P"]["center_radius_cm"] == 1.1   # --radius
+    assert seen["camera"] == 2 and seen["fullscreen"] is False          # --camera, --window
+    assert seen["tracker_stopped"]
+    # and the defaults reach them when no flag is given
+    a = SimpleNamespace(session="P2", stage="tune", gain=None, radius=None, min_cutoff=None, beta=None,
+                        fist_ratio=None, camera=0, window=False)
+    with pytest.raises(_Captured):
+        pilot.cmd_pilot(a)
+    h = seen["hand"]
+    assert h.filter.min_cutoff == config.TRACKING["one_euro_min_cutoff"] and h.filter.beta == config.TRACKING["one_euro_beta"]
+    assert seen["fist_threshold"] == config.TRACKING["fist_ratio"] and seen["fullscreen"] is True

@@ -92,3 +92,20 @@ def test_degenerate_session_draws_are_nan():
     X = np.array([[1.0, 1.0, 1.0], [0.0, 1.0, 2.0]])
     s = rules._slopes(X, np.array([[1.0, 2.0, 3.0], [1.0, 2.0, 3.0]]))
     assert np.isnan(s[0]) and abs(s[1] - 1) < 1e-12
+
+
+def test_adaptive_stable_contrast_is_across_sessions_not_paired():
+    """slope_adaptive = OLS over S1-S7 of each session's adaptive mean log T on log10(1 + day);
+    the fixed condition's data do not enter it (not a within-session paired difference)."""
+    days = [0, 14, 32, 144, 303, 463, 508]
+    rng = np.random.default_rng(4)
+    adaptive = [[rng.normal(0.1 * i, 0.3, 24), rng.normal(0.1 * i, 0.3, 24)] for i in range(7)]
+    fixed = [[rng.normal(0, 0.3, 24), rng.normal(0, 0.3, 24)] for _ in range(7)]
+    x = np.log10(1 + np.array(days, float))
+    y = np.array([np.concatenate(c).mean() for c in adaptive])
+    expected = ((x - x.mean()) * (y - y.mean())).sum() / ((x - x.mean()) ** 2).sum()
+    r1 = rules.h11a(days, fixed, adaptive, n_boot=500)
+    assert abs(r1["slope_adaptive"] - expected) < 1e-12
+    fixed2 = [[b + 3.0 * i for b in c] for i, c in enumerate(fixed)]       # change only the fixed data
+    r2 = rules.h11a(days, fixed2, adaptive, n_boot=500)
+    assert r2["slope_adaptive"] == r1["slope_adaptive"] and r2["ci90_adaptive"] == r1["ci90_adaptive"]
