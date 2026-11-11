@@ -1,0 +1,269 @@
+# Experiment J: closed-loop BCI simulator run on myself — design v0 (DRAFT, not frozen)
+
+- **Status:** step 1 of 5 (scope and design). Nothing is built. No data loaded. Choices for Willa are marked **CHOICE J-n**, each with a recommended default (★).
+- **Willa's decisions (2026-11-11):** defaults (★) for J-0 to J-19, with three changes, applied below and marked *(Willa 11-11)*:
+  1. "Days" in H11 are simulated recording days (the encoding models' sessions), not calendar days. H11 goes into this repo's README, dated, with this definition and the H11a/H11b split, before any real session.
+  2. Up to two sessions per calendar day, ≥ 2 h apart (§5.4). Target: all 10 sessions done by 2026-11-21.
+  3. J-3 limit: velocity- and speed-driven synthetic activity lacks hold and planning structure, so the simulator favours velocity-based decoders relative to real data (§10).
+  - J-0 agreed: no session after day 0 is read until E's monkey-M verdicts are committed. Vendored copies with recorded hashes and a read-only loader with a bit-identity test: agreed.
+- **What this is:** a simulated BCI. A webcam tracks my hand. An encoding model fit to monkey M's recordings (DANDI 000688 `0.250122.1735`) turns my hand velocity into **synthetic** neural activity every 20 ms. A decoder reads that activity and moves a cursor. I steer through the decoder and correct its errors. **The neural activity is simulated.** Every write-up says so in its first paragraph.
+- **Participant:** I (Willa) am the only participant. Testing anyone else needs ethics approval through a lab or course. This is stated in the frozen spec and README.
+- **Relation to motor-decoding:** this repo only **reads** `~/motor-decoding/data/sub-M/*.nwb` and that repo's frozen specs. It never writes there. That rules out importing `data.py` (`get_session` writes `data/cache/`) and importing `decoders/` in place (Python writes `__pycache__`). See §9.
+
+---
+
+## 0. Blocking issue: Experiment E is frozen but has not run
+
+Design requirement 1 says day d uses an encoding model fit to monkey M's session on day d. Fitting per-channel tuning on days 14–508 is a cross-day neural analysis. The encoding fits' held-out quality and the tuning changes across days would show the H4/H5 effect sizes before E's cross-day run. E's day-0 prep was blinded on purpose (guarded loaders, "only day 0 is read").
+
+**CHOICE J-0: when may J read sessions after day 0?**
+- ★ **(a)** Only after E's monkey-M verdicts are reported and committed. Until then everything is built and tested on day 0 plus *synthetic* drift, which is used only in tests and never in a real session. E runs before phase 4 (January) in the plan anyway, so this costs nothing on the timeline.
+- (b) Now, through a guarded loader that fits and saves day-d models but never prints or saves fit quality until E reports. This is weaker: the models exist and could be inspected.
+
+The rest of this doc assumes (a).
+
+---
+
+## 1. Hypothesis (H11, quoted exactly from `docs/plan.md`)
+
+> "In a closed-loop simulator run on myself, an adaptive decoder keeps target-acquisition time stable across days while a fixed decoder's time rises, and offline R² ranks the decoders differently from closed-loop performance."
+
+It has two parts, each tested separately (§7):
+- **H11a (drift):** fixed decoder's acquisition time rises across recording days; adaptive stays stable.
+- **"Days"** *(Willa 11-11)*: simulated recording days, i.e. the days elapsed since 2014-02-03 of the monkey M session each encoding model is fit to. Not calendar days of my sessions.
+- **H11b (offline vs closed-loop):** the offline-R² ranking of Wiener, Kalman and GRU differs from their closed-loop ranking.
+
+**CHOICE J-1: overall verdict.** ★ H11 is reported as two verdicts (H11a, H11b), with no combined verdict. Alternative: H11 is supported only if both parts are.
+
+---
+
+## 2. System
+
+```
+webcam (≈30 fps) ─► MediaPipe hand landmarks ─► hand position (thread A)
+                                                   │ latest sample
+50 Hz tick (thread B, 20 ms):                      ▼
+  hand velocity v(t) ─► encoding model, day d ─► rates λ(t) ─► spike counts n(t)
+  n(t) ─► causal smoothing ─► decoder ─► v̂(t) ─► cursor += v̂·Δt ─► task logic
+display (vsync, ≈60 Hz): draws latest cursor and targets
+logger: every tick, every frame, every trial event
+```
+
+### 2.1 Hand tracking
+- MediaPipe Hand Landmarker (Tasks API), one hand. Tracked point: ★ the index-finger MCP joint (landmark 5), which is steadier than the fingertip and lighter on the wrist. *(CHOICE J-2: tracked point; the alternative is the wrist.)*
+- Position in image coordinates, mapped to workspace cm with a fixed gain (§2.3). One-euro filter on position. Its parameters are set at the pilot and then frozen.
+- Camera frames (~33 ms) arrive slower than ticks (20 ms). At each tick, v(t) is computed from the latest two filtered samples (zero-order hold between frames). The camera-to-tick delay is logged per tick.
+- **Tracking loss:** no landmark for > 200 ms. v is set to 0 (the encoding model then emits baseline activity), and the trial is flagged.
+
+### 2.2 Encoding model (per recording day d)
+- **Channels:** electrode-pooled sorted units on the 75 channels that day 0's training block selects (≥ 0.5 Hz), matching Experiment E's inputs exactly. Electrodes are matched across days by label. A day-0 channel silent on day d emits zeros, as in E. This keeps E's cross-day structure (rate shifts, retuning, lost channels) with nothing invented.
+- **Fit:** on day d's training block (Experiment A split, 70/15/15 in time order, rewarded trials). Validation is used for selection. The test block is used once, for the known-answer test (§8).
+- **Model, CHOICE J-3:**
+  - ★ **(b) Poisson GLM + shared latent noise.** Per channel, log λ_c(t) = b_c + w_cᵀ·φ(v(t+τ)) + l_cᵀ·z(t). φ holds vx, vy and speed, each over lags 0..L (L chosen on validation, ≤ 10 bins). z(t) is a k-dimensional AR(1) latent (k ≤ 5) fit to the GLM residuals by factor analysis, which keeps the noise correlations that matter to decoders.
+  - (a) Independent Poisson GLM only. Simpler, but it understates correlated noise, which flatters linear decoders.
+  - (c) A recurrent encoding network. Better fit, but it is a research project of its own and harder to verify.
+- **Lead τ, CHOICE J-4:** M1 activity leads movement by ~100 ms, and a causal simulator cannot see my future hand.
+  - ★ Fit with the best lead τ (grid 0–200 ms, on validation), then apply it at zero delay: spikes at tick t come from my velocity at t. My hand stands in for intent, so collapsing the brain-to-hand lead to zero is the standard choice in online prosthesis simulators (Cunningham et al. 2011). τ is reported.
+  - Alternative: fit at τ = 0. This needs no assumption, but the tuning fits worse.
+- **Spikes:** Poisson draws from λ_c(t)·Δt with a seeded RNG. Seeds are logged per session and block so every session can be replayed exactly.
+
+### 2.3 Kinematic matching (my hand → monkey M's workspace)
+- **Gain:** set once at the pilot so that my comfortable reach maps to monkey M's center-out target distance (read from day 0's trials table). It is then frozen.
+- **Speed clip:** the speed fed to the encoding model is clipped at the 99th percentile of monkey M's day-0 cursor speed, so the GLM is never extrapolated far. The cursor itself is driven by the decoder, not clipped.
+- Clip events are logged. **Limit, stated in advance:** my arm moving in the air is not a monkey's arm on a manipulandum. The encoding model maps cursor velocity to rates, and the NWB files record cursor velocity, not hand velocity (motor-decoding README amendment 2026-11-09).
+
+### 2.4 Decoders
+All decoders read the causally smoothed pooled channels (half-Gaussian, SD 2.5 bins, as in E). They output velocity, which is integrated to cursor position, clamped to the workspace.
+- **Wiener** (ridge on lags), **steady-state Kalman** (PVA state), **GRU**. These are Experiment A's types, vendored (§9). Hyperparameters, CHOICE J-5:
+  - ★ selected before the freeze on dry-run calibration data (simulated user, day-0 encoding only; §8.3), with frozen rules 9–10 (selection seed ≠ reported seed; grid-edge rule). Then frozen.
+  - Alternative: E's day-0 settings unchanged (Wiener 40 lags / α 1e5; GRU 512). Those were tuned on ~9× more data than a 3-minute calibration block gives, and a GRU-512 will overfit.
+- **Transformer:** ★ left out of the loop (requirement 2 names Wiener, Kalman and GRU; it would also add a block per session). *(CHOICE J-6.)*
+
+**Fixed vs adaptive (for H11a):**
+- **H11a decoder, CHOICE J-7:** ★ velocity Kalman. It is the standard clinical closed-loop decoder (ReFIT lineage), refits in under a second, and is the type whose offline last place the motor-decoding README flags as possibly differing in closed loop. Alternative: Wiener.
+- **Fixed:** calibrated once, on session 1's calibration block (recording day 0). Used unchanged in every later session.
+- **Adaptive, CHOICE J-8:**
+  - ★ **(a) Per-session recalibration from a short observation block.** Each session starts with a calibration block on day d's encoding model, where the cursor follows my real hand. The decoder is refit from scratch on that block only. Labels are my hand velocity, which equals the displayed cursor velocity, the label a real observation block uses.
+  - (b) ReFIT-style online adaptation: during closed-loop trials, decoded velocity is rotated toward the target as the intended-velocity label, and the decoder is refit every N trials. It is closer to modern BCIs but has more knobs, and its performance depends on them.
+  - (c) E's H5 method: CCA alignment of day d's latents onto day 0's, with a fixed day-0 decoder. This ties J to E nicely, but needs condition averages from my own day-0 calibration.
+  - Under (a), session 1's adaptive and fixed decoders are fit on the same block, so they are the same decoder. That session is a built-in check: any difference between conditions there is order or noise.
+- The calibration block runs in **every** session, whatever the condition order, so time on task is equal.
+
+---
+
+## 3. Task
+
+**CHOICE J-9: task.**
+- ★ **Center-out, 8 targets.** It has the monkey's geometry (the encoding model is fit on center-out kinematics, so this is where it is valid).
+- Alternative: a grid task, which gives a cleaner bits/s but takes the encoding model outside its fitted kinematics.
+
+**Trial timeline (★ defaults, CHOICE J-10 covers the numbers):**
+- **Start:** hold the cursor in the center target for 300 ms.
+- **Reach:** an outer target appears, at a pseudo-random order balanced within each block of 8.
+- **Acquire:** hold inside it for 500 ms. Leaving it before the hold ends restarts the hold clock, and the trial continues.
+- **Timeout:** 10 s from target onset is a failure.
+- **Return:** a return-to-center trial follows each outer trial, through the same decoder. It is logged and **not analyzed**.
+- **Sizes:** the target radius is set at the pilot so that hand control succeeds about 100% of the time at about 1 s. It is then frozen. The cursor is not reset between trials (as in a real BCI).
+
+---
+
+## 4. Outcomes (per outward trial, then per block)
+
+| Outcome | Definition |
+|---|---|
+| **Acquisition time** T | Target onset → the entry that begins the successful hold (hold excluded). A failed trial is assigned the 10 s timeout. |
+| **Success rate** | Fraction of outward trials acquired before timeout. |
+| **Path efficiency** | Straight-line distance from cursor position at target onset to the target edge, ÷ path length up to acquisition. Successful trials only. |
+| **Bits per second** | Fitts throughput, per block: Σ over successful trials of ID ÷ total block time (failures' time included). ID = log2(1 + D/W): D is the distance, W the target diameter. |
+| Also logged | Time to first entry, number of entries (dial-in), overshoot, decoded vs hand velocity correlation (online R²), tracking-loss bins, speed-clip bins, tick latency. |
+
+**CHOICE J-11: block summary of T.**
+- ★ Mean of log T over all outward trials, with failures at the timeout. Log tames the right skew, and censoring at the timeout penalizes failures instead of hiding them.
+- Alternative: median T over all trials.
+
+Success rate, path efficiency and bits/s are secondary and reported with every verdict.
+
+**Logged per trial (JSON lines + per-tick binary arrays):** session id, git HEAD, recording day, condition code, decoder fingerprint, encoding-model fingerprint, RNG seeds, target, all event times, the full per-tick trace (hand position and velocity, rates, spikes, decoded velocity, cursor), the per-frame camera timestamps and the latency breakdown.
+
+---
+
+## 5. Sessions
+
+### 5.1 Recording days used
+
+**CHOICE J-12: recording days.**
+- ★ **Day 0, plus 14, 32, 144, 303, 463, 508.** These span E's early (14, 32), middle (144, 303) and late (463, 508) groups, two sessions each.
+- Alternative: day 0 + 15, 144, 508 (fewer days; no group replication).
+
+### 5.2 Session order: decoupling drift from my learning
+
+If simulator sessions run in recording-day order, my own practice gains (times fall) run against drift (times rise), and the two are confounded.
+
+**CHOICE J-13:**
+- ★ **Session 1 = day 0 (calibrates the fixed decoder). Sessions 2–7 = the six later days in a random order** drawn with a committed seed before session 1. **Session 8 = day 0 again**: a learning check, where fixed vs adaptive should not differ and any change from session 1 is practice.
+- Alternative: chronological order (simpler, confounded).
+
+### 5.3 Before the H11a sessions: the decoder-comparison sessions (H11b)
+
+- **C1 and C2**, two sessions on day-0 encoding, run **before** session 1.
+  - They test H11b. They also saturate task learning before H11a starts, so H11a's sessions sit on a flatter learning curve.
+  - In each: one calibration block, then Wiener, Kalman and GRU are all fit on it.
+- **Block order:** ABCCBA, with a Latin-square assignment of the letters across C1 and C2.
+- **Offline R²:** each decoder is trained on the first 75% of the calibration block (time order), and its R² on the last 25% is the offline R². **The deployed decoder is that same model**, so the offline score is of the exact model in the loop.
+  - Secondary, reported: the motor-decoding repo's E-prep day-0 R² for the same types (real monkey data; Wiener 0.540, Kalman 0.406, GRU 0.754).
+
+**CHOICE J-14:** ★ C1–C2 before session 1, as above. Alternatives: after session 8, or interleaved.
+
+### 5.4 Session structure and length (H11a sessions)
+
+| Block | Content | Time (est.) |
+|---|---|---|
+| Setup | camera, lighting, posture check (scripted), tracking self-test | 2 min |
+| Practice | 16 outward trials, hand control (cursor = hand), not analyzed | 1.5 min |
+| Calibration | 3 min observation block on day d's encoding model, cursor = hand (~60 outward + return trials) | 3 min |
+| Fit | adaptive decoder refit (Kalman < 1 s; the GRU in C1–C2 ≈ 1–3 min) | < 1 min |
+| Test | ABBA or BAAB, 4 blocks × 24 outward trials (48 per condition), 1 min rest between blocks | 8–14 min |
+| **Total** | | **≈ 16–22 min** (C1–C2 ≈ 25 min: 6 blocks × 16 trials, plus GRU fit) |
+
+- **Counterbalancing:** ABBA / BAAB alternate across sessions 1–8, in an order fixed by the committed seed.
+- **Blinding (CHOICE J-15):** ★ conditions are shown to me only as random codes. The code→condition key is written at schedule time. Its sha256 is committed, and the file itself is sealed (gitignored) until all sessions are done. It is imperfect, since a drifting fixed decoder may feel different, but it stops me from trying harder in one condition. Alternative: unblinded.
+- **Calendar** *(Willa 11-11)*: at most two sessions per calendar day, at least 2 h apart (end of one to start of the next); the runner enforces the gap from the session logs and records the calendar date and time of every session. The drift comes from recording days, and J-13's randomized order handles practice. Target: all 10 sessions (C1, C2, 1–8) finished by 2026-11-21. Missing the target delays the sessions; it does not shorten them.
+- **Trials per condition (CHOICE J-16):** ★ 48 outward per condition per session.
+  - Sizing rationale, to be confirmed by dry-run before the freeze: if log-T has an SD of about 0.4 within a cell, the SE per cell is about 0.06, which resolves about a 15% change in T.
+  - The dry-run power check uses the simulated user on day-0 encoding with synthetic drift only, never the real later days (J-0).
+
+### 5.5 Exclusions (fixed in advance)
+- **Trial:** a trial with tracking loss over > 10% of its ticks is flagged and excluded.
+- **Block:** a block with > 20% of its trials excluded is rerun once at the end of the session, and the first attempt is kept in the log.
+- **Session:** a session aborted for any reason (fatigue, interruption, latency gate failure) is logged and redone on a later day with the same recording day and a new seed. Aborted sessions are listed in the report.
+
+---
+
+## 6. Rigor and process
+- **Spec freeze:** hypothesis, design, outcomes, exclusions and decision rules are frozen in `docs/specs/experiment-j-v1.md` before session C1, with Willa's OK. Changes after the freeze are dated amendments.
+- **Commit before every session:** the session runner refuses to start on a dirty tree, or if HEAD is not a descendant of the freeze commit. It writes HEAD, the spec's sha256 and all fingerprints into the session log. Session outputs are committed after the session.
+- **Pilot (step 3):** 2–3 short sessions on day-0 encoding only.
+  - The runner's `--pilot` mode computes no outcomes and writes logs to `pilot/`, which the analysis code refuses to read.
+  - It checks usability only: frame rate, latency, tracking dropouts, gain, target size, comfort and session length.
+  - The pilot fixes J-10's numbers and the tracking-filter and gain parameters, which are then frozen.
+- **Decision log** (`docs/decision-log.md`, append only) and a lab notebook, as in motor-decoding.
+
+---
+
+## 7. Decision rules (drafts to freeze)
+
+**Intervals:** bootstrap, 10,000 resamples. Outward trials are resampled within each session × condition cell. Sessions are treated as fixed (there are too few to resample). The CI is 2.5–97.5 percentiles. This interval covers trial noise only, not day-to-day variation in me, and that limit is stated with every result.
+
+**H11a (sessions 1–7; session 8 reported):**
+- For each condition, regress the block summary (mean log T per session) on log10(1 + recording day).
+  - **Fixed rises:** slope_fixed > 0, with the CI excluding 0.
+  - **Adaptive stable:** slope_adaptive's 90% CI lies within ±δ, where δ is the slope that would give a 15% rise in T from day 0 to day 508. *(CHOICE J-17: δ; ★ 15%.)*
+  - **Interaction (also required):** slope_fixed − slope_adaptive > 0, with the CI excluding 0.
+- **Verdicts:**
+  - **Supported:** all three hold.
+  - **Not supported:** slope_fixed's CI upper bound < δ, or slope_adaptive's CI lower bound > δ.
+  - **Inconclusive:** anything else.
+  - **Gate:** if session 8 differs from session 1 by > δ-equivalent in both conditions, learning is large; this is reported with the verdict and does not change it.
+
+**H11b (C1 + C2 pooled):**
+- Offline rank: by offline R² (mean of C1 and C2). Closed-loop rank: by mean log T.
+- **Supported:** at least one pair of decoders is in opposite order on the two measures, with both of that pair's differences resolved (95% CI excluding 0).
+- **Not supported:** all three pairs are in the same order, with every closed-loop difference resolved.
+- **Inconclusive:** anything else.
+- **Reported:** Spearman correlation of the two ranks, and bits/s and path efficiency per decoder.
+
+**Rule 13 (motor-decoding):** encoding models are rebuilt with one unit per duplicate pair dropped before pooling (from E's duplicate checks). Re-running sessions on them would double my time, so ★ the without-duplicates line is an **offline** check (§8.4), not a re-run of the closed loop. *(CHOICE J-18.)*
+
+---
+
+## 8. Tests (all in dry-run mode, no webcam)
+
+**Dry-run drivers:**
+- **(i) Recorded traces:** monkey M's day-0 cursor velocities, played as "my hand".
+- **(ii) Simulated user:** a noisy feedback controller with a 120 ms visual delay that steers the *decoded* cursor to targets, so the whole loop, task and logging run end to end.
+
+### 8.1 Known-answer tests (gates; must pass before the freeze)
+1. **Loader:** my read-only NWB loader reproduces motor-decoding's cached day-0 arrays (`data/cache/…20140203…bin_end.npz`, read-only) bit for bit: spikes, velocity, trial ids. It also reproduces E's 75-channel set.
+2. **Encoding model reproduces held-out rates (day 0 now; day d after E reports):** on the test block, driven by the recorded velocity. Thresholds (CHOICE J-19, ★ as written; set before any fit is run):
+   - Condition-averaged predicted vs real PSTH correlation: median over channels ≥ 0.7.
+   - Pseudo-R² > 0 on ≥ 80% of channels.
+   - Simulated vs real per-channel mean rate within 10%.
+   - Residual noise correlation structure: the top-5 FA eigenvalues within a factor of 2.
+   - And a **decoder-level check**: a Wiener decoder trained on real day-0 data and tested on synthetic data from the recorded velocity reaches ≥ 0.8× its real test R².
+3. **GLM recovery:** fitting to data simulated from known parameters recovers them (relative error < 5% at 20 min of data).
+4. **Perfect decoder:** with v̂ = v (the decoder replaced by an oracle), the cursor equals my hand trace up to the start offset, to 1e-9 cm, over a 10 min recorded trace.
+5. **Latency:** encode + spike draw + smoothing + decode + task update ≤ 20 ms per tick, measured over 30,000 ticks for each decoder.
+   - Gate: 99.9th percentile ≤ 20 ms with no missed tick, with the camera thread running.
+   - Camera-to-tick delay and display latency are reported separately, not gated (the webcam's 33 ms frame period sets a floor).
+6. **Causality:** a perturbation of v at tick t changes nothing earlier, end to end.
+7. **Determinism:** the same seeds + the same input trace give identical logs.
+8. **Task logic:** scripted cursor paths give known acquisition times, holds, timeouts and path efficiencies.
+9. **Synthetic drift (test only):** a rotated or scaled encoding model makes the fixed decoder's dry-run T rise and the adaptive's recover. This checks the pipeline can detect the effect H11a tests. It is never used in a real session.
+
+### 8.2 Guards
+- **Write guard:** the runner aborts if any path under `~/motor-decoding` would be opened for writing, and the test suite checks that repo's `git status` before and after.
+- **Blind guard (J-0):** the loader refuses sessions after day 0 until `E_REPORTED_COMMIT` is set in config to a motor-decoding commit that contains E's results.
+- The pilot-directory guard (§6).
+
+### 8.3 Dry-run selection (before the freeze, day 0 only)
+The simulated user sets the decoders' hyperparameters (J-5) and confirms the trial counts (J-16).
+
+### 8.4 Offline rule-13 line
+The H11b offline R² and the dry-run H11a are recomputed with deduplicated encoding models.
+
+---
+
+## 9. Build plan (step 2, after these choices)
+- **Environment:** a new `.venv` in this repo (Python 3.12, mediapipe, opencv, pygame, pynwb, numpy, torch, scikit-learn), with a lockfile.
+- **Vendored code:** `vendor/motor_decoding/` holds copies of `decoders/linear.py`, `decoders/rnn.py`, the smoothing and pooling functions, and a `PROVENANCE.md` with the source commit (225f33a) and the sha256 of each file. A test checks the hashes.
+- **Modules:** `sim/tracking.py`, `sim/encoding.py`, `sim/decoders.py`, `sim/task.py`, `sim/loop.py`, `sim/logging.py`, `sim/runner.py` (CLI: `--dry-run {recorded,simulated-user} | --pilot | --session <id>`), `analysis/` (written and tested on dry-run logs before the freeze), and `tests/`.
+- **Display:** pygame window, fullscreen on the laptop screen.
+
+## 10. Known limits (for the spec)
+- **Simulated activity:** the neural activity is generated from a model of monkey M's recordings, not recorded. Closed-loop results are about decoders under this model's noise and drift, not about real neural adaptation.
+- **One participant:** me, unblinded to the design, with imperfect blinding to condition.
+- **No hold or planning structure** *(Willa 11-11, J-3)*: the synthetic activity is driven by velocity and speed only. It lacks the delay-period, hold and preparatory structure of real M1/PMd activity (e.g. the target information PMd carries before movement, H6), so the simulator favours velocity-based decoders relative to real data, and decoders that exploit that structure on real data (the GRU's target inference, motor-decoding README) cannot exploit it here.
+- **Kinematics:** an arm in the air stands in for a monkey's arm. Encoding was fit on cursor velocity with collapsed lead (J-4).
+- **Drift:** drift comes from electrode-pooled sorted units on 6 later days. The encoding model captures tuning and rate drift only as far as the GLM can.
+- **My adaptation:** I can learn a fixed decoder's quirks across sessions (as BCI users do). This works against H11a and is part of what is measured.
+- **Intervals:** they cover trial noise only, with sessions fixed.
