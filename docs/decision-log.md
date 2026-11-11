@@ -151,3 +151,10 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
   - Otherwise that rule keeps the bootstrap. If the stability rule keeps it, the stability arm is descriptive, as already registered.
   - Nothing else changes: δ, the formulas, the "not supported" clauses and the bootstrap for H11b and the learning check.
 - Monte Carlo note: with 2000 replicates a coverage estimate has SE ≈ 0.005, so a true 0.95 is observed at ≥ 0.94 with probability ≈ 0.98.
+
+## 2026-11-11 — Result of the pre-registered interval evaluation (`checks/interval_eval.json`, run from 4e9806c on a clean tree)
+- **Decision by the registered rule: both rules keep the session bootstrap. H11a's stability arm is descriptive, as already registered.** No rule or code changed.
+- **t-based stability rule:** coverage passes (one-sided, 0.940–0.955 at within SD 0.3, session SD 0.05, in both scenarios). Power fails: 0.50 / 0.55 / 0.53 / 0.58 at 24 / 32 / 40 / 48 trials per block, below 0.80.
+- **t-based interaction rule:** power fails, 0.19 / 0.21 / 0.21 / 0.25. Coverage technically fails: 0.9395 at 40 trials per block in the null scenario, against ≥ 0.94. That is within Monte Carlo error of the nominal 0.95 (SE ≈ 0.005), and all other cells are 0.949–0.959. The decision does not depend on it, since power fails anyway.
+- **Bootstrap interaction power at the design's assumed effect** (slope_F = δ, a 15% rise in T): 0.12–0.19 at within SD 0.3, session SD 0.05; at most 0.26 anywhere in the grid.
+- Run note: the run passed the 10-minute tool timeout and was moved to the background by the harness; its PID (90217) was recorded in `scratch/pids/interval-eval.pid` after a command check. It finished normally (exit 0, 11 min 46 s at nice 19).
