@@ -19,7 +19,7 @@ from vendor.motor_decoding.decoders.rnn import GRUDecoder
 # J-5: placeholders until the dry-run selection (sim/select_hyper.py) fixes them before the freeze.
 HYPER = {
     "Wiener": {"n_lags": 10, "alpha": 1e3},
-    "Kalman": {"lag": 0, "q_scale": 1.0, "r_shrink": 0.5, "state": "pva"},
+    "Kalman": {"lag": 0, "q_scale": 1.0, "r_shrink": 0.5, "state": "vel"},   # J-7: velocity state only
     "GRU": {"hidden": 128, "seed": 1},
 }
 

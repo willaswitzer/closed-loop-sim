@@ -298,3 +298,4 @@ Recorded in `docs/decision-log.md`. Items marked *(Willa)* are decided; the rest
 12. **Simulated user** (§8). The hand is bounded to ±20 cm per axis and clutches near the bound.
 13. **Known-answer 3 (GLM recovery)**, revised after the stated criterion failed (pending Willa): rate recovery < 5% at 20 min, 1/√T shrinkage of the parameter error, and parameters < 5% at 80 min.
 14. **Known-answer 2 (J-19)**: 4 of 5 gates fail on day 0. Open decision (decision log).
+15. **J-7 / J-5** *(Willa)*: the in-loop Kalman (H11a's fixed and adaptive decoders, and H11b's Kalman) is the velocity Kalman; its J-5 selection searches the velocity state only. J-5 run 1 had selected the PVA state; that is superseded. The PVA Kalman is not in the loop.

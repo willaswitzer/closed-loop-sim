@@ -33,7 +33,9 @@ SELECTION_BLOCKS = 3
 SEED_BASE = 900_000                     # selection-only seeds
 GRIDS = {
     "Wiener": {"n_lags": [1, 3, 5, 10, 20, 40], "alpha": [1.0, 10.0, 1e2, 1e3, 1e4, 1e5]},
-    "Kalman": {"state": ["vel", "pva"], "lag": [0, 2, 4, 6], "q_scale": [0.1, 0.3, 1.0, 3.0], "r_shrink": [0.0, 0.5, 0.9]},
+    # J-7 (Willa 11-11): the in-loop Kalman is the VELOCITY Kalman, for H11a and H11b alike;
+    # run 1 searched pva too and picked it, which is superseded.
+    "Kalman": {"state": ["vel"], "lag": [0, 2, 4, 6], "q_scale": [0.1, 0.3, 1.0, 3.0], "r_shrink": [0.0, 0.5, 0.9]},
     "GRU": {"hidden": [32, 64, 128, 256]},
 }
 EXTEND = {"n_lags": (None, 60), "alpha": (0.1, 1e6), "lag": (None, 8), "q_scale": (0.03, 10.0),
