@@ -368,3 +368,27 @@ Scripts in the session scratchpad (diag_508.py, diag2.py); output scratch/logs/d
   - (iii) In the effect update, each cell (8 blocks) is one "session": it gets a fresh copy of its decoder, so the order of cells cannot leak state.
   - (iv) HYPER (J-5) is not retuned.
 - Earlier outputs (effect update 5984b2a / 31191c8; power checks) predate this and the timeout reset. The information-only rerun follows the implementation.
+
+## 2026-11-12 — DIAGNOSTIC (in memory): the day-0 regression after the timeout reset and normalization
+- **EMA time constant at runtime: correct, no bug.** α in use = 1 − exp(−0.02/60) = 3.333e−4, one update per loop tick (checked by counting).
+  - RealClock (sessions; 30 s simulated-user block, no camera): mean tick interval 20.002 ms (median 19.995, p99 23.1), so τ_eff = 60.00 s of wall time.
+  - FastClock (simulated runs): the encoder, task and simulated user all advance 20 ms of simulated time per tick, so τ_eff = 60.00 s of simulated time. Wall time per tick (0.07 ms) is irrelevant there.
+- **Day-0 ablation:** the effect update's day-0 cells, same seeds, 8 × 25 outward trials. (a) reproduces 31191c8 and (d) reproduces fdef5a5 exactly.
+
+  | arm | F_0 success / timeouts / median T | A_0 success / timeouts / median T |
+  |---|---|---|
+  | (a) neither | 1.000 / 0.000 / 3.09 s | 0.990 / 0.010 / 3.28 s |
+  | (b) timeout reset only | 1.000 / 0.000 / 3.09 s | 0.990 / 0.010 / 3.19 s |
+  | (c) normalization only | 0.970 / 0.030 / 3.22 s | 0.935 / 0.065 / 3.29 s |
+  | (d) both | 0.950 / 0.050 / 3.80 s | 0.925 / 0.075 / 3.88 s |
+
+  The timeouts come from normalization. The reset alone is neutral, but combined with normalization it raises median T. The mechanism is not yet identified.
+
+## 2026-11-12 — AMENDMENT (Willa, pre-freeze, before any pilot or human session): fixed inter-trial delay, no return trials
+- **Rule:** after every outward trial (success or timeout), the cursor recenters automatically. The next outward trial starts after a fixed 0.5 s delay, with no center hold. Return trials are removed. Applies to all conditions and sessions, the pilot and practice included (it lives in sim/task.py). The number of outward trials per block is set by the schedule, not by decoder quality.
+- Replaces the 2026-11-11 return trial (center hold 0.3 s; 10 s center-timeout reset) and the 2026-11-12 outward-timeout reset (bb4c53c), which this generalizes.
+- **Implementation choices (for review):**
+  - (i) Every block also starts with the 0.5 s delay (the first trial is treated like the others).
+  - (ii) During the delay the cursor is held at the center: the loop recenters it every delay tick, and in hand mode it re-anchors the hand. Every outward trial therefore starts with the cursor at the center. The decoder keeps running on the delay-period activity, so its state and the running mean update as usual.
+  - (iii) config.TASK gains intertrial_delay_s = 0.5. center_hold_s is no longer used by the task; it is kept in the config and not deleted.
+- Acquisition time, success, timeout (10 s) and the outcomes are unchanged.
