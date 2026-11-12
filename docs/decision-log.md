@@ -392,3 +392,15 @@ Scripts in the session scratchpad (diag_508.py, diag2.py); output scratch/logs/d
   - (ii) During the delay the cursor is held at the center: the loop recenters it every delay tick, and in hand mode it re-anchors the hand. Every outward trial therefore starts with the cursor at the center. The decoder keeps running on the delay-period activity, so its state and the running mean update as usual.
   - (iii) config.TASK gains intertrial_delay_s = 0.5. center_hold_s is no longer used by the task; it is kept in the config and not deleted.
 - Acquisition time, success, timeout (10 s) and the outcomes are unchanged.
+
+## 2026-11-12 — DIAGNOSTIC (in memory): the day-0 regression is hand drift through the position term
+- Effect update rerun under the fixed delay (8b7b846, 45a9dd1): adaptive day-0 success was 94.5% vs 99% in arm (a), so the hand-drift test ran (scratchpad hand_drift.py; scratch/logs/hand-drift*.log).
+- In decoder mode the intended position fed to the encoding model's position term (hand displacement minus clutch moves since block start) grows without bound. Within a block it reaches 345 cm under the old rule and 193 cm under the current one, while the term is clipped at 7.84 cm. In hand mode (calibration) it is re-anchored at every reset and stays bounded.
+- The simulated user clutches: 218–230 events per 200 trials under the old rule, 124 under the current one.
+- Test arm (simulated hand and its origin recentred with the cursor): day-0 success 99.0% / 98.0% (fixed / adaptive), median T 3.09 / 2.70 s, drift under about 10 cm. Mechanism confirmed. (A first version of the arm was wrong: it moved the hand to its clutch-shifted origin, outside its range. It was discarded.)
+
+## 2026-11-12 — AMENDMENT (Willa, pre-freeze, before any pilot or human session): re-anchor the intended position at every recenter
+- **Rule:** at every recenter (every 'reset': after each outward trial and through the 0.5 s delay), the hand origin is re-anchored to the current hand position. The intended position fed to the position term is therefore the hand's displacement since the trial started (clutch moves still excluded within a trial). This matches the monkey task, where every trial starts at the center.
+- Applies to every mode (hand, decoder, oracle), condition and session, the pilot and practice included (sim/loop.py). Hand mode already re-anchored; decoder and oracle modes now do too.
+- **Rationale:** the encoding model's position term was fit on bounded, center-anchored positions. Unbounded accumulation in decoder mode pins it at its clip.
+- Earlier simulated outputs predate this. Rerun, information only, after the implementation and tests.
