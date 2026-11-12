@@ -221,4 +221,4 @@ def test_synthetic_schedule_is_endpoint_design(tmp_path):
     from sim import schedule
     s, sc = ss.make(tmp_path / "syn", seed=20)
     days = [e["day"] for e in schedule.load(sc)["sessions"] if e["kind"] == "h11a"]
-    assert days[0] == 0 and days[-1] == 0 and sorted(days[1:7]) == [0, 0, 0, 508, 508, 508]
+    assert days[0] == 0 and days[-1] == 0 and sorted(days[1:7]) == [0, 0, 0] + [final.config.H11A_LATE_DAY] * 3

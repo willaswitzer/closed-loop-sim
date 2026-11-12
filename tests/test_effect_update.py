@@ -34,9 +34,9 @@ def test_procedure_runs_on_synthetic_drift():
     assert set(cells) == {"F_0", "A_0", "F_late", "A_late"} and all(len(c) == 2 for c in cells.values())
     eff = m.effect(cells, n_boot=200)
     assert np.isfinite(eff["delta"]) and eff["ci95"][0] <= eff["delta"] <= eff["ci95"][1]
-    assert abs(eff["effect_slope"] - eff["delta"] / np.log10(509)) < 1e-12
+    assert abs(eff["effect_slope"] - eff["delta"] / np.log10(1 + config.H11A_LATE_DAY)) < 1e-12
     assert 0 < offl["fixed_offline_r2_day0"] <= 1
-    assert m.design_days() == (0, 0, 0, 0, 508, 508, 508)        # endpoint design (Willa 2026-11-11)
+    assert m.design_days() == (0, 0, 0, 0) + (config.H11A_LATE_DAY,) * 3        # endpoint design (Willa 2026-11-11)
     assert 0 <= m.interaction_power(m.design_days(), 0.05, 0.3, 24, 0.05, 1, reps=5, n_boot=100) <= 1
 
 

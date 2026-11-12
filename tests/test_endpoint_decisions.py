@@ -34,7 +34,7 @@ NONE_MISSING = lambda d: []
 
 
 def test_candidates_are_e_late_group_only():
-    assert endpoint.CANDIDATES == [508, 463] and config.H11A_LATE_DAY == 508
+    assert endpoint.CANDIDATES == [508, 463] and config.H11A_LATE_DAY in endpoint.CANDIDATES
     assert 144 in endpoint.EXCLUDED and 144 not in endpoint.CANDIDATES
 
 

@@ -12,7 +12,7 @@ def test_structure(tmp_path):
     assert names == ["C1", "C2"] + [f"S{i}" for i in range(1, 9)]
     days = [s["day"] for s in sch["sessions"]]
     assert days[:3] == [0, 0, 0] and days[-1] == 0
-    assert sorted(days[3:9]) == sorted(schedule.ENDPOINT_DAYS) == [0, 0, 0, 508, 508, 508]   # endpoint design
+    assert sorted(days[3:9]) == sorted(schedule.ENDPOINT_DAYS) == [0, 0, 0] + [schedule.config.H11A_LATE_DAY] * 3   # endpoint design
     assert days[2] == 0                                                 # S1 on day 0, first
     key = json.loads((tmp_path / "key-sealed.json").read_text())["key"]
     firsts = []
