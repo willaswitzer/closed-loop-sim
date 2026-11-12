@@ -45,22 +45,36 @@ SETS = ("tune", "accept")
 
 
 def record(clip_set, label, seconds, camera):
-    import cv2
+    """One clip, recorded by the tracker process (OpenCV never loads next to pygame), with the
+    live preview, landmarks and a detection indicator (Willa 2026-11-12: setup usability).
+    The clip starts on SPACE, once the preview is showing; returns its path."""
+    from sim.display import Renderer
+    from sim.runner import _alive, mirrored, preview_until_space
+    from sim.tracking import Tracker
     CLIPS.mkdir(parents=True, exist_ok=True)
     path = CLIPS / f"{clip_set}-{label}-{time.strftime('%Y%m%d-%H%M%S')}.mp4"
-    cap = cv2.VideoCapture(camera)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30
-    ok, frame = cap.read()
-    h, w = frame.shape[:2]
-    out = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
-    t_end = time.time() + seconds
-    while time.time() < t_end:
-        ok, frame = cap.read()
-        if ok:
-            out.write(frame)
-    out.release()
-    cap.release()
+    what = "an OPEN hand" if label == "open" else "a FIST"
+    tracker = Tracker("camera", camera, preview=True).start()
+    r = Renderer(config.TASK["workspace_half_cm"], fullscreen=False)
+    try:
+        preview_until_space(r, tracker, [f"Clip: {what}, {seconds:.0f} s. Hold still for the first 5 s,",
+                                         "then make reaching movements across the workspace.",
+                                         "Press SPACE to start recording."], need_hand=False)
+        tracker.record_start(path)
+        t_end = time.time() + seconds
+        while time.time() < t_end:
+            _alive(tracker)
+            left = t_end - time.time()
+            step = "hold still" if seconds - left < 5 else "reach around"
+            if r.preview(mirrored(tracker.preview()), [f"RECORDING {what}: {left:.0f} s ({step})"]) == "quit":
+                break
+            time.sleep(0.02)
+        tracker.record_stop()
+    finally:
+        tracker.stop()
+        r.close()
     print(f"saved {path}")
+    return path
 
 
 def ratios(path):
@@ -152,11 +166,17 @@ def main():
     r.add_argument("--label", choices=["open", "fist"], required=True)
     r.add_argument("--seconds", type=float, default=20)
     r.add_argument("--camera", type=int, default=0)
+    rt = sub.add_parser("rates", help="rates of two given clips at a given threshold (smoke test; no file written)")
+    rt.add_argument("open_clip")
+    rt.add_argument("fist_clip")
+    rt.add_argument("--threshold", type=float, required=True)
     sub.add_parser("threshold")
     sub.add_parser("evaluate")
     a = ap.parse_args()
     if a.cmd == "record":
         record(a.clip_set, a.label, a.seconds, a.camera)
+    elif a.cmd == "rates":
+        print(json.dumps(rates(ratios(Path(a.open_clip)), ratios(Path(a.fist_clip)), a.threshold)))
     else:
         {"threshold": threshold, "evaluate": evaluate}[a.cmd]()
 

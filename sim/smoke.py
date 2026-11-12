@@ -59,27 +59,20 @@ def step_camera(a, d):
 
 
 def step_fist(a, d):
-    from .display import Renderer
+    """Two clips with the live preview (recorded by the tracker process); rates at the default
+    threshold computed in a separate process, so OpenCV never loads next to pygame."""
+    import subprocess
+    import sys
     spec = importlib.util.spec_from_file_location("fist_check", config.ROOT / "checks" / "fist_check.py")
     fc = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fc)
-    r = Renderer(config.TASK["workspace_half_cm"], fullscreen=False)
-    paths = {}
-    try:
-        for label, what in (("open", "OPEN hand"), ("fist", "FIST")):
-            if r.message(f"{what}: hold still 5 s, then reach around the workspace\n"
-                         f"Recording {FIST_SECONDS:.0f} s starts when you press SPACE") == "quit":
-                raise SystemExit("stopped")
-            r.message(f"Recording {what}...", wait_key=False)
-            before = set(fc.CLIPS.glob("*.mp4"))
-            fc.record("smoke", label, FIST_SECONDS, a.camera)
-            paths[label] = sorted(set(fc.CLIPS.glob("*.mp4")) - before)[-1]
-        r.message("Done. Analysing the clips...", wait_key=False)
-    finally:
-        r.close()
-    ratios = {lab: fc.ratios(p) for lab, p in paths.items()}
-    res = fc.rates(ratios["open"], ratios["fist"], config.TRACKING["fist_ratio"])
-    _save(d, "fist", {"step": "fist", "threshold_used": "default config value (not tuned)",
+    paths = {label: fc.record("smoke", label, FIST_SECONDS, a.camera) for label in ("open", "fist")}
+    th = config.TRACKING["fist_ratio"]
+    out = subprocess.run([sys.executable, str(config.ROOT / "checks" / "fist_check.py"), "rates",
+                          str(paths["open"]), str(paths["fist"]), "--threshold", str(th)],
+                         capture_output=True, text=True, check=True).stdout
+    res = json.loads(out.strip().splitlines()[-1])
+    _save(d, "fist", {"step": "fist", "threshold_used": f"default config value {th} (not tuned)",
                       "clips": {k: v.name for k, v in paths.items()}, **res})
 
 

@@ -8,6 +8,11 @@ distance (0 to 9) is below FIST_RATIO (an open hand is ~1.8-2, a fist ~1). t_cap
 time.perf_counter() in the tracker process; on macOS it is mach_absolute_time, which is
 system-wide, so the main process can compare it with its own perf_counter().
 
+preview=True (setup steps only: camera check, fist check; Willa 2026-11-12) also shares a
+downscaled RGB frame and the 21 landmarks for a live preview, and lets the main process record
+clips through this process (record_start/record_stop), so OpenCV never loads next to pygame.
+Trackers for blocks are started without it.
+
 source="blank" runs the real landmarker on noise frames (no camera, no hand): it loads the
 CPU like real tracking, for the latency gate (§8.1 test 5).
 """
@@ -23,6 +28,8 @@ MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/hand_landmarker/ha
              "float16/1/hand_landmarker.task")
 MODEL_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
 N_FIELDS = 8
+PREVIEW_W, PREVIEW_H = 320, 240
+N_LMS = 21
 FIST_RATIO = config.TRACKING["fist_ratio"]
 
 
@@ -41,7 +48,8 @@ def check_model(path=MODEL):
         raise RuntimeError(f"{path}: sha256 {h} != {MODEL_SHA256}; download {MODEL_URL}")
 
 
-def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path, ready, fist_threshold=FIST_RATIO):
+def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path, ready, fist_threshold=FIST_RATIO,
+                  preview=None, lms=None, rec_path=None, rec_on=None, rec_done=None):
     import cv2
     import mediapipe as mp_
     import numpy as np
@@ -64,6 +72,7 @@ def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path
     ready.set()
     seq, t_prev, fps = 0, None, 0.0
     t_start = time.perf_counter()
+    writer = None
     while not stop.is_set():
         if cap is not None:
             ok_frame, frame = cap.read()
@@ -86,12 +95,32 @@ def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path
             lm = hl[landmark]
             ok, x, y = 1.0, float(lm.x), float(lm.y)
             fist = float(fist_ratio([(p.x, p.y) for p in hl]) < fist_threshold)
+        if preview is not None:                       # setup steps only
+            small = cv2.resize(rgb, (PREVIEW_W, PREVIEW_H))
+            pts = ([c for p in res.hand_landmarks[0] for c in (p.x, p.y)] if res.hand_landmarks
+                   else [float("nan")] * (2 * N_LMS))
+            with lock:
+                np.frombuffer(preview, dtype=np.uint8)[:] = small.reshape(-1)
+                lms[:] = pts
+            if rec_on.is_set():
+                if writer is None:
+                    path = bytes(rec_path[:]).split(b"\0", 1)[0].decode()
+                    h, w = rgb.shape[:2]
+                    writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), 30, (w, h))
+                writer.write(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+            elif writer is not None:
+                writer.release()
+                writer = None
+                rec_done.set()
         if t_prev is not None:
             fps = 0.9 * fps + 0.1 / max(t_cap - t_prev, 1e-6) if fps else 1 / max(t_cap - t_prev, 1e-6)
         t_prev = t_cap
         seq += 1
         with lock:
             shared[:] = [seq, t_cap, x, y, ok, inf_ms, fps, fist]
+    if writer is not None:
+        writer.release()
+        rec_done.set()
     if cap is not None:
         cap.release()
     det.close()
@@ -101,16 +130,24 @@ class Tracker:
     """Start/stop the tracker process; latest() returns (seq, t_capture, (x, y), ok, fist)."""
 
     def __init__(self, source="camera", camera_index=0, landmark=config.TRACKING["landmark"],
-                 fist_threshold=config.TRACKING["fist_ratio"]):
+                 fist_threshold=config.TRACKING["fist_ratio"], preview=False):
         check_model()
         ctx = mp.get_context("spawn")
         self.lock = ctx.Lock()
         self.shared = ctx.Array("d", N_FIELDS, lock=False)
         self.stop_ev = ctx.Event()
         self.ready = ctx.Event()
+        self.has_preview = bool(preview)
+        extra = ()
+        if self.has_preview:
+            self._preview = ctx.RawArray("B", PREVIEW_W * PREVIEW_H * 3)
+            self._lms = ctx.RawArray("d", 2 * N_LMS)
+            self._rec_path = ctx.RawArray("c", 1024)
+            self._rec_on, self._rec_done = ctx.Event(), ctx.Event()
+            extra = (self._preview, self._lms, self._rec_path, self._rec_on, self._rec_done)
         self.proc = ctx.Process(target=_tracker_main, daemon=True,
                                 args=(self.shared, self.lock, self.stop_ev, source, camera_index,
-                                      landmark, str(MODEL), self.ready, float(fist_threshold)))
+                                      landmark, str(MODEL), self.ready, float(fist_threshold), *extra))
 
     def start(self, timeout=30):
         self.proc.start()
@@ -124,6 +161,30 @@ class Tracker:
         with self.lock:
             seq, t, x, y, ok, inf_ms, fps, fist = list(self.shared)
         return int(seq), t, (x, y), bool(ok), bool(fist)
+
+    def preview(self):
+        """(rgb [PREVIEW_H, PREVIEW_W, 3] uint8, landmarks [21, 2] in 0-1 image units or None);
+        None when this tracker was started without preview (every block's tracker)."""
+        if not self.has_preview:
+            return None
+        import numpy as np
+        with self.lock:
+            img = np.frombuffer(self._preview, dtype=np.uint8).reshape(PREVIEW_H, PREVIEW_W, 3).copy()
+            pts = np.array(self._lms[:], dtype=float).reshape(N_LMS, 2)
+        return img, (None if np.isnan(pts).any() else pts)
+
+    def record_start(self, path):
+        if not self.has_preview:
+            raise RuntimeError("recording needs a preview tracker (setup steps only)")
+        b = str(path).encode()[:1023]
+        self._rec_path[:len(b) + 1] = b + b"\0"
+        self._rec_done.clear()
+        self._rec_on.set()
+
+    def record_stop(self, timeout=10):
+        self._rec_on.clear()
+        if not self._rec_done.wait(timeout):
+            raise RuntimeError("the tracker did not finish writing the clip")
 
     def stats(self):
         with self.lock:

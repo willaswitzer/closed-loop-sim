@@ -139,35 +139,73 @@ def cmd_camera_check(a):
     print(json.dumps(camera_check(a.seconds, a.camera), indent=1))
 
 
+def mirrored(view):
+    """Selfie view for the setup preview: flip the image and the landmarks left-right."""
+    img, lms = view
+    img = img[:, ::-1]
+    if lms is not None:
+        lms = lms.copy()
+        lms[:, 0] = 1.0 - lms[:, 0]
+    return img, lms
+
+
+def _alive(tracker):
+    if not tracker.proc.is_alive():
+        raise SystemExit("the tracker process stopped (camera not available? check macOS camera permission "
+                         "for the terminal app, then run again)")
+
+
+def preview_until_space(r, tracker, lines, need_hand=True):
+    """Setup steps only: the live preview until SPACE (with a hand detected, if need_hand)."""
+    while True:
+        _alive(tracker)
+        view = mirrored(tracker.preview())
+        k = r.preview(view, lines)
+        if k == "quit":
+            raise SystemExit("stopped at setup")
+        if k == "space" and (view[1] is not None or not need_hand):
+            return
+        time.sleep(config.BIN)
+
+
 def camera_check(seconds, camera):
-    """Frame rate, inference time, tracking loss and rest jitter (setup numbers only)."""
+    """Frame rate, inference time, tracking loss and rest jitter (setup numbers only), with the
+    live camera preview (Willa 2026-11-12: setup steps show the camera and the landmarks)."""
     from .display import Renderer
+    from .hands import CameraHand
     from .tracking import Tracker
     from .pilot import JITTER_HOLD_S, jitter_sd
-    tracker = Tracker("camera", camera).start()
+    tracker = Tracker("camera", camera, preview=True).start()
     r = Renderer(config.TASK["workspace_half_cm"], fullscreen=False)
     try:
-        hand = setup_camera(r, tracker)
-        r.message(f"Hold your hand still for {JITTER_HOLD_S:.0f} s\nPress SPACE to start")
+        preview_until_space(r, tracker, ["Hold your hand at a comfortable centre position, palm to the camera.",
+                                         "Press SPACE when it says HAND DETECTED."])
+        hand = CameraHand(tracker, config.TRACKING)
+        hand.set_origin(tracker.latest()[2])
+        preview_until_space(r, tracker, [f"Next: hold your hand still for {JITTER_HOLD_S:.0f} s.",
+                                         "Press SPACE to start."])
         still, n = [], 0
         t_end = time.time() + JITTER_HOLD_S
         while time.time() < t_end:
+            _alive(tracker)
             pos, v, ok, age, fist = hand.sample(n, None)
             still.append(pos)
             n += 1
-            r.draw(pos, ((0, 0), 1.0))
+            r.preview(mirrored(tracker.preview()), [f"Hold still: {t_end - time.time():.0f} s"])
             time.sleep(config.BIN)
         jitter = jitter_sd(still)
         t_end = time.time() + seconds
         lost, n = 0, 0
         while time.time() < t_end:
+            _alive(tracker)
             pos, v, ok, age, fist = hand.sample(n, None)
             lost += not ok
             n += 1
             st = tracker.stats()
-            r.status = (f"fps {st['fps']:.0f}  inference {st['inference_ms']:.1f} ms  age {1e3 * age:.0f} ms"
-                        f"  {'CLUTCH' if fist else ''}")
-            if r.draw(pos, ((0, 0), 1.0)) == "quit":
+            r.status = f"fps {st['fps']:.0f}  inference {st['inference_ms']:.1f} ms  age {1e3 * age:.0f} ms"
+            if r.preview(mirrored(tracker.preview()),
+                         [f"Move your hand slowly around your comfortable range: {t_end - time.time():.0f} s",
+                          "CLUTCH (fist)" if fist else ""]) == "quit":
                 break
             time.sleep(config.BIN)
         return {**tracker.stats(), "tracking_lost_frac": lost / max(n, 1), "rest_jitter_sd_cm": jitter}

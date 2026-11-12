@@ -35,6 +35,38 @@ class Renderer:
         pygame.display.flip()
         return None
 
+    def preview(self, view, lines=(), scale=2):
+        """Setup steps only (camera check, fist check; Willa 2026-11-12): the live camera frame
+        with the hand landmarks, a HAND DETECTED / NO HAND indicator and instruction lines.
+        view = Tracker.preview(). Returns 'quit' (Esc), 'space' (Space) or None. Never called
+        by Block (blocks show the cursor display only)."""
+        result = None
+        for ev in pygame.event.get():
+            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+                return "quit"
+            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_SPACE:
+                result = "space"
+        img, lms = view
+        h, w = img.shape[:2]
+        surf = pygame.transform.scale(pygame.image.frombuffer(img.tobytes(), (w, h), "RGB"), (w * scale, h * scale))
+        x0, y0 = self.cx - w * scale // 2, 70
+        self.screen.fill(BG)
+        self.screen.blit(surf, (x0, y0))
+        ok = lms is not None
+        if ok:
+            for lx, ly in lms:
+                pygame.draw.circle(self.screen, (80, 220, 120), (int(x0 + lx * w * scale), int(y0 + ly * h * scale)), 4)
+        colour = (80, 220, 120) if ok else (230, 80, 80)
+        label = self.font.render("HAND DETECTED" if ok else "NO HAND DETECTED", True, colour)
+        self.screen.blit(label, (self.cx - label.get_width() // 2, 30))
+        for i, line in enumerate(lines):
+            t = self.font.render(line, True, CURSOR)
+            self.screen.blit(t, (self.cx - t.get_width() // 2, y0 + h * scale + 20 + 32 * i))
+        if self.status:
+            self.screen.blit(self.font.render(self.status, True, TEXT), (20, self.screen.get_height() - 40))
+        pygame.display.flip()
+        return result
+
     def message(self, text, wait_key=True):
         """Full-screen message; with wait_key, blocks until space (returns 'quit' on escape)."""
         while True:

@@ -67,3 +67,73 @@ def test_camera_hand_mapping_loss_and_clutch():
     clock["t"] = 0.07 + config.TRACKING["loss_timeout_s"] + 0.01
     pos2, v, ok, age, cl = h.sample(3, None)
     assert not ok and np.all(v == 0) and not cl
+
+
+# ---- setup preview (Willa 2026-11-12): camera and fist checks only, never in a block
+
+def test_preview_tracker_shares_frames_and_records(tmp_path):
+    import time
+    import cv2
+    import numpy as np
+    from sim.tracking import PREVIEW_H, PREVIEW_W, Tracker
+    t = Tracker(source="blank", preview=True).start()
+    try:
+        time.sleep(1.0)
+        img, lms = t.preview()
+        assert img.shape == (PREVIEW_H, PREVIEW_W, 3) and img.std() > 10       # noise frames arrive
+        assert lms is None                                                    # no hand in noise
+        clip = tmp_path / "c.mp4"
+        t.record_start(clip)
+        time.sleep(1.0)
+        t.record_stop()
+        assert t.proc.is_alive()
+    finally:
+        t.stop()
+    cap = cv2.VideoCapture(str(clip))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    cap.release()
+    assert n > 5
+
+
+def test_block_trackers_have_no_preview():
+    import pytest as _pt
+    from sim.tracking import Tracker
+    t = Tracker(source="blank")                       # not started: the default has no preview at all
+    assert t.preview() is None
+    with _pt.raises(RuntimeError, match="setup steps only"):
+        t.record_start("x.mp4")
+
+
+def test_only_setup_steps_create_preview_trackers():
+    """Source scan: preview=True appears only in the camera check and the fist recorder; every
+    block path (sessions, practice, pilot, smoke blocks, latency gate) starts a plain tracker."""
+    import re
+    from sim import config
+    hits = {}
+    for f in list((config.ROOT / "sim").glob("*.py")) + list((config.ROOT / "checks").glob("*.py")):
+        for m in re.finditer(r"Tracker\([^)]*\)", f.read_text()):
+            hits.setdefault(f.name, []).append("preview=True" in m.group(0))
+    with_preview = {f for f, v in hits.items() if any(v)}
+    assert with_preview == {"runner.py", "fist_check.py"}, with_preview
+    src = (config.ROOT / "sim" / "runner.py").read_text()
+    body = src[src.index("def camera_check("):src.index("def cmd_smoke(")]
+    assert src.count("preview=True") == body.count("preview=True") == 1
+
+
+def test_block_never_draws_the_preview():
+    import numpy as np
+    from sim import config, data, hands
+    from sim.loop import Block
+    from tests.test_loop import toy_model
+    calls = {"draw": 0, "preview": 0}
+
+    class R:
+        def draw(self, *a, **k):
+            calls["draw"] += 1
+
+        def preview(self, *a, **k):
+            calls["preview"] += 1
+    v = data.session(0)["velocity"][:200].astype(np.float64)
+    Block("oracle", toy_model(), 0, hands.RecordedTrace(v), data.target_layout(0)[0], dict(config.TASK, timeout_s=1e9),
+          1, 0, renderer=R(), max_ticks=200).run()
+    assert calls["draw"] == 200 and calls["preview"] == 0
