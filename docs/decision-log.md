@@ -259,3 +259,9 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - **Flag (Claude):** as worded, the G4 criterion bounds only the maximum ratio. A late-day model whose smallest ratio fell below 0.5 (under-represented noise) would still qualify on G4. That is left as written.
 - **Known limits** stated in design §10: G1 and G4 fail; G3 passes only under the revised tolerance and would fail the original 10%; G4's over-represented factor is relevant to H11b.
 - **Queue resumed (Willa):** J-5 selection, then HYPER, then the power check, on the day-0 model e0207512cab1c107.
+
+## 2026-11-11 — J-5 settings, run 4 (final day-0 model e0207512cab1c107; `checks/select_hyper.json` from 843d36f)
+- Wiener: 10 lags, α 1e4 (offline R² 0.567). Velocity Kalman: lag 0, q 0.3, r shrink 0 (0.505). GRU: hidden 128 (0.655; 256 gave 0.646).
+- No extendable grid edge. The Kalman lag is at its lower edge, 0, which cannot be extended.
+- Written into `sim/decoders.py` HYPER; this supersedes run 3. The power check runs next on these settings.
+- Offline ranking on dry-run data: GRU > Wiener > Kalman, the same as the J-5 run 3 order the H11b power model assumed. Its R² inputs (0.575 / 0.528 / 0.676) were run 3's and are not re-derived.
