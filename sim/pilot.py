@@ -183,12 +183,12 @@ def cmd_pilot(a):
             store = PILOT / "fixed_decoder.pkl"
             if not store.exists():
                 with open(store, "wb") as f:
-                    pickle.dump({"model": dec.model, "keep": dec.keep, "fingerprint": dec.fingerprint(),
+                    pickle.dump({"model": dec.model, "keep": dec.keep, "cal_mean": dec.cal_mean, "fingerprint": dec.fingerprint(),
                                  "pilot_session": a.session}, f)
             from .decoders import ONLINE
             with open(store, "rb") as f:
                 st = pickle.load(f)
-            stored = ONLINE["Kalman"](st["model"], st["keep"])
+            stored = ONLINE["Kalman"](st["model"], st["keep"], st["cal_mean"])
             order, key = abba_codes()
             (out / "key.json").write_text(json.dumps(key))          # not printed
             pool = {"stored": stored, "refit": dec}

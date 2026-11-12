@@ -4,6 +4,14 @@ Every online class reproduces its vendored batch `predict` exactly (tests/test_d
 so the model whose offline R² is scored is the model that runs in the loop (J-14).
 Inputs are the causally smoothed pooled counts; channels below 0.5 Hz in the calibration
 block's training part are dropped, as Experiments A and E do.
+
+Online normalization (Willa 2026-11-12, every decoder and condition): each read channel's
+input is x_t - m_t + m_cal, where m_t = (1 - a) m_{t-1} + a x_t is a causal EMA with a 60 s
+time constant (a = 1 - exp(-BIN / 60)), updated every tick from this decoder's own inputs and
+initialized at m_cal, the mean of its inputs over its fit bins. The fitted model is unchanged.
+The EMA state belongs to the decoder object: it starts at m_cal when the decoder is built
+(per session) and carries across that decoder's blocks; reset() clears only per-block state.
+Offline scoring (batch_predict) applies the same causal EMA from m_cal.
 """
 import hashlib
 
@@ -44,20 +52,52 @@ class OnlineSmoother:
         return out
 
 
+NORM_TAU_S = 60.0
+NORM_ALPHA = float(1.0 - np.exp(-config.BIN / NORM_TAU_S))
+
+
+def running_mean_normalize(X, m_cal, alpha=NORM_ALPHA, m0=None):
+    """Batch form of the online normalization: X [T, C] -> X - m_t + m_cal, causal, from m0
+    (default m_cal). Same float64 accumulation order as Online._normalize."""
+    m_cal = np.asarray(m_cal, np.float64)
+    m = m_cal.copy() if m0 is None else np.asarray(m0, np.float64).copy()
+    out = np.empty(np.shape(X), dtype=np.float32)
+    for t in range(len(X)):
+        m = (1.0 - alpha) * m + alpha * np.asarray(X[t], np.float64)
+        out[t] = (np.asarray(X[t], np.float64) - m + m_cal).astype(np.float32)
+    return out
+
+
 class Online:
-    """Base: wraps a fitted decoder and the channel mask it reads."""
+    """Base: wraps a fitted decoder, the channel mask it reads and its calibration mean."""
     kind = None
 
-    def __init__(self, model, keep):
+    def __init__(self, model, keep, cal_mean):
         self.model, self.keep = model, np.asarray(keep, bool)
+        self.cal_mean = np.asarray(cal_mean, np.float64)
+        if self.cal_mean.shape != (int(self.keep.sum()),):
+            raise ValueError("cal_mean must have one entry per read channel")
+        self.norm_state = self.cal_mean.copy()        # per session; not touched by reset()
         self.reset()
 
     def reset(self):
         pass
 
+    def _normalize(self, x):
+        xk = np.asarray(x[self.keep], np.float64)
+        self.norm_state = (1.0 - NORM_ALPHA) * self.norm_state + NORM_ALPHA * xk
+        out = np.array(x, dtype=np.float32, copy=True)
+        out[self.keep] = (xk - self.norm_state + self.cal_mean).astype(np.float32)
+        return out
+
+    def step(self, x):
+        return self._step(self._normalize(x))
+
     def fingerprint(self):
         h = hashlib.sha256(self.kind.encode())
         h.update(self.keep.tobytes())
+        h.update(self.cal_mean.tobytes())
+        h.update(np.float64(NORM_TAU_S).tobytes())
         for a in self._arrays():
             h.update(np.ascontiguousarray(a).tobytes())
         return h.hexdigest()[:16]
@@ -70,7 +110,7 @@ class OnlineWiener(Online):
         m = self.model
         self.buf = np.zeros((m.n_lags, int(self.keep.sum())), dtype=np.float32)
 
-    def step(self, x):
+    def _step(self, x):
         m = self.model
         self.buf[1:] = self.buf[:-1]
         self.buf[0] = x[self.keep]
@@ -90,7 +130,7 @@ class OnlineKalman(Online):
         self.x = np.zeros(m.M.shape[0])
         self.delay = np.zeros((m.lag + 1, int(self.keep.sum())), dtype=np.float32)
 
-    def step(self, x):
+    def _step(self, x):
         m = self.model
         self.delay[1:] = self.delay[:-1]
         self.delay[0] = x[self.keep]
@@ -121,7 +161,7 @@ class OnlineGRU(Online):
         self.sd = torch.from_numpy(m.x_sd.astype(np.float32))
 
     @torch.no_grad()
-    def step(self, x):
+    def _step(self, x):
         m = self.model
         z = ((torch.from_numpy(x[self.keep].astype(np.float32)) - self.mu) / self.sd)[None]
         for k, c in enumerate(self.cells):
@@ -153,7 +193,7 @@ def fit(kind, X, y, position, fit_mask, val_mask=None, hyper=None):
         model = GRUDecoder(**h).fit(Xk, y, fit_mask, val_mask)
     else:
         raise ValueError(kind)
-    return ONLINE[kind](model, keep)
+    return ONLINE[kind](model, keep, X[fit_mask][:, keep].astype(np.float64).mean(0))
 
 
 def r2(y_true, y_pred):
@@ -163,6 +203,11 @@ def r2(y_true, y_pred):
     return float((1 - sse / sst).mean())
 
 
-def batch_predict(online, X):
-    """The vendored batch prediction for the channels the online decoder reads."""
-    return online.model.predict(X[:, online.keep])
+def batch_predict(online, X, normalize=True):
+    """The vendored batch prediction for the channels the online decoder reads, on inputs
+    normalized as online (causal EMA from the calibration mean). normalize=False: raw inputs
+    (diagnostics only)."""
+    Xk = X[:, online.keep]
+    if normalize:
+        Xk = running_mean_normalize(Xk, online.cal_mean)
+    return online.model.predict(Xk)

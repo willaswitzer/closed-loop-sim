@@ -18,7 +18,8 @@ Procedure (fixed now):
      block of the model it runs on (day 0: a new seed, as S8; late: LATE_DAY).
   4. Closed loop, simulated user (sim.hands.SimulatedUser, a feedback controller on the cursor):
      the four cells fixed x {day 0, late} and adaptive x {day 0, late}, 200 outward trials each,
-     as 8 blocks of 25. Fixed seeds below. Also recorded: the fixed decoder's offline R² on the
+     as 8 blocks of 25. Fixed seeds below. Each cell is one session: it runs a fresh copy of its
+     decoder (online normalization, Willa 2026-11-12), and the timeout reset applies. Also recorded: the fixed decoder's offline R² on the
      last 25% of a calibration block of each model, and their ratio (the simulator's kept fraction).
   5. Effect: Delta = [m(F, late) - m(F, 0)] - [m(A, late) - m(A, 0)], m = mean log acquisition
      time over kept outward trials (analysis/outcomes; failures at the timeout). Reported with a
@@ -34,6 +35,7 @@ Procedure (fixed now):
     python checks/effect_update.py
 """
 import argparse
+import copy
 import csv
 import json
 import subprocess
@@ -179,7 +181,9 @@ def simulate_effect(enc0, enc_late, targets, P, n_blocks=N_BLOCKS, n_trials=BLOC
             "F_late": (enc_late, fixed, SEED_BASE + 300), "A_late": (enc_late, adl, SEED_BASE + 400)}
     if sorted(order) != sorted(CELL_ORDER):
         raise ValueError(order)
-    run = {k: closed_loop(*spec[k][:2], spec[k][2], targets, P, n_blocks, n_trials) for k in order}
+    # each cell is one 'session': a fresh copy of its decoder (online-normalization state; Willa 2026-11-12)
+    run = {k: closed_loop(spec[k][0], copy.deepcopy(spec[k][1]), spec[k][2], targets, P, n_blocks, n_trials)
+           for k in order}
     cells = {k: run[k] for k in CELL_ORDER}
     r0, rl = offline_r2(fixed, cal_f), offline_r2(fixed, cal_late_for_fixed)
     return cells, {"fixed_offline_r2_day0": r0, "fixed_offline_r2_late": rl, "simulator_kept_fraction": rl / r0,

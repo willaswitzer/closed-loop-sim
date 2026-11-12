@@ -113,11 +113,12 @@ def run_session(entry, trials, env, attempt=0):
             if env.fixed_store.exists():
                 raise FileExistsError(f"{env.fixed_store} exists: the fixed decoder is calibrated once, in S1")
             with open(env.fixed_store, "wb") as f:
-                pickle.dump({"model": adaptive.model, "keep": adaptive.keep, "fingerprint": adaptive.fingerprint(),
+                pickle.dump({"model": adaptive.model, "keep": adaptive.keep, "cal_mean": adaptive.cal_mean,
+                             "fingerprint": adaptive.fingerprint(),
                              "session": name}, f)
         with open(env.fixed_store, "rb") as f:
             st = pickle.load(f)
-        fixed = decoders.ONLINE[H11A_DECODER](st["model"], st["keep"])
+        fixed = decoders.ONLINE[H11A_DECODER](st["model"], st["keep"], st["cal_mean"])   # fresh EMA per session
         assert fixed.fingerprint() == st["fingerprint"]
         pool = {"fixed": fixed, "adaptive": adaptive}
         rec["fixed_fingerprint"], rec["adaptive_fingerprint"] = fixed.fingerprint(), adaptive.fingerprint()
