@@ -485,3 +485,8 @@ Run smoke/run-20261112-135353/ (the analysis refuses smoke/). No task outcome wa
   - GC: 128–135 collections per decoder, at most 0.72 ms in any tick; GC is not a stall source.
   - The first run's 50–70 ms stalls (5228c37) happened while the Mac was in use. The idle rerun has none, which fits an environmental cause but does not prove it (the first run kept no per-tick data). No fix proposed.
 - **Fist clips** are now written at the tracker's measured frame rate instead of a fixed 30 fps label (smoke finding: about 23 fps clips played about 30% fast, and the 0.5 s settle skip covered about 0.65 s). Test with a 15 fps source; mutation-checked. The two smoke clips keep their old label; they were not used for any decision.
+
+## 2026-11-12 — PRE-FREEZE DECISIONS (Willa), logged before implementation
+1. **Design limits:** both latency-gate runs are recorded. Run 1 (5228c37) failed with rare 50–70 ms stalls (Wiener 8, Kalman 6 missed ticks) while the Mac was in use; the cause is unproven. Run 2 (6044deb, instrumented, idle Mac) passed with 0 missed ticks; GC is ruled out.
+2. **Timing in real sessions (pre-registered):** per-tick timing logging stays on in every real session (it is part of every block log). Missed ticks (ticks starting > 20 ms late) are reported per block. Any block with more than 5 missed ticks is flagged. The analysis reports a sensitivity line excluding the flagged blocks; the primary analysis includes them.
+3. **Movement instruction:** read identically at every session (and the pilot): "Make smooth, moderate-speed reaches; don't flick." **Pilot usability target:** encoder speed-clip saturation (ticks whose hand speed exceeds the encoding model's speed clip) ≤ 2% of hand-block ticks, reported per block.
