@@ -534,3 +534,8 @@ All from committed code on a clean tree; old-vs-new tables are in each commit me
   - the simulated user: 4.5–6.8% / 0.08–0.10%, because its speed is above the clip on 4–6% of ticks (95th percentile 22 cm/s) and it sustains near-clip speeds.
   For the real hand it is ~0. For the simulated-user results the guard binds on ~5% of ticks but on ~0.1% of channel-ticks, and the changes above are what that does.
 - **Nothing is running.** The P2 preflight runs its own quiet check.
+
+## 2026-11-13 — HYPER follows the J-5 selection under the encoder guard (Willa); power rerun queued after P2
+- Willa: apply J-5's selection (c7ff03a) per the registered J-5 procedure, resolving the overnight hold (e8425fe). HYPER Wiener: 10 lags, alpha 1e4 → 1e3 (best validation R² 0.638; interior of the alpha grid, no extension needed). Kalman and GRU unchanged.
+- Affected: the H11b decoders (Wiener) in C1/C2 and the power check's H11b arm. Not affected: the effect update and cells (Kalman only). The latency gate (6044deb) recorded alpha 1e4; alpha does not change the Wiener's per-tick compute (same 10 lags × 75 channels), so it is not rerun.
+- Power check rerun with the new HYPER: queued to start only after P2 has finished and its records are committed (clean tree; P2 needs a quiet machine).
