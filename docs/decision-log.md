@@ -290,3 +290,24 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - **Fix:** scale from a fixed unit (`set_drift`), with a regression test (`tests/test_checks.py::test_power_drift_scaling_does_not_compound`).
 - The invalid output was moved to `scratch/power-INVALID-compounding-drift.json`, not committed as a result. The power check reruns from the fixed commit.
 - **Check of earlier runs:** this compounding was not in the design-power or interval checks, which do not use the dry run's drift. No committed power result used this path.
+
+## 2026-11-11 — Power check run 2 (valid; `checks/power.json` from faa012a)
+- **Setup:** endpoint design, J-5 run 4 settings, simulated user, synthetic drift (test only), 20 replicates per cell.
+- **H11a P(supported)** at drift × 0 / 0.5 / 1 / 2: 0 / 0.05 / 0.15 (24 per block) and 0.20 (36) / 1.0 (24) and 0.9 (36). P(not supported) at no drift: 0.30 / 0.65.
+- **The adaptive decoder also slows under synthetic drift:** mean slope_A 0.11 at × 1 and 0.16–0.18 at × 2 (slope_F 0.14 and 0.37). Refitting does not fully recover the silenced channels and gain changes; the interaction carries the comparison.
+- **H11b P(supported)** = 0.4 (10 replicates; unchanged from run 1, which did not use the drift).
+- Indicative only: the simulated user is not me, and the drift is invented. The registered decisions use the pilot SD and Δ (`checks/power_decisions.py`).
+
+## 2026-11-11 — Audit for shared-state mutation across cells and replicates (Willa; after the drift bug)
+- **Read-only audit** of `checks/effect_update.py`, `sim/encoding.py`, `sim/decoders.py`, `sim/loop.py`, `sim/protocol.py`, `sim/runner.py`, `sim/pilot.py`, the vendored decoders and the check scripts. No further instance found.
+  - Decoders reused across blocks and cells are reset at each block's start; their parameters are only read.
+  - The fixed decoder is reloaded from its pickle each session.
+  - `Simulator` only reads its encoding model.
+  - `synthetic_drift` copies what it changes.
+  - The vendored in-place operations act on arrays created inside the function.
+  - Every RNG is seeded per block, cell or call. There is no global NumPy RNG use, and the GRU seeds torch at each fit.
+  - The one module global reassigned at run time was `dryrun.DRIFT`, fixed in faa012a.
+- **Regression test** (`tests/test_effect_update.py::test_cell_order_does_not_matter_and_fixed_decoder_is_untouched`):
+  - the four effect-update cells, run fixed-day-0-first and adaptive-late-first with the same seeds, give identical per-cell log-T arrays and the same simulator kept fraction;
+  - the fixed decoder's parameter arrays are bit-identical to their pre-run values after every cell, adaptive ones included, and its fingerprint is unchanged.
+- **Code change:** `simulate_effect` gained an `order` argument (default unchanged), and the effect update now records the fixed decoder's fingerprint. Nothing needed fixing.

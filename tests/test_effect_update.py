@@ -38,3 +38,53 @@ def test_procedure_runs_on_synthetic_drift():
     assert 0 < offl["fixed_offline_r2_day0"] <= 1
     assert m.design_days() == (0, 0, 0, 0, 508, 508, 508)        # endpoint design (Willa 2026-11-11)
     assert 0 <= m.interaction_power(m.design_days(), 0.05, 0.3, 24, 0.05, 1, reps=5, n_boot=100) <= 1
+
+
+def test_cell_order_does_not_matter_and_fixed_decoder_is_untouched(monkeypatch):
+    """Audit after the power-check drift bug (Willa 2026-11-11): the four cells give identical
+    per-cell results whichever runs first, and the fixed decoder's parameters are bit-identical
+    before and after the adaptive cells run. Day 0 + TEST-ONLY synthetic drift."""
+    m = load()
+    enc0 = build_encoding.load_for_day(0)
+    encl = dryrun.drift_model(enc0, 508)
+    targets, dist = data.target_layout(0)
+    P = dict(config.TASK, target_distance_cm=dist)
+
+    snaps = []
+    real_closed_loop = m.closed_loop
+
+    def spy(enc, dec, seed, *a, **k):            # snapshot the fixed decoder's arrays around every cell
+        out = real_closed_loop(enc, dec, seed, *a, **k)
+        snaps.append((seed, fixed_arrays()))
+        return out
+    holder = {}
+    real_calibration = m.calibration
+
+    def cal(enc, seed, *a, **k):
+        dec, c = real_calibration(enc, seed, *a, **k)
+        if seed == m.SEED_BASE + 1:
+            holder["fixed"] = dec
+            holder["before"] = fixed_arrays_of(dec)
+        return dec, c
+
+    def fixed_arrays_of(dec):
+        return [np.array(x, copy=True) for x in dec._arrays()] + [dec.keep.copy()]
+
+    def fixed_arrays():
+        return fixed_arrays_of(holder["fixed"])
+    monkeypatch.setattr(m, "calibration", cal)
+    monkeypatch.setattr(m, "closed_loop", spy)
+
+    a, offa = m.simulate_effect(enc0, encl, targets, P, n_blocks=2, n_trials=6)
+    fp_a = offa["fixed_decoder"].fingerprint()
+    b, offb = m.simulate_effect(enc0, encl, targets, P, n_blocks=2, n_trials=6,
+                                order=("A_late", "F_late", "A_0", "F_0"))
+    assert list(a) == list(b) == list(m.CELL_ORDER)
+    for k in m.CELL_ORDER:
+        assert len(a[k]) == len(b[k]) and all(np.array_equal(x, y) for x, y in zip(a[k], b[k])), k
+    assert offa["simulator_kept_fraction"] == offb["simulator_kept_fraction"]
+    assert offb["fixed_decoder"].fingerprint() == fp_a
+    for seed, arrs in snaps:                     # after every cell, including the adaptive ones
+        assert all(np.array_equal(x, y) for x, y in zip(arrs, holder["before"])), seed
+    with pytest.raises(ValueError):
+        m.simulate_effect(enc0, encl, targets, P, n_blocks=1, n_trials=2, order=("F_0", "A_0"))

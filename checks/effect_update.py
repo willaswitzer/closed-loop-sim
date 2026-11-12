@@ -129,17 +129,25 @@ def design_days():
     return tuple([0] + sorted(schedule.ENDPOINT_DAYS))
 
 
-def simulate_effect(enc0, enc_late, targets, P, n_blocks=N_BLOCKS, n_trials=BLOCK_TRIALS):
+CELL_ORDER = ("F_0", "A_0", "F_late", "A_late")
+
+
+def simulate_effect(enc0, enc_late, targets, P, n_blocks=N_BLOCKS, n_trials=BLOCK_TRIALS, order=CELL_ORDER):
+    """The four cells, run in `order` (each cell's seeds are its own, so the order must not
+    matter: tests/test_effect_update.py checks it). Returns cells in CELL_ORDER."""
     fixed, cal_f = calibration(enc0, SEED_BASE + 1, targets, P)
-    ad0, cal_a0 = calibration(enc0, SEED_BASE + 2, targets, P)
-    adl, cal_al = calibration(enc_late, SEED_BASE + 3, targets, P)
+    ad0, _ = calibration(enc0, SEED_BASE + 2, targets, P)
+    adl, _ = calibration(enc_late, SEED_BASE + 3, targets, P)
     _, cal_late_for_fixed = calibration(enc_late, SEED_BASE + 4, targets, P)
-    cells = {"F_0": closed_loop(enc0, fixed, SEED_BASE + 100, targets, P, n_blocks, n_trials),
-             "A_0": closed_loop(enc0, ad0, SEED_BASE + 200, targets, P, n_blocks, n_trials),
-             "F_late": closed_loop(enc_late, fixed, SEED_BASE + 300, targets, P, n_blocks, n_trials),
-             "A_late": closed_loop(enc_late, adl, SEED_BASE + 400, targets, P, n_blocks, n_trials)}
+    spec = {"F_0": (enc0, fixed, SEED_BASE + 100), "A_0": (enc0, ad0, SEED_BASE + 200),
+            "F_late": (enc_late, fixed, SEED_BASE + 300), "A_late": (enc_late, adl, SEED_BASE + 400)}
+    if sorted(order) != sorted(CELL_ORDER):
+        raise ValueError(order)
+    run = {k: closed_loop(*spec[k][:2], spec[k][2], targets, P, n_blocks, n_trials) for k in order}
+    cells = {k: run[k] for k in CELL_ORDER}
     r0, rl = offline_r2(fixed, cal_f), offline_r2(fixed, cal_late_for_fixed)
-    return cells, {"fixed_offline_r2_day0": r0, "fixed_offline_r2_late": rl, "simulator_kept_fraction": rl / r0}
+    return cells, {"fixed_offline_r2_day0": r0, "fixed_offline_r2_late": rl, "simulator_kept_fraction": rl / r0,
+                   "fixed_decoder": fixed}
 
 
 def main():
@@ -152,6 +160,7 @@ def main():
     targets, dist = data.target_layout(0)
     P = dict(config.TASK, target_distance_cm=dist)
     cells, offl = simulate_effect(enc0, encl, targets, P)
+    offl["fixed_decoder_fingerprint"] = offl.pop("fixed_decoder").fingerprint()
     eff = effect(cells)
     days = design_days()
     res = {"git_head": head, "git_dirty": dirty, "E_REPORTED_COMMIT": config.E_REPORTED_COMMIT,
