@@ -102,7 +102,8 @@ def _safety(b, enc):
             "late_ms_max": float(1e3 * A["late_s"].max()),
             "render_ms_p99": float(np.percentile(A["render_ms"], 99)),
             "cam_age_ms_median": float(1e3 * np.median(A["cam_age_s"])),
-            "speed_clipped_frac": float((sp > enc.speed_clip).mean())}
+            "speed_clipped_frac": float((sp > enc.speed_clip).mean()),
+            "encoder_guard": b.meta.get("encoder_guard")}   # Willa 2026-11-12 (decision log f77e6b3)
 
 
 def _hand_block_usability(b, enc):

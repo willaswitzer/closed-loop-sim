@@ -333,8 +333,16 @@ class Simulator:
     """Online generator: one call per 20 ms tick, my intended hand velocity and position in,
     counts out."""
 
-    def __init__(self, model, seed):
+    def __init__(self, model, seed, guard=False, ceiling=None):
+        """guard (closed loop only; Willa 2026-11-12, decision log f77e6b3): the input velocity is
+        rescaled to the speed clip (direction kept), and with a per-channel ceiling both the
+        expected rate and the sampled count are capped at it. Counters: vel_clipped_ticks,
+        ceiling_hit_ticks, ceiling_hit_channel_ticks; last_hits = channels at the ceiling."""
         self.m = model
+        self.guard = bool(guard)
+        self.ceiling = None if ceiling is None else np.asarray(ceiling, dtype=np.float64)
+        self.vel_clipped_ticks = self.ceiling_hit_ticks = self.ceiling_hit_channel_ticks = 0
+        self.last_vel_clipped, self.last_hits = False, 0
         # separate streams: the latent path does not depend on the rates
         self.rng, self.rng_z = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(2))
         self.buf = np.zeros((model.n_lags, 3))
@@ -349,7 +357,13 @@ class Simulator:
     def step(self, v, p=None):
         m = self.m
         v = np.asarray(v, dtype=np.float64)
-        sp = min(float(np.hypot(v[0], v[1])), m.speed_clip)
+        n = float(np.hypot(v[0], v[1]))
+        self.last_vel_clipped = False
+        if self.guard and n > m.speed_clip:
+            v = v * (m.speed_clip / n)
+            self.vel_clipped_ticks += 1
+            self.last_vel_clipped = True
+        sp = min(n, m.speed_clip)
         self.buf[1:] = self.buf[:-1]
         self.buf[0] = (v[0] / VEL_SCALE, v[1] / VEL_SCALE, sp / VEL_SCALE)
         phi = self.phi
@@ -368,8 +382,18 @@ class Simulator:
             eta = eta + m.A @ self.z - self.half_var
         rate = np.exp(np.clip(eta, -30, 10))
         rate[m.silent] = 0.0
+        if self.ceiling is not None:
+            hit = rate > self.ceiling            # strict: a silent channel (rate 0, ceiling 0) is not a hit
+            rate = np.minimum(rate, self.ceiling)
+            self.last_hits = int(hit.sum())
+            if self.last_hits:
+                self.ceiling_hit_ticks += 1
+                self.ceiling_hit_channel_ticks += self.last_hits
         self.last_rate = rate
-        return self.rng.poisson(rate).astype(np.float32)
+        counts = self.rng.poisson(rate)
+        if self.ceiling is not None:
+            counts = np.minimum(counts, self.ceiling)
+        return counts.astype(np.float32)
 
 
 def synthetic_drift(model, rotation_deg, gain_sd, frac_silent, seed):

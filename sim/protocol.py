@@ -97,7 +97,9 @@ def run_session(entry, trials, env, attempt=0):
                               # Willa 2026-11-12: missed ticks per block; > 5 is flagged
                               "missed_ticks": int((1e3 * np.asarray(b.rows["late_s"]) > config.LATENCY_GATE_MS).sum()),
                               "timing_flagged": bool((1e3 * np.asarray(b.rows["late_s"]) > config.LATENCY_GATE_MS).sum()
-                                                     > config.TIMING_FLAG_MISSED_TICKS)})
+                                                     > config.TIMING_FLAG_MISSED_TICKS),
+                              # Willa 2026-11-12 (decision log f77e6b3): encoder guard counters
+                              "encoder_guard": b.meta.get("encoder_guard")})
         if b.meta.get("aborted"):
             raise SessionAborted(f"block {label}: {b.meta['aborted']}")
         return b

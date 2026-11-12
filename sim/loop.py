@@ -15,7 +15,7 @@ import time
 
 import numpy as np
 
-from . import config
+from . import config, rate_ceiling
 from .decoders import OnlineSmoother
 from .encoding import Simulator
 from .task import CenterOut
@@ -106,7 +106,8 @@ class Block:
         if mode == "decoder" and decoder is None:
             raise ValueError("decoder mode needs a decoder")
         self.mode = mode
-        self.enc = Simulator(encoding_model, enc_seed)
+        # closed-loop encoder guard (Willa 2026-11-12, decision log f77e6b3): velocity clip + rate ceiling
+        self.enc = Simulator(encoding_model, enc_seed, guard=True, ceiling=rate_ceiling.ceiling_for(encoding_model))
         self.n_ch = len(encoding_model.b)
         self.smoother = OnlineSmoother(self.n_ch)
         self.decoder = decoder
@@ -136,7 +137,9 @@ class Block:
                                      "target", "reset", "compute_ms", "render_ms",
                                      # per-tick timing (Willa 2026-11-12; recording only, no criterion):
                                      "t_hand_ms", "t_enc_ms", "t_decoder_ms", "t_task_ms", "t_overhead_ms",
-                                     "gc_ms", "gc_n", "gc_gen", "t_since_start_s")}
+                                     "gc_ms", "gc_n", "gc_gen", "t_since_start_s",
+                                     # encoder guard per tick: input velocity clipped; channels at the ceiling
+                                     "enc_vel_clipped", "enc_ceiling_hits")}
 
     def run(self):
         gc_acc = {"ms": 0.0, "n": 0, "gen": -1, "t": None}
@@ -223,6 +226,7 @@ class Block:
             r["tick"].append(tick); r["late_s"].append(late)
             r["hand_pos"].append(pos); r["hand_vel"].append(vel); r["tracked"].append(tracked)
             r["cam_age_s"].append(age); r["clutched"].append(clutched); r["intended_pos"].append(p_int); r["counts"].append(counts); r["rate"].append(self.enc.last_rate)
+            r["enc_vel_clipped"].append(self.enc.last_vel_clipped); r["enc_ceiling_hits"].append(self.enc.last_hits)
             r["smoothed"].append(xs); r["decoded"].append(decoded); r["cursor"].append(self.cursor.copy())
             r["phase"].append(PHASE_CODE[phase]); r["target"].append((*target[0], target[1]))
             r["reset"].append(reset); r["compute_ms"].append(compute_ms); r["render_ms"].append(render_ms)
@@ -238,11 +242,17 @@ class Block:
             tick += 1
         self.meta["completed"] = bool(self.task.done)
         self.meta["n_ticks"] = tick
+        self.meta["encoder_guard"] = self.guard_counts()
         return self
+
+    def guard_counts(self):
+        e = self.enc
+        return {"vel_clipped_ticks": int(e.vel_clipped_ticks), "ceiling_hit_ticks": int(e.ceiling_hit_ticks),
+                "ceiling_hit_channel_ticks": int(e.ceiling_hit_channel_ticks), "ceiling": e.ceiling is not None}
 
     def arrays(self):
         dtypes = {"counts": np.uint8, "rate": np.float32, "smoothed": np.float32, "tracked": bool, "clutched": bool,
-                  "reset": bool, "phase": np.int8, "tick": np.int32, "gc_n": np.int16, "gc_gen": np.int8}
+                  "reset": bool, "phase": np.int8, "enc_vel_clipped": bool, "enc_ceiling_hits": np.int16, "tick": np.int32, "gc_n": np.int16, "gc_gen": np.int8}
         out = {}
         for k, v in self.rows.items():
             a = np.asarray(v)
