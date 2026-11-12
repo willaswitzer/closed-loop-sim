@@ -1,0 +1,15 @@
+{
+ "status": "INFORMATION ONLY",
+ "git_head": "fe8ab919fd1647fcbd69d52909818df5195a13a0",
+ "git_dirty": [],
+ "fixed_decoder_fingerprint": "0b0cd430ea00a388",
+ "r2_fresh_block_last25": 0.5268124938011169,
+ "in_sample_last25": 0.6046128869056702,
+ "n_bins_fit_block": 6412,
+ "reference": {
+  "old_rule": 0.527,
+  "fixed_delay_calibration": 0.311
+ },
+ "stop_below": 0.48,
+ "stop": false
+}
