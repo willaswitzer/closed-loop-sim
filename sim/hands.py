@@ -117,8 +117,11 @@ class OneEuro:
 
 class CameraHand:
     """Hand source from the tracker process. Each tick: take the latest filtered frame
-    position, extrapolate linearly to the tick time from the last two frames (at most one
-    frame interval, so no extra delay), and report the per-tick difference as velocity.
+    position and extrapolate linearly to the tick time from the last two frames (at most one
+    frame interval, so no extra delay). Velocity (Willa 2026-11-12, decision log): the filtered
+    position difference between the two latest frames over their own capture timestamps, held
+    between frames, so ~32 ms frames at 20 ms ticks give no tick-to-tick saw-tooth. It is 0
+    until two frames have arrived after the start or a loss (no velocity across the gap).
     No landmark for > loss_timeout_s: tracking is lost and the velocity is 0 (the encoding
     model then emits baseline activity); the position holds."""
 
@@ -131,6 +134,8 @@ class CameraHand:
         self.last_seq = -1
         self.pos = None
         self.origin = None
+        self.v_frame = np.zeros(2)  # velocity from the two latest frames, held between frames
+        self._n_since_loss = 0      # frames received since the start or the last loss
 
     def set_origin(self, xy_norm):
         self.origin = np.asarray(xy_norm, dtype=np.float64)
@@ -148,6 +153,13 @@ class CameraHand:
             self.last_seq = seq
             self.frames.append((t_cap, self.filter(t_cap, self._to_cm(xy))))
             self.frames = self.frames[-2:]
+            self._n_since_loss += 1
+            if self._n_since_loss >= 2:
+                (f0, q0), (f1, q1) = self.frames
+                if f1 > f0:
+                    self.v_frame = (q1 - q0) / (f1 - f0)
+            else:
+                self.v_frame = np.zeros(2)
         age = now - self.frames[-1][0] if self.frames else math.inf
         tracked = age <= self.p["loss_timeout_s"]
         if not self.frames:
@@ -162,8 +174,10 @@ class CameraHand:
             self.pos = est.copy()          # first sample, or regained after a loss: no jump in v
         self._was_tracked = tracked
         if tracked:
-            v = (est - self.pos) / self.dt
+            v = self.v_frame.copy()
             self.pos = est.copy()
         else:
             v = np.zeros(2)
+            self._n_since_loss = 0
+            self.v_frame = np.zeros(2)
         return self.pos.copy(), v, bool(tracked), float(age), bool(fist and tracked)

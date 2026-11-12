@@ -290,3 +290,95 @@ def test_clip_frame_rate_is_the_measured_one(tmp_path):
     header = cap.get(cv2.CAP_PROP_FPS)
     cap.release()
     assert abs(header - measured) / measured < 0.1 and abs(header - 30) > 5, (header, measured)
+
+
+# ---- camera hand velocity from consecutive frames (Willa 2026-11-12, decision log)
+
+LATENCY_S = 0.029        # P1 block 1: median camera frame age 29 ms at the tick
+
+
+def _constant_speed_run(jitter_ms=0.0, n_ticks=60, frame_s=0.032, speed_norm=0.2, seed=0, latency_s=LATENCY_S):
+    """Hand moving at a constant speed (normalized image units/s, leftwards = +x cm), ~32 ms
+    frames with optional capture-time jitter, each delivered latency_s after capture (as the
+    real camera), sampled at 20 ms ticks. Returns per-tick (pos, v, tracked) and the true
+    speed in cm/s."""
+    rng = np.random.default_rng(seed)
+    clock = {"t": 0.0}
+    tr = FakeTracker()
+    p = dict(config.TRACKING, one_euro_min_cutoff=1e6, one_euro_beta=0.0)   # filter ~ identity
+    h = hands.CameraHand(tr, p, clock=lambda: clock["t"])
+    h.set_origin((0.5, 0.5))
+    caps = np.arange(0, n_ticks * config.BIN + frame_s, frame_s)
+    caps = caps + rng.uniform(-jitter_ms, jitter_ms, len(caps)) / 1e3
+    caps[0] = 0.0
+    out, k = [], 0
+    for tick in range(n_ticks):
+        now = 0.001 + tick * config.BIN
+        while k < len(caps) and caps[k] + latency_s <= now:
+            tr.frames.append((k + 1, float(caps[k]), (0.5 - speed_norm * caps[k], 0.5), True, False))
+            k += 1
+        clock["t"] = now
+        pos, v, ok, age, cl = h.sample(tick, None)
+        out.append((pos, v, ok))
+    return out, speed_norm * p["gain_cm_per_unit"]
+
+
+def test_camera_hand_velocity_is_flat_at_constant_speed():
+    out, speed = _constant_speed_run()
+    v = np.array([o[1] for o in out])[5:]                  # after the first two frames
+    assert np.allclose(v[:, 0], speed, rtol=1e-4) and np.allclose(v[:, 1], 0, atol=1e-9)
+    assert np.ptp(v[:, 0]) < 1e-4 * speed                   # no tick-to-tick saw-tooth
+    # the old estimate (tick-to-tick difference of the extrapolated position) does saw-tooth here
+    pos = np.array([o[0] for o in out])
+    old = np.diff(pos[:, 0]) / config.BIN
+    assert np.ptp(old[5:]) > 0.3 * speed
+
+
+def test_camera_hand_velocity_flat_with_frame_time_jitter():
+    out, speed = _constant_speed_run(jitter_ms=3.0, seed=1)
+    v = np.array([o[1] for o in out])[5:]
+    assert np.allclose(v[:, 0], speed, rtol=1e-4)
+
+
+def test_camera_hand_position_unchanged_by_velocity_change():
+    """Position = latest frame extrapolated by at most one frame interval (as before)."""
+    out, speed = _constant_speed_run(jitter_ms=3.0, seed=2)
+    pos = np.array([o[0] for o in out])
+    # at constant speed the extrapolated position is the true position at t1 + min(now - t1, t1 - t0)
+    caps = np.arange(0, 60 * config.BIN + 0.032, 0.032)
+    rng = np.random.default_rng(2)
+    caps = caps + rng.uniform(-3.0, 3.0, len(caps)) / 1e3
+    caps[0] = 0.0
+    for tick in range(2, 60):
+        now = 0.001 + tick * config.BIN
+        seen = caps[caps + LATENCY_S <= now]
+        if len(seen) < 2:
+            continue
+        t0, t1 = seen[-2], seen[-1]
+        expect = speed * (t1 + min(now - t1, t1 - t0))
+        assert abs(pos[tick, 0] - expect) < 1e-5 * speed      # filter ~ identity, not exact
+
+
+def test_camera_hand_velocity_zero_across_a_loss_until_two_new_frames():
+    clock = {"t": 0.0}
+    tr = FakeTracker()
+    p = dict(config.TRACKING, one_euro_min_cutoff=1e6, one_euro_beta=0.0)
+    h = hands.CameraHand(tr, p, clock=lambda: clock["t"])
+    h.set_origin((0.5, 0.5))
+    for i, t in enumerate((0.0, 0.032)):
+        tr.frames.append((i + 1, t, (0.5 - 0.2 * t, 0.5), True, False))
+        clock["t"] = t + 0.001
+        _, v, ok, *_ = h.sample(i, None)
+    assert ok and v[0] > 0
+    clock["t"] = 0.032 + p["loss_timeout_s"] + 0.05            # no frames: tracking lost
+    _, v, ok, *_ = h.sample(2, None)
+    assert not ok and np.all(v == 0)
+    t = clock["t"]                                               # hand reappears far away
+    tr.frames.append((3, t, (0.2, 0.5), True, False))
+    clock["t"] = t + 0.001
+    _, v, ok, *_ = h.sample(3, None)
+    assert ok and np.all(v == 0)                                 # no velocity across the gap
+    tr.frames.append((4, t + 0.032, (0.2 - 0.2 * 0.032, 0.5), True, False))
+    clock["t"] = t + 0.033
+    _, v, ok, *_ = h.sample(4, None)
+    assert ok and np.isclose(v[0], 0.2 * p["gain_cm_per_unit"], rtol=1e-4)
