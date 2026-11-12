@@ -313,3 +313,4 @@ Recorded in `docs/decision-log.md`. Items marked *(Willa)* are decided; the rest
 21. **Endpoint design** *(Willa; adopted by the registered rule)*. S2–S7 = three sessions on day 0 and three on the late day L (508, or the fallback). The encoding models built after E are day 0 and L only. `sim/schedule.py`, `sim/endpoint.py`.
 22. **H11a's verdict** *(Willa)*: fixed rises + interaction. The stability arm and the adaptive-rising clause are descriptive.
 23. **Estimation-only modes** *(Willa)*, for H11a (power at 0.5·Δ) and H11b (smallest feasible trial count reaching 80%). Chosen before the freeze by `checks/power_decisions.py`; the analysis refuses to unblind without the decision.
+24. **Reset after an outward timeout** *(Willa, 2026-11-12)*. A timed-out outward trial resets the cursor to the center at once (untimed), in all conditions and sessions, pilot included; the center hold then starts the next trial. `sim/task.py`.
