@@ -434,3 +434,12 @@ Fixed velocity Kalman, 60-trial hand-mode calibration block (seed 700001), score
   - (1) **No other heavy process:** no process outside the simulator's own tree uses > 20% CPU sustained over a 10 s window (CPU time consumed in the window ÷ 10 s), and no python or docker process runs outside the tree. Executable name matched case-insensitively.
   - (2) **System CPU idle ≥ 70%** over the same window, excluding the simulator's own tree: 1 − Σ (CPU time of processes outside the tree) ÷ (10 s × number of logical CPUs).
 - Load averages are still recorded and not used to decide. The own tree is unchanged: this process, its parent, and all their descendants (tracker, pool workers).
+
+## 2026-11-12 — SMOKE TEST finding and USABILITY CHANGE to the setup steps (Willa; not a task rule)
+- **Finding:** the smoke camera step showed only text and "No hand detected". Diagnosis:
+  - The tracker process could not open the camera. OpenCV logged "not authorized to capture video (status 0), requesting...". macOS granted Terminal camera access at 13:39:36, five seconds after the step started (13:39:31), so the first open raced the permission prompt.
+  - After the grant: the built-in FaceTime HD Camera (the only camera) opens through AVFoundation at 1920×1080 (default), 31.7 fps; exposure fine (mean 120/255).
+  - Two software bugs surfaced (not yet fixed; reported to Willa first): (a) the main process did not notice the tracker process had died and showed "No hand detected" indefinitely; (b) the stuck step ignored SIGTERM (SDL turns it into a quit event the setup loop does not handle) and needed SIGKILL on its verified PID.
+- **Usability change (setup steps only):** during the camera check and the fist check (pilot, smoke test), the window shows a live camera preview with the detected hand landmarks and a clear HAND DETECTED / NO HAND indicator.
+  - The tracker process supplies a downscaled preview frame and the 21 landmarks through shared memory, and writes the fist-check clips itself, so OpenCV and pygame still never load in one process.
+  - The preview exists only when a tracker is started with preview=True (camera check, fist check). Session, practice, pilot and smoke blocks start their trackers without it, so it cannot appear in hand or decoder blocks; their display is unchanged (cursor only).
