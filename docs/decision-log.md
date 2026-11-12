@@ -325,3 +325,8 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - **Unchanged:** δ = log(1.15)/log10(509) ≈ 0.0516 stays fixed as registered. It is a slope margin, so over 0→463 it corresponds to a rise of about 14.9% instead of 15%. The verdict rules, the effect guard, the power decisions and the endpoint design are unchanged apart from the late day itself. The effect update's slope divides by log10(1 + LATE_DAY) (= log10(464)) as written.
 - Tests that hardcoded 508 as the late day now read config.H11A_LATE_DAY (test_schedule, test_final_analysis, test_effect_update, test_endpoint_decisions). The rule's own tests are unchanged. 141 passed.
 - The effect update's output key "E_K_kalman_pva_day508" is a label only; it reads K for LATE_DAY. Not renamed (no change without Willa's OK).
+
+## 2026-11-11 (after the day-463 gates) — STOP: no late day qualifies (rule ed1ee22)
+- Day 463 (checks/encoding_known_answer_day463.json): G1 passes (median r 0.579, threshold 0.540); G4 passes (top-5 ratios 0.80–1.01); G5 passes (0.077 vs 0.093, ratio 0.82; real-data R² is itself low on day 463). **G2 fails:** 65% of channels have positive pseudo-R² (median 0.027); day 0 passes. **G3 fails:** median |rate ratio − 1| 0.55 > tolerance 0.48 (within-session drift 0.38 + 0.10).
+- Day 508 failed G5 (0.78 < 0.8). `endpoint.from_files()`: "no recording day in E's late group qualifies: stop and report. day 508: G5_decoder fails | day 463: G2_pseudo_r2 fails, G3_mean_rate fails".
+- Per the rule and Willa's instruction: stopped. The effect update was not run. config.H11A_LATE_DAY stays 463 (from the amendment) pending Willa's decision; nothing deleted; no gate or criterion changed. The latency gate was not run.
