@@ -36,5 +36,5 @@ def test_procedure_runs_on_synthetic_drift():
     assert np.isfinite(eff["delta"]) and eff["ci95"][0] <= eff["delta"] <= eff["ci95"][1]
     assert abs(eff["effect_slope"] - eff["delta"] / np.log10(509)) < 1e-12
     assert 0 < offl["fixed_offline_r2_day0"] <= 1
-    assert m.design_days() == (0, 14, 32, 144, 303, 463, 508)   # no design decision recorded yet
+    assert m.design_days() == (0, 0, 0, 0, 508, 508, 508)        # endpoint design (Willa 2026-11-11)
     assert 0 <= m.interaction_power(m.design_days(), 0.05, 0.3, 24, 0.05, 1, reps=5, n_boot=100) <= 1

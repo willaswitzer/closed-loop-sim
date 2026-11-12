@@ -214,3 +214,24 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
   - **H11a's verdict without the stability arm:** "supported" iff the fixed slope rises (95% CI > 0) and the interaction holds (95% CI of slope_F − slope_A > 0); "not supported" iff slope_F's 95% CI upper bound < δ; "inconclusive" otherwise.
   - **The adaptive-rising clause also becomes descriptive (Claude, flagged).** The old "not supported" clause on the adaptive arm (slope_A's 95% CI lower bound > δ) is that arm's failure side, so it leaves the verdict with it. The stability result (90% CI upper bound < +δ) and that clause are reported.
   - **Estimation-only mode** for H11a and for H11b, chosen by `checks/power_decisions.json`, which the analysis refuses to unblind without. The same estimates and CIs are reported, the verdict is None, and the report says "estimation only (pre-freeze power decision)". Tests run both modes on synthetic data.
+
+## 2026-11-11 — Implemented (per the pre-registration in 9426a3c)
+- **Endpoint design:**
+  - `sim/schedule.py`: `ENDPOINT_DAYS` from `config.H11A_LATE_DAY` = 508; trial counts can come from the power decisions.
+  - `sim/endpoint.py`: the late-day fallback.
+  - `checks/encoding_known_answer.py --day d`: the same gates for any recording day; output `encoding_known_answer_day<d>.json`.
+  - `checks/effect_update.py`: uses L and the endpoint days, and reports power at Δ and 0.5·Δ.
+  - README amendment (2); design §11.21–23.
+  - The dry run and the power check take their days from the schedule, so they now use day 0 and synthetic drift at day 508.
+- **Decisions:** `checks/power_decisions.py` (H11a at 0.5·Δ within the cap; H11b's smallest feasible count), output `checks/power_decisions.json`.
+- **Analysis:**
+  - `analysis/rules.py`: H11a's verdict without the stability arm; the adaptive-rising clause is descriptive; `mode="estimation"` for both hypotheses.
+  - `analysis/report.py` and `analysis/final.py`: modes from `checks/power_decisions.json`; unblinding is refused without it or while a mode is pending; the report prints "Estimation only" or the verdict.
+- **Tests:** `tests/test_endpoint_decisions.py`, plus mode, endpoint and fallback tests in `tests/test_rules.py`, `tests/test_final_analysis.py` and `tests/test_schedule.py`. The tests of the old rule were rewritten to the new rule (`test_adaptive_arm_is_descriptive_outside_the_verdict`).
+- **Post-E queue, updated:**
+  1. Rebuild day 0 and re-check its gates.
+  2. Build day 508 and check its gates; apply the fallback if needed.
+  3. J-5 selection.
+  4. The power check.
+  5. `checks/effect_update.py`.
+  - After the pilot: `checks/power_decisions.py`, then the schedule (with the decided trial counts) at the freeze.

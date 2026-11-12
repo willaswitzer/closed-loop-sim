@@ -23,7 +23,10 @@ Stages, in order:
   3. blinded     per session and block CODE: trial counts, exclusions, reruns, completion. No
                  outcome is broken down by condition before stage 4.
   4. unblinded   (--unblind; refused unless all 10 scheduled sessions are complete)
-                 H11a and H11b verdicts by the frozen rules (analysis/rules.py, via
+                 H11a and H11b in the modes the pre-freeze power decisions chose
+                 (checks/power_decisions.json: confirmatory = verdict, estimation = estimates
+                 and CIs only; unblinding is refused without it). H11a's verdict has no
+                 stability arm (descriptive; Willa 2026-11-11). The frozen rules (analysis/rules.py, via
                  analysis/report.py): block bootstrap, runs of 4, sessions resampled; runs of 2
                  and 8 descriptive; the S8 - S1 learning check. Secondary outcomes per session x
                  condition and averaged over sessions: success rate, path efficiency, bits/s,
@@ -178,8 +181,23 @@ def secondary(per_session, sched, kind, conditions, sessions=None):
     return out
 
 
-def unblind(sessions_dir, schedule_dir, sched, n_boot=rules.N_BOOT):
-    res = report.unblinded(sessions_dir, schedule_dir, n_boot=n_boot)
+POWER_DECISIONS = config.ROOT / "checks" / "power_decisions.json"
+
+
+def load_modes(path=POWER_DECISIONS):
+    """The pre-freeze power decisions' modes; refuses when missing or still pending."""
+    if not Path(path).exists():
+        raise SystemExit(f"unblinding refused: {path} (the pre-freeze power decisions) is missing")
+    d = json.loads(Path(path).read_text())
+    modes = {h: d.get(h, {}).get("mode") for h in ("H11a", "H11b")}
+    if any(m not in rules.MODES for m in modes.values()):
+        raise SystemExit(f"unblinding refused: power decisions incomplete: {modes}")
+    return modes
+
+
+def unblind(sessions_dir, schedule_dir, sched, n_boot=rules.N_BOOT, modes=None):
+    res = report.unblinded(sessions_dir, schedule_dir, n_boot=n_boot, modes=modes)
+    res["modes"] = modes
     ps = res["per_session"]
     res["secondary"] = {
         "H11a_sessions_1_7": secondary(ps, sched, "h11a", ("fixed", "adaptive"), [f"S{i}" for i in range(1, 8)]),
@@ -187,8 +205,9 @@ def unblind(sessions_dir, schedule_dir, sched, n_boot=rules.N_BOOT):
         "H11b": secondary(ps, sched, "h11b", ("Wiener", "Kalman", "GRU")),
     }
     if "H11a" in res:
-        span = np.log10(1 + rules.MAX_DAY)
-        res["H11a"]["fold_change_day0_to_508"] = {
+        span = np.log10(1 + config.H11A_LATE_DAY)
+        res["H11a"]["late_day"] = config.H11A_LATE_DAY
+        res["H11a"]["fold_change_day0_to_late"] = {
             "fixed": float(np.exp(res["H11a"]["slope_fixed"] * span)),
             "adaptive": float(np.exp(res["H11a"]["slope_adaptive"] * span))}
     return res
@@ -209,7 +228,8 @@ def provenance():
 
 
 def run(sessions_dir=SESSIONS_DIR, schedule_dir=SCHEDULE_DIR, out=RESULTS_DIR, unblind_now=False,
-        n_boot=rules.N_BOOT):
+        n_boot=rules.N_BOOT, modes=None):
+    """modes: tests pass them; otherwise they come from checks/power_decisions.json."""
     out = Path(out)
     prov = provenance()
     if out.resolve() == RESULTS_DIR.resolve() and prov["git_dirty"]:
@@ -225,12 +245,18 @@ def run(sessions_dir=SESSIONS_DIR, schedule_dir=SCHEDULE_DIR, out=RESULTS_DIR, u
                              f"aborted {inv['aborted']}")
         if res["integrity"]["sealed_key_matches"] is not True:
             raise SystemExit("unblinding refused: the sealed key is missing or does not match its hash")
-        res["unblinded"] = unblind(sessions_dir, schedule_dir, sched, n_boot=n_boot)
+        res["unblinded"] = unblind(sessions_dir, schedule_dir, sched, n_boot=n_boot, modes=modes or load_modes())
         res["n_boot"] = n_boot
     out.mkdir(parents=True, exist_ok=True)
     (out / "analysis.json").write_text(json.dumps(report._jsonable(res), indent=1, sort_keys=True))
     (out / "report.md").write_text(markdown(res))
     return res
+
+
+def _headline(r):
+    if r.get("mode") == "estimation":
+        return "**Estimation only** (pre-freeze power decision: power < 0.80): estimates and CIs, no verdict."
+    return f"**Verdict: {r['verdict']}**"
 
 
 def _f(x, nd=3):
@@ -283,16 +309,18 @@ def markdown(res):
         return "\n".join(L) + "\n"
     a = u.get("H11a")
     if a:
-        L += ["## H11a: drift (sessions 1–7)", "", f"**Verdict: {a['verdict']}**", "",
-              "| | slope (log T per log10(1+day)) | CI | T ratio day 0 → 508 |", "|---|---|---|---|",
-              f"| fixed | {_f(a['slope_fixed'])} | 95% {_ci(a['ci95_fixed'])} | {_f(a['fold_change_day0_to_508']['fixed'], 2)} |",
-              f"| adaptive | {_f(a['slope_adaptive'])} | 90% {_ci(a['ci90_adaptive'])} | {_f(a['fold_change_day0_to_508']['adaptive'], 2)} |",
+        L += ["## H11a: drift (sessions 1–7)", "", _headline(a), "",
+              f"| | slope (log T per log10(1+day)) | CI | T ratio day 0 → {a['late_day']} |", "|---|---|---|---|",
+              f"| fixed | {_f(a['slope_fixed'])} | 95% {_ci(a['ci95_fixed'])} | {_f(a['fold_change_day0_to_late']['fixed'], 2)} |",
+              f"| adaptive | {_f(a['slope_adaptive'])} | 90% {_ci(a['ci90_adaptive'])} | {_f(a['fold_change_day0_to_late']['adaptive'], 2)} |",
               f"| fixed − adaptive | {_f(a['slope_diff'])} | 95% {_ci(a['ci95_diff'])} | |", "",
               "Contrast (across sessions, not paired): slope over S1–S7 of each session's mean log T in a "
               "condition on log10(1 + recording day), OLS; CIs resample sessions, then runs of 4 trials.", "",
-              f"Margin δ = {_f(a['delta'], 4)}. Fixed rises (95% CI > 0): {a['fixed_rises']}; adaptive stable "
-              f"(non-inferiority: 90% CI upper bound < +δ): {a['adaptive_stable']}; interaction (95% CI of "
-              f"fixed − adaptive > 0): {a['interaction']}.", "",
+              f"Margin δ = {_f(a['delta'], 4)}. Fixed rises (95% CI > 0): {a['fixed_rises']}; interaction "
+              f"(95% CI of fixed − adaptive > 0): {a['interaction']}.", "",
+              f"Descriptive, outside the verdict: adaptive stable (non-inferiority: 90% CI upper bound < +δ): "
+              f"{a['adaptive_stable']}; adaptive rises beyond δ (95% CI lower bound > δ): "
+              f"{a['adaptive_rises_beyond_margin_descriptive']}.", "",
               "**Practice confound.** S1 (day 0) is always the first H11a session, so session order correlates "
               "with recording day, and my practice gains push both slopes down. The adaptive slope alone is "
               "therefore confounded with practice and biased toward passing the stability test. The "
@@ -304,11 +332,12 @@ def markdown(res):
             L += [f"- {c}: {_f(v['diff_mean_log_t'])} 95% {_ci(v['ci95'])}; exceeds the 15% margin: {v['exceeds_margin']}"
                   for c, v in lc.items()]
             L += [""]
-        L += ["Sensitivity (descriptive): " + "; ".join(f"runs of {k}: {v['verdict']}"
-                                                         for k, v in u["H11a_sensitivity_descriptive"].items()), ""]
+        if a.get("mode") != "estimation":
+            L += ["Sensitivity (descriptive): " + "; ".join(f"runs of {k}: {v['verdict']}"
+                                                             for k, v in u["H11a_sensitivity_descriptive"].items()), ""]
     b = u.get("H11b")
     if b:
-        L += ["## H11b: offline R² vs closed loop (C1 + C2)", "", f"**Verdict: {b['verdict']}**", "",
+        L += ["## H11b: offline R² vs closed loop (C1 + C2)", "", _headline(b), "",
               "| decoder | offline R² | closed-loop −mean log T | rank offline | rank closed | bits/s | path eff. |",
               "|---|---|---|---|---|---|---|"]
         sec = u["secondary"]["H11b"]
@@ -320,8 +349,11 @@ def markdown(res):
         for q in b["pairs"]:
             L += [f"| {q['pair'][0]} − {q['pair'][1]} | {_f(q['offline_diff'])} | {_ci(q['ci_offline'])} | "
                   f"{_f(q['closed_diff'])} | {_ci(q['ci_closed'])} | {q['opposite']} |"]
-        L += ["", "Sensitivity (descriptive): " + "; ".join(f"runs of {k}: {v['verdict']}"
-                                                             for k, v in u["H11b_sensitivity_descriptive"].items()), ""]
+        if b.get("mode") != "estimation":
+            L += ["", "Sensitivity (descriptive): " + "; ".join(f"runs of {k}: {v['verdict']}"
+                                                                 for k, v in u["H11b_sensitivity_descriptive"].items()), ""]
+        else:
+            L += [""]
     L += ["## Secondary outcomes (mean over sessions)", "",
           "| group | condition | success | path eff. | bits/s | clutches / trial | clutch s / trial |",
           "|---|---|---|---|---|---|---|"]

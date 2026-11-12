@@ -12,7 +12,8 @@ def test_structure(tmp_path):
     assert names == ["C1", "C2"] + [f"S{i}" for i in range(1, 9)]
     days = [s["day"] for s in sch["sessions"]]
     assert days[:3] == [0, 0, 0] and days[-1] == 0
-    assert sorted(days[3:9]) == sorted(schedule.LATER_DAYS)
+    assert sorted(days[3:9]) == sorted(schedule.ENDPOINT_DAYS) == [0, 0, 0, 508, 508, 508]   # endpoint design
+    assert days[2] == 0                                                 # S1 on day 0, first
     key = json.loads((tmp_path / "key-sealed.json").read_text())["key"]
     firsts = []
     for s in sch["sessions"][:2]:
@@ -50,3 +51,9 @@ def test_seeded_reproducible():
     a, ka = schedule.make(5)
     b, kb = schedule.make(5)
     assert a == b and ka == kb
+
+
+def test_trial_counts_from_power_decisions(tmp_path):
+    sch = schedule.write(tmp_path, seed=3, trials={"h11a_block": 32, "h11b_block": 24})
+    assert sch["trials"]["h11a_block"] == 32 and sch["trials"]["h11b_block"] == 24
+    assert sch["trials"]["practice"] == 16 and sch["trials"]["calibration"] == 60

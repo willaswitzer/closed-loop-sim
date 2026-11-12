@@ -22,15 +22,15 @@ Procedure (fixed now):
      time over kept outward trials (analysis/outcomes; failures at the timeout). Reported with a
      block-bootstrap 95% CI (runs of 4 within each cell). The effect slope Delta / log10(1 + LATE_DAY)
      replaces the 15% assumption as slope_F - slope_A (slope_A = 0) in the power check.
-  6. Power check: bootstrap interaction power (analysis/rules.h11a, the current session
-     bootstrap) at that effect, with the design in force (checks/design_power_decision.json),
-     session SD 0.05 (0.10 for information), within-block SD 0.2-0.5, 24-48 trials per block,
-     1000 replicates; plus the cell at the pilot's blinded SD when --pilot-sd is given.
-  7. Rule (pre-registered): if interaction power at the pilot's blinded within-block SD, session
-     SD 0.05 and 24 trials per block is < 0.80, H11a is reported as estimation only (the effect
-     with its CI; no supported / not-supported verdict), decided before the freeze.
+  6. Power grid (information): bootstrap interaction power (analysis/rules.h11a, the session
+     bootstrap) at Delta and at 0.5 x Delta, endpoint design (S1-S7 days from sim/schedule.py),
+     session SD 0.05 and 0.10, within-block SD 0.2-0.5, 24-48 trials per block, 1000 replicates.
+  7. The decision (amended 2026-11-11, Willa's effect guard) is made by checks/power_decisions.py:
+     H11a is confirmatory only if interaction power >= 0.80 at 0.5 x Delta at the pilot's SD,
+     session SD 0.05 and a trial count within the cap; otherwise estimation only.
+  LATE_DAY = config.H11A_LATE_DAY (508, or the endpoint fallback day; Willa 2026-11-11).
 
-    python checks/effect_update.py [--pilot-sd SD]
+    python checks/effect_update.py
 """
 import argparse
 import csv
@@ -47,7 +47,7 @@ from sim import build_encoding, config, data, decoders, guards, hands, logio  # 
 from sim.loop import Block  # noqa: E402
 
 OUT = config.ROOT / "checks" / "effect_update.json"
-LATE_DAY = 508
+LATE_DAY = config.H11A_LATE_DAY
 SEED_BASE = 700_000
 CAL_TRIALS, BLOCK_TRIALS, N_BLOCKS = 60, 25, 8
 WITHIN, PER_BLOCK, SESSION_SD = (0.2, 0.3, 0.4, 0.5), (24, 32, 40, 48), (0.05, 0.10)
@@ -124,9 +124,9 @@ def interaction_power(days, slope_f, within_sd, per_block, session_sd, seed, rep
 
 
 def design_days():
-    p = config.ROOT / "checks" / "design_power_decision.json"
-    alt = p.exists() and json.loads(p.read_text())["adopt_alternative"]
-    return (0, 0, 0, 0, LATE_DAY, LATE_DAY, LATE_DAY) if alt else (0, 14, 32, 144, 303, 463, 508)
+    """S1-S7 days of the endpoint design in force (S1 = day 0, then sim/schedule.py's S2-S7)."""
+    from sim import schedule
+    return tuple([0] + sorted(schedule.ENDPOINT_DAYS))
 
 
 def simulate_effect(enc0, enc_late, targets, P, n_blocks=N_BLOCKS, n_trials=BLOCK_TRIALS):
@@ -143,9 +143,7 @@ def simulate_effect(enc0, enc_late, targets, P, n_blocks=N_BLOCKS, n_trials=BLOC
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--pilot-sd", type=float)
-    a = ap.parse_args()
+    argparse.ArgumentParser().parse_args()
     guards.install_write_guard()
     guards.check_day(LATE_DAY)                                  # refuses until E has reported (J-0)
     head, dirty = logio.git_state()
@@ -158,17 +156,15 @@ def main():
     days = design_days()
     res = {"git_head": head, "git_dirty": dirty, "E_REPORTED_COMMIT": config.E_REPORTED_COMMIT,
            "E_K_kalman_pva_day508": k, "simulator": offl, "effect": eff, "design_days": days, "power": {}}
-    for i, ssd in enumerate(SESSION_SD):
-        for j, w in enumerate(WITHIN):
-            for kk, n in enumerate(PER_BLOCK):
-                res["power"][f"session_sd={ssd}|within_sd={w}|per_block={n}"] = interaction_power(
-                    days, eff["effect_slope"], w, n, ssd, 800_000 + 100 * i + 10 * j + kk)
-    if a.pilot_sd is not None:
-        p = interaction_power(days, eff["effect_slope"], a.pilot_sd, 24, 0.05, 900_000)
-        res["decisive"] = {"pilot_sd": a.pilot_sd, "power": p,
-                           "H11a": "verdicts (fixed rises + interaction)" if p >= 0.80 else "estimation only"}
+    for h, scale in enumerate((1.0, 0.5)):
+        for i, ssd in enumerate(SESSION_SD):
+            for j, w in enumerate(WITHIN):
+                for kk, n in enumerate(PER_BLOCK):
+                    res["power"][f"effect={scale}xDelta|session_sd={ssd}|within_sd={w}|per_block={n}"] = \
+                        interaction_power(days, scale * eff["effect_slope"], w, n, ssd,
+                                          800_000 + 1000 * h + 100 * i + 10 * j + kk)
     OUT.write_text(json.dumps(res, indent=1, default=str))
-    print(json.dumps({k2: res[k2] for k2 in ("effect", "simulator", "decisive") if k2 in res}, indent=1, default=str))
+    print(json.dumps({k2: res[k2] for k2 in ("effect", "simulator")}, indent=1, default=str))
 
 
 if __name__ == "__main__":

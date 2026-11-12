@@ -14,9 +14,12 @@ NB = 300
 OFF = {"Wiener": 0.55, "Kalman": 0.45, "GRU": 0.70}
 
 
-def run(tmp_path, unblind=True, **kw):
+CONF = {"H11a": "confirmatory", "H11b": "confirmatory"}
+
+
+def run(tmp_path, unblind=True, modes=CONF, **kw):
     s, sc = ss.make(tmp_path / "syn", **kw)
-    return final.run(s, sc, tmp_path / "out", unblind_now=unblind, n_boot=NB), tmp_path / "out"
+    return final.run(s, sc, tmp_path / "out", unblind_now=unblind, n_boot=NB, modes=modes), tmp_path / "out"
 
 
 def test_known_effects_supported(tmp_path):
@@ -25,7 +28,7 @@ def test_known_effects_supported(tmp_path):
     u = res["unblinded"]
     assert u["H11a"]["verdict"] == "supported"
     assert abs(u["H11a"]["slope_fixed"] - 0.5) < 0.05 and abs(u["H11a"]["slope_adaptive"]) < 0.03
-    assert abs(u["H11a"]["fold_change_day0_to_508"]["fixed"] - np.exp(0.5 * np.log10(509))) < 0.5
+    assert abs(u["H11a"]["fold_change_day0_to_late"]["fixed"] - np.exp(0.5 * np.log10(509))) < 0.5
     assert u["H11b"]["verdict"] == "supported"
     assert u["H11b"]["rank_offline"]["GRU"] == 0 and u["H11b"]["rank_closed"]["GRU"] == 2
     assert set(u["H11a_sensitivity_descriptive"]) == {2, 8}
@@ -65,7 +68,7 @@ def test_secondary_outcomes_per_condition(tmp_path):
 def test_unblinding_refused_until_all_sessions_complete(tmp_path):
     s, sc = ss.make(tmp_path / "syn", seed=5, skip=("S5",), abort=("S6",))
     with pytest.raises(SystemExit, match="missing \\['S5'\\], aborted \\['S6'\\]"):
-        final.run(s, sc, tmp_path / "out", unblind_now=True, n_boot=NB)
+        final.run(s, sc, tmp_path / "out", unblind_now=True, n_boot=NB, modes=CONF)
     (s / "S2-aborted-try").mkdir()
     res = final.run(s, sc, tmp_path / "out", unblind_now=False)
     assert res["inventory"]["missing"] == ["S5"] and res["inventory"]["aborted"] == ["S6"]
@@ -105,7 +108,7 @@ def test_sealed_key_mismatch_refuses_unblinding(tmp_path):
     k = sc / "key-sealed.json"
     k.write_bytes(k.read_bytes().replace(b"fixed", b"fixxd", 1))
     with pytest.raises(SystemExit, match="sealed key"):
-        final.run(s, sc, tmp_path / "out", unblind_now=True, n_boot=NB)
+        final.run(s, sc, tmp_path / "out", unblind_now=True, n_boot=NB, modes=CONF)
 
 
 def test_pilot_directory_refused(tmp_path):
@@ -125,8 +128,8 @@ def test_report_opens_with_simulated_statement(tmp_path):
 
 def test_deterministic(tmp_path):
     s, sc = ss.make(tmp_path / "syn", seed=12)
-    a = final.run(s, sc, tmp_path / "o1", unblind_now=True, n_boot=NB)
-    b = final.run(s, sc, tmp_path / "o2", unblind_now=True, n_boot=NB)
+    a = final.run(s, sc, tmp_path / "o1", unblind_now=True, n_boot=NB, modes=CONF)
+    b = final.run(s, sc, tmp_path / "o2", unblind_now=True, n_boot=NB, modes=CONF)
     strip = lambda r: json.dumps({k: v for k, v in final.report._jsonable(r).items() if k != "provenance"}, sort_keys=True)
     assert strip(a) == strip(b)
     assert hashlib.sha256((tmp_path / "o1" / "report.md").read_bytes()).hexdigest() == \
@@ -175,3 +178,47 @@ def test_end_to_end_improving_adaptive_is_stable(tmp_path):
     assert a["adaptive_stable"] and a["verdict"] == "supported"
     md = (out / "report.md").read_text()
     assert "non-inferiority" in md and "Practice confound" in md and "interaction" in md
+
+
+def test_estimation_mode_reports_estimates_without_verdicts(tmp_path):
+    est = {"H11a": "estimation", "H11b": "estimation"}
+    res, out = run(tmp_path, seed=17, trial_sd=0.15, slope={"fixed": 0.5, "adaptive": 0.0}, modes=est,
+                   offline=OFF, closed={"Wiener": 0.0, "Kalman": -0.4, "GRU": 0.4})
+    a, b = res["unblinded"]["H11a"], res["unblinded"]["H11b"]
+    assert a["verdict"] is None and a["mode"] == "estimation" and b["verdict"] is None
+    assert abs(a["slope_diff"] - 0.5) < 0.05 and a["ci95_diff"][0] > 0          # the estimate and its CI remain
+    assert all("ci_closed" in q for q in b["pairs"])
+    md = (out / "report.md").read_text()
+    assert md.count("**Estimation only**") == 2 and "**Verdict" not in md
+    conf, _ = run(tmp_path / "c", seed=17, trial_sd=0.15, slope={"fixed": 0.5, "adaptive": 0.0},
+                  offline=OFF, closed={"Wiener": 0.0, "Kalman": -0.4, "GRU": 0.4})
+    assert conf["unblinded"]["H11a"]["slope_diff"] == a["slope_diff"]         # same estimates in both modes
+    assert conf["unblinded"]["H11a"]["verdict"] == "supported"
+
+
+def test_mixed_modes(tmp_path):
+    res, out = run(tmp_path, seed=18, trial_sd=0.15, slope={"fixed": 0.5, "adaptive": 0.0},
+                   modes={"H11a": "estimation", "H11b": "confirmatory"},
+                   offline=OFF, closed={"Wiener": 0.0, "Kalman": -0.4, "GRU": 0.4})
+    assert res["unblinded"]["H11a"]["verdict"] is None and res["unblinded"]["H11b"]["verdict"] == "supported"
+    assert res["unblinded"]["modes"] == {"H11a": "estimation", "H11b": "confirmatory"}
+
+
+def test_unblinding_needs_the_power_decisions(tmp_path, monkeypatch):
+    s, sc = ss.make(tmp_path / "syn", seed=19)
+    monkeypatch.setattr(final, "POWER_DECISIONS", tmp_path / "none.json")
+    with pytest.raises(SystemExit, match="power decisions"):
+        final.run(s, sc, tmp_path / "out", unblind_now=True, n_boot=NB)
+    pending = tmp_path / "pd.json"
+    pending.write_text(json.dumps({"H11a": {"mode": None}, "H11b": {"mode": "estimation"}}))
+    with pytest.raises(SystemExit, match="incomplete"):
+        final.load_modes(pending)
+    pending.write_text(json.dumps({"H11a": {"mode": "confirmatory"}, "H11b": {"mode": "estimation"}}))
+    assert final.load_modes(pending) == {"H11a": "confirmatory", "H11b": "estimation"}
+
+
+def test_synthetic_schedule_is_endpoint_design(tmp_path):
+    from sim import schedule
+    s, sc = ss.make(tmp_path / "syn", seed=20)
+    days = [e["day"] for e in schedule.load(sc)["sessions"] if e["kind"] == "h11a"]
+    assert days[0] == 0 and days[-1] == 0 and sorted(days[1:7]) == [0, 0, 0, 508, 508, 508]

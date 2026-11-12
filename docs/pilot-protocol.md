@@ -97,6 +97,7 @@ Steps 4–6 are one command, `python -m sim.runner pilot --session P<n> --stage 
 
 **Blinded variance estimate (Willa 2026-11-11).** The pilot computes the pooled within-block SD of log acquisition time over the four coded blocks: each block's log times minus that block's own mean, pooled as √(Σ squared deviations / (N − 4)). Failures count at the timeout, and trials with > 10% tracking loss are left out, as in the analysis. Block means drop out, so no condition difference enters, and no per-condition outcome is printed or saved. The SD is saved in `usability.json` with its degrees of freedom.
 - Before the spec freeze, the power check is rerun with this SD (`python checks/power.py --stability <the main stage's usability.json>`). It uses the SD from the pilot session that meets the "done" criteria; if more than one pilot session ran with the final parameters, their SDs are pooled by degrees of freedom.
+- The same SD also feeds the pre-freeze power decisions (`checks/power_decisions.py`): H11a's at 0.5·Δ, and H11b's trial count. Either may make its hypothesis estimation only.
 - The power decision uses this SD plus an assumed between-session SD of 0.05 log units, because "adaptive stable" is an across-session slope. The rule and the remedy are pre-registered in the decision log (2026-11-11, revision). The ±0.052 margin is fixed.
 
 **Step 7. After the session (≈ 3 min)**

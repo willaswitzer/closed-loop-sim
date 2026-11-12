@@ -6,8 +6,10 @@ schedule/key-sealed.json (gitignored, never opened by analysis until unblinding)
 is which condition or decoder.
 
 Sessions: C1, C2 (H11b; day 0; Wiener/Kalman/GRU in ABCCBA with different first decoders),
-then S1 (day 0, calibrates the fixed decoder), S2-S7 (the six later recording days in a
-random order), S8 (day 0 again). H11a sessions alternate ABBA / BAAB, starting at random.
+then S1 (day 0, calibrates the fixed decoder), S2-S7 (endpoint design, Willa 2026-11-11: three
+on day 0 and three on config.H11A_LATE_DAY, in a random order), S8 (day 0 again). H11a sessions
+alternate ABBA / BAAB, starting at random. Trials per block: TRIALS, or the pre-freeze power
+decisions' counts (checks/power_decisions.json) passed as `trials`.
 """
 import hashlib
 import json
@@ -20,7 +22,7 @@ import numpy as np
 from . import config
 
 DIR = config.ROOT / "schedule"
-LATER_DAYS = [14, 32, 144, 303, 463, 508]
+ENDPOINT_DAYS = [0, 0, 0, config.H11A_LATE_DAY, config.H11A_LATE_DAY, config.H11A_LATE_DAY]   # S2-S7
 DECODERS = ["Wiener", "Kalman", "GRU"]
 TRIALS = {"practice": 16, "calibration": 60, "h11a_block": 24, "h11b_block": 16}
 
@@ -33,10 +35,10 @@ def _codes(rng, n):
     return sorted(out, key=lambda _: rng.random())
 
 
-def make(seed=None):
+def make(seed=None, trials=None):
     seed = int(secrets.randbits(63)) if seed is None else int(seed)
     rng = np.random.default_rng(seed)
-    later = [int(d) for d in rng.permutation(LATER_DAYS)]
+    later = [int(d) for d in rng.permutation(ENDPOINT_DAYS)]
     sessions, key = [], {}
     first_orders = rng.permutation(3)[:2]
     for i, name in enumerate(["C1", "C2"]):
@@ -65,17 +67,17 @@ def make(seed=None):
                       "tasks": [int(rng.integers(2**31)) for _ in range(2 + len(s["blocks"]))]}
     key_doc = {"seed": seed, "key": key}
     key_bytes = json.dumps(key_doc, sort_keys=True).encode()
-    sched = {"generated_with": "sim/schedule.py", "trials": TRIALS, "sessions": sessions,
+    sched = {"generated_with": "sim/schedule.py", "trials": dict(TRIALS, **(trials or {})), "sessions": sessions,
              "key_sha256": hashlib.sha256(key_bytes).hexdigest()}
     return sched, key_bytes
 
 
-def write(directory=DIR, seed=None, overwrite=False):
+def write(directory=DIR, seed=None, overwrite=False, trials=None):
     d = Path(directory)
     d.mkdir(parents=True, exist_ok=True)
     if (d / "schedule.json").exists() and not overwrite:
         raise FileExistsError(f"{d / 'schedule.json'} exists; the schedule is generated once")
-    sched, key_bytes = make(seed)
+    sched, key_bytes = make(seed, trials)
     (d / "key-sealed.json").write_bytes(key_bytes)
     (d / "schedule.json").write_text(json.dumps(sched, indent=1))
     return sched

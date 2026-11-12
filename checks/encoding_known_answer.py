@@ -42,8 +42,13 @@ with the fitted lead tau (counts at bin t from v(t + tau), as in fitting).
                  Gate: R2_syn >= 0.8 * R2_real.
 Output: checks/encoding_known_answer.json (committed). All five gates must pass before the freeze.
 
-    python checks/encoding_known_answer.py
+Other recording days (Willa 2026-11-11, endpoint design; only after E reports, J-0): the same
+gates on that day's own split and model, G5 training on that day's training block. Output:
+checks/encoding_known_answer_day<d>.json, read by sim/endpoint.py's late-day rule.
+
+    python checks/encoding_known_answer.py [--day 508]
 """
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -61,14 +66,19 @@ WINDOW = (-10, 40)
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--day", type=int, default=0)
+    day = ap.parse_args().day
     guards.install_write_guard()
+    guards.check_day(day)
+    out = OUT if day == 0 else config.ROOT / "checks" / f"encoding_known_answer_day{day}.json"
     head, dirty = logio.git_state()
-    m = build_encoding.load_for_day(0)
+    m = build_encoding.load_for_day(day)
     labels = m.meta["channels"]
-    Y, _ = data.pooled_channels(0, labels)
+    Y, _ = data.pooled_channels(day, labels)
     Y = Y.astype(np.float64)
-    s = data.session(0)
-    train, val, test = data.splits(0)
+    s = data.session(day)
+    train, val, test = data.splits(day)
     live = ~m.silent
     vt = lead(s["velocity"].astype(np.float64), m.tau)
     pt = lead(s["position"].astype(np.float64), m.tau)
@@ -173,12 +183,12 @@ def main():
     g5 = {"r2_real": r_real, "r2_syn": r_syn, "ratio": r_syn / r_real}
     g5["pass"] = r_syn >= 0.8 * r_real
 
-    res = {"revision": 2, "git_head": head, "git_dirty": dirty, "encoding_fingerprint": m.fingerprint(),
+    res = {"revision": 2, "day": day, "git_head": head, "git_dirty": dirty, "encoding_fingerprint": m.fingerprint(),
            "terms": list(m.terms), "n_lags": m.n_lags, "tau": m.tau, "k": int(m.A.shape[1]),
            "n_live_channels": int(live.sum()), "n_test_trials": int(len(test_ids)),
            "G1_psth": g1, "G2_pseudo_r2": g2, "G3_mean_rate": g3, "G4_shared_noise": g4, "G5_decoder": g5}
     res["all_pass"] = all(res[g]["pass"] for g in ("G1_psth", "G2_pseudo_r2", "G3_mean_rate", "G4_shared_noise", "G5_decoder"))
-    OUT.write_text(json.dumps(res, indent=1))
+    out.write_text(json.dumps(res, indent=1))
     for g in ("G1_psth", "G2_pseudo_r2", "G3_mean_rate", "G4_shared_noise", "G5_decoder"):
         print(g, {k: v for k, v in res[g].items() if not k.startswith("per_channel")})
     print("ALL PASS" if res["all_pass"] else "SOME GATE FAILED")

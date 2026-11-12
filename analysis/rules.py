@@ -57,7 +57,10 @@ def _q(a, lo, hi):
 
 
 # ------------------------------------------------------------------ H11a
-def h11a(days, fixed, adaptive, n_boot=N_BOOT, seed=0, delta=DELTA, run_len=RUN_LEN):
+MODES = ("confirmatory", "estimation")
+
+
+def h11a(days, fixed, adaptive, n_boot=N_BOOT, seed=0, delta=DELTA, run_len=RUN_LEN, mode="confirmatory"):
     """days: recording day of sessions 1-7; fixed, adaptive: per session, a cell (list of
     blocks of ordered log-times). Slope of the cell mean log T on log10(1 + day), per condition.
 
@@ -65,17 +68,26 @@ def h11a(days, fixed, adaptive, n_boot=N_BOOT, seed=0, delta=DELTA, run_len=RUN_
       x_s = log10(1 + day_s);  y_s^c = mean log T over all kept outward trials of session s's
       condition-c blocks (trial-weighted, cell_mean);
       slope_c = sum_s (x_s - xbar)(y_s^c - ybar^c) / sum_s (x_s - xbar)^2
-      adaptive stable (one-sided non-inferiority, Willa 2026-11-11): the UPPER bound of the
-        90% CI of slope_adaptive < +delta (log T rising = worse; any improvement passes);
       fixed rises: 95% CI of slope_fixed above 0;
       interaction: 95% CI of slope_fixed - slope_adaptive above 0 (the same resampled sessions).
+    Verdict (Willa 2026-11-11; the stability arm is DESCRIPTIVE, outside the verdict):
+      supported iff fixed rises and the interaction holds; not supported iff slope_fixed's 95% CI
+      upper bound < delta; inconclusive otherwise.
+    Reported, descriptive: adaptive stable (one-sided non-inferiority: the UPPER bound of the 90%
+      CI of slope_adaptive < +delta) and adaptive rises beyond the margin (95% CI lower > delta).
+    mode "estimation" (the pre-freeze power decision): the same estimates and CIs, verdict None.
+    Endpoint design (S2-S7 = 3 x day 0 + 3 x the late day): x takes two values, so each slope is
+    the day-0 vs late-day contrast divided by log10(1 + late day).
     CIs: sessions resampled with replacement, runs of run_len trials within each drawn cell.
     Practice confound: S1 (day 0) is always the first H11a session, so session order correlates
-    with x (mean r = 0.50 over the schedule's random orders of S2-S7); my practice gains push both
+    with x (mean r = 0.22 under the endpoint design, 0.50 under the earlier all-days design, over
+    the schedule's random orders of S2-S7); my practice gains push both
     slopes down. slope_adaptive alone is therefore confounded with practice (biased toward passing
     the one-sided stability test); the learning-adjusted comparison is the interaction,
     slope_fixed - slope_adaptive, on the same resampled sessions, in which practice common to both
     conditions cancels."""
+    if mode not in MODES:
+        raise ValueError(mode)
     rng = np.random.default_rng(seed)
     S = len(days)
     x = np.log10(1 + np.asarray(days, float))
@@ -97,15 +109,18 @@ def h11a(days, fixed, adaptive, n_boot=N_BOOT, seed=0, delta=DELTA, run_len=RUN_
     fixed_rises = ci_f[0] > 0
     adaptive_stable = ci_a90[1] < delta                    # one-sided non-inferiority
     interaction = ci_i[0] > 0
-    # Not supported takes precedence: a fixed slope resolved below the margin is "stable" by
-    # the same margin that defines the adaptive decoder's stability.
-    if ci_f[1] < delta or ci_a95[0] > delta:
+    adaptive_rises_beyond_margin = ci_a95[0] > delta       # descriptive (left the verdict 2026-11-11)
+    # Not supported takes precedence: a fixed slope resolved below the margin.
+    if mode == "estimation":
+        verdict = None
+    elif ci_f[1] < delta:
         verdict = "not supported"
-    elif fixed_rises and adaptive_stable and interaction:
+    elif fixed_rises and interaction:
         verdict = "supported"
     else:
         verdict = "inconclusive"
-    return {"verdict": verdict, "delta": delta, "run_len": run_len,
+    return {"verdict": verdict, "mode": mode, "delta": delta, "run_len": run_len,
+            "adaptive_rises_beyond_margin_descriptive": adaptive_rises_beyond_margin,
             "slope_fixed": sf, "ci95_fixed": ci_f,
             "slope_adaptive": sa, "ci90_adaptive": ci_a90, "ci95_adaptive": ci_a95,
             "slope_diff": sf - sa, "ci95_diff": ci_i,
@@ -159,7 +174,7 @@ def _r2_from(st):
     return (1 - sse / sst).mean(-1)
 
 
-def h11b(offline, closed, n_boot=N_BOOT, seed=0, run_len=RUN_LEN):
+def h11b(offline, closed, n_boot=N_BOOT, seed=0, run_len=RUN_LEN, mode="confirmatory"):
     """offline: {decoder: list over sessions of (y_true, y_pred, trial_of_bin)} from the held-out
     25% of each calibration block (the same bins for every decoder within a session);
     closed: {decoder: list over sessions of cells}. Offline score = mean over sessions of R²;
@@ -190,7 +205,11 @@ def h11b(offline, closed, n_boot=N_BOOT, seed=0, run_len=RUN_LEN):
                       "ci_closed": ci_c, "opposite": bool(np.sign(pt_o) != np.sign(pt_c)),
                       "resolved_offline": ci_o[0] > 0 or ci_o[1] < 0,
                       "resolved_closed": ci_c[0] > 0 or ci_c[1] < 0})
-    if any(p["opposite"] and p["resolved_offline"] and p["resolved_closed"] for p in pairs):
+    if mode not in MODES:
+        raise ValueError(mode)
+    if mode == "estimation":
+        verdict = None
+    elif any(p["opposite"] and p["resolved_offline"] and p["resolved_closed"] for p in pairs):
         verdict = "supported"
     elif all(not p["opposite"] for p in pairs) and all(p["resolved_closed"] for p in pairs):
         verdict = "not supported"
@@ -200,7 +219,7 @@ def h11b(offline, closed, n_boot=N_BOOT, seed=0, run_len=RUN_LEN):
     ro, rc = rank(off_pt), rank(cl_pt)
     n = len(names)
     rho = 1 - 6 * sum((ro[d] - rc[d]) ** 2 for d in names) / (n * (n * n - 1))
-    return {"verdict": verdict, "run_len": run_len, "offline_r2": off_pt, "closed_score": cl_pt,
+    return {"verdict": verdict, "mode": mode, "run_len": run_len, "offline_r2": off_pt, "closed_score": cl_pt,
             "pairs": pairs, "rank_offline": ro, "rank_closed": rc, "spearman": rho}
 
 

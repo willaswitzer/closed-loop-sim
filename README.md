@@ -17,6 +17,11 @@ This repo only reads `~/motor-decoding` (its NWB files and frozen specs). It nev
   - **H11b (offline vs closed-loop):** the ranking of Wiener, Kalman and GRU by offline R² differs from their ranking by closed-loop acquisition time.
 - Decision rules: `docs/specs/experiment-j-v1.md` once frozen; until then the draft is `docs/design-v0.md`.
 
+*Amendment 2026-11-11 (2), before any pilot or session (Willa; decision log):*
+- **"Days" for H11a now means two recording days:** day 0 and a late day L (508, or the latest recording day whose encoding model passes all gates if day 508's fails; the report names the day used and why). The endpoint design is S1 on day 0, then three sessions on day 0 and three on day L in random order, and S8 on day 0. The rest of the definition is unchanged: simulated recording days, not calendar days.
+- **H11a's verdict:** the fixed decoder's time rises and the fixed-minus-adaptive slope difference (the interaction) is resolved. The adaptive decoder's stability (non-inferiority within +δ) is reported descriptively, outside the verdict.
+- **Estimation only:** H11a and H11b are each confirmatory only if the pre-freeze power decision gives ≥ 80% power. For H11a that power is computed at half the simulated effect. Otherwise the hypothesis is reported as estimates with CIs and no verdict.
+
 ## Status
 
 - 2026-11-11: design v0 drafted and choices made (`docs/design-v0.md`; amendments in its §11; decisions in `docs/decision-log.md`). No pilot or session has been run.

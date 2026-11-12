@@ -127,8 +127,34 @@ def test_strong_adaptive_improvement_without_drift_is_stable():
     assert not r["fixed_rises"]
 
 
-def test_adaptive_rising_beyond_margin_fails_stability():
+def test_adaptive_arm_is_descriptive_outside_the_verdict():
+    """Willa 2026-11-11: the stability arm left the verdict. An adaptive decoder rising beyond δ
+    is reported (not stable, rises beyond the margin) but no longer makes H11a 'not supported';
+    the verdict follows the fixed rise and the interaction."""
     rng = np.random.default_rng(6)
     x = np.log10(1 + np.array(DAYS))
     r = rules.h11a(DAYS, cells(0.7 + 0.5 * x, 0.15, rng), cells(0.7 + 0.15 * x, 0.15, rng), n_boot=2000)
-    assert not r["adaptive_stable"] and r["verdict"] == "not supported"     # adaptive 95% lower > δ
+    assert not r["adaptive_stable"] and r["adaptive_rises_beyond_margin_descriptive"]
+    assert r["fixed_rises"] and r["interaction"] and r["verdict"] == "supported"
+
+
+def test_estimation_mode_same_estimates_no_verdict():
+    rng = np.random.default_rng(7)
+    x = np.log10(1 + np.array(DAYS))
+    f, a = cells(0.7 + 0.3 * x, 0.15, rng), cells(0.7 + 0 * x, 0.15, rng)
+    c = rules.h11a(DAYS, f, a, n_boot=1000)
+    e = rules.h11a(DAYS, f, a, n_boot=1000, mode="estimation")
+    assert c["verdict"] == "supported" and e["verdict"] is None and e["mode"] == "estimation"
+    for k in ("slope_fixed", "slope_adaptive", "slope_diff", "ci95_fixed", "ci90_adaptive", "ci95_diff"):
+        assert c[k] == e[k]
+    with pytest.raises(ValueError):
+        rules.h11a(DAYS, f, a, n_boot=100, mode="exploratory")
+
+
+def test_endpoint_design_rule():
+    days = [0, 0, 508, 0, 508, 0, 508]
+    rng = np.random.default_rng(8)
+    x = np.log10(1 + np.array(days))
+    r = rules.h11a(days, cells(0.7 + 0.3 * x, 0.15, rng), cells(0.7 + 0 * x, 0.15, rng), n_boot=2000)
+    assert r["verdict"] == "supported" and abs(r["slope_fixed"] - 0.3) < 0.05
+    assert r["n_degenerate_resamples"] < 0.05 * 2000                  # all-same-day resamples are rare (~2%)

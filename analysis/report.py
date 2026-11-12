@@ -42,7 +42,9 @@ def blinded(sessions_dir):
     return out
 
 
-def unblinded(sessions_dir, schedule_dir, n_boot=rules.N_BOOT):
+def unblinded(sessions_dir, schedule_dir, n_boot=rules.N_BOOT, modes=None):
+    """modes: {"H11a": "confirmatory" | "estimation", "H11b": ...} from the pre-freeze power decisions."""
+    modes = modes or {"H11a": "confirmatory", "H11b": "confirmatory"}
     sched = schedule.load(schedule_dir)
     res = {"per_session": {}}
     fixed, adaptive, days = [], [], []
@@ -75,16 +77,16 @@ def unblinded(sessions_dir, schedule_dir, n_boot=rules.N_BOOT):
                 off.setdefault(d, []).append((z["y_true"], z[f"y_pred_{d}"], z["trial_of_bin"]))
                 closed.setdefault(d, []).append(cells[d])
     if len(days) == 7:
-        res["H11a"] = rules.h11a(days, fixed, adaptive, n_boot=n_boot)
+        res["H11a"] = rules.h11a(days, fixed, adaptive, n_boot=n_boot, mode=modes["H11a"])
         res["H11a_sensitivity_descriptive"] = {L: {k: v[k] for k in ("verdict", "ci95_fixed", "ci90_adaptive", "ci95_diff")}
-                                               for L, v in rules.sensitivity(rules.h11a, days, fixed, adaptive, n_boot=n_boot).items()}
+                                               for L, v in rules.sensitivity(rules.h11a, days, fixed, adaptive, n_boot=n_boot, mode=modes["H11a"]).items()}
         if s8 is not None:
             res["H11a"]["learning_check"] = {c: rules.learning_check(s1[c], s8[c], n_boot=n_boot)
                                              for c in ("fixed", "adaptive")}
     if len(off.get("Wiener", [])) == 2:
-        res["H11b"] = rules.h11b(off, closed, n_boot=n_boot)
+        res["H11b"] = rules.h11b(off, closed, n_boot=n_boot, mode=modes["H11b"])
         res["H11b_sensitivity_descriptive"] = {L: {"verdict": v["verdict"], "pairs": v["pairs"]}
-                                               for L, v in rules.sensitivity(rules.h11b, off, closed, n_boot=n_boot).items()}
+                                               for L, v in rules.sensitivity(rules.h11b, off, closed, n_boot=n_boot, mode=modes["H11b"]).items()}
     return res
 
 
