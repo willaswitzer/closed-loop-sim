@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from analysis import outcomes, rules
-from sim import guards, logio, schedule
+from sim import config, guards, logio, schedule
 
 
 def session_blocks(sdir):
@@ -21,11 +21,19 @@ def session_blocks(sdir):
     for p in sorted(Path(sdir).glob("*_block_*.json")):
         doc, arrays = logio.load_block(p)
         rows = outcomes.trial_outcomes(doc, arrays)
-        blocks[p.stem] = {"code": doc["meta"]["code"], "rerun_of": doc["meta"].get("rerun_of"), "rows": rows}
+        blocks[p.stem] = {"code": doc["meta"]["code"], "rerun_of": doc["meta"].get("rerun_of"), "rows": rows,
+                          **block_timing(arrays)}
     for name, b in list(blocks.items()):
         if b["rerun_of"]:
             blocks.pop(b["rerun_of"], None)
     return blocks
+
+
+def block_timing(arrays):
+    """Missed ticks (started > LATENCY_GATE_MS late) and the timing flag (> TIMING_FLAG_MISSED_TICKS;
+    Willa 2026-11-12, pre-registered). Every real block logs late_s."""
+    n = int((np.asarray(arrays["late_s"]) * 1e3 > config.LATENCY_GATE_MS).sum())
+    return {"missed_ticks": n, "timing_flagged": n > config.TIMING_FLAG_MISSED_TICKS}
 
 
 def logt(rows):
@@ -42,8 +50,9 @@ def blinded(sessions_dir):
     return out
 
 
-def unblinded(sessions_dir, schedule_dir, n_boot=rules.N_BOOT, modes=None):
-    """modes: {"H11a": "confirmatory" | "estimation", "H11b": ...} from the pre-freeze power decisions."""
+def unblinded(sessions_dir, schedule_dir, n_boot=rules.N_BOOT, modes=None, exclude_flagged=False):
+    """modes: {"H11a": "confirmatory" | "estimation", "H11b": ...} from the pre-freeze power decisions.
+    exclude_flagged: the pre-registered timing sensitivity (blocks with > 5 missed ticks left out)."""
     modes = modes or {"H11a": "confirmatory", "H11b": "confirmatory"}
     sched = schedule.load(schedule_dir)
     res = {"per_session": {}}
@@ -55,6 +64,11 @@ def unblinded(sessions_dir, schedule_dir, n_boot=rules.N_BOOT, modes=None):
         if not (sdir / "session.json").exists():
             continue
         blocks = session_blocks(sdir)
+        res.setdefault("timing", {})[e["session"]] = {k: {"missed_ticks": b["missed_ticks"],
+                                                          "timing_flagged": b["timing_flagged"]}
+                                                      for k, b in blocks.items()}
+        if exclude_flagged:
+            blocks = {k: b for k, b in blocks.items() if not b["timing_flagged"]}
         by_cond, cells = {}, {}
         for b in blocks.values():                    # sorted by label = block order
             cond = schedule.condition_of(e["session"], b["code"], schedule_dir)
@@ -87,7 +101,25 @@ def unblinded(sessions_dir, schedule_dir, n_boot=rules.N_BOOT, modes=None):
         res["H11b"] = rules.h11b(off, closed, n_boot=n_boot, mode=modes["H11b"])
         res["H11b_sensitivity_descriptive"] = {L: {"verdict": v["verdict"], "pairs": v["pairs"]}
                                                for L, v in rules.sensitivity(rules.h11b, off, closed, n_boot=n_boot, mode=modes["H11b"]).items()}
+    if not exclude_flagged:
+        res["timing_sensitivity"] = timing_sensitivity(sessions_dir, schedule_dir, res["timing"], n_boot, modes)
     return res
+
+
+def timing_sensitivity(sessions_dir, schedule_dir, timing, n_boot, modes):
+    """Pre-registered (Willa 2026-11-12): H11a and H11b again without the flagged blocks; the
+    primary analysis includes them."""
+    flagged = sorted(f"{s}/{k}" for s, bl in timing.items() for k, v in bl.items() if v["timing_flagged"])
+    if not flagged:
+        return {"flagged_blocks": [], "note": "no flagged block: identical to the primary analysis"}
+    out = {"flagged_blocks": flagged}
+    try:
+        alt = unblinded(sessions_dir, schedule_dir, n_boot=n_boot, modes=modes, exclude_flagged=True)
+    except KeyError as e:
+        return {**out, "not_computable": f"a session has no unflagged block of condition {e}"}
+    for h in ("H11a", "H11b"):
+        out[h] = alt.get(h, {"not_computable": "fewer sessions than the analysis needs"})
+    return out
 
 
 def _jsonable(o):

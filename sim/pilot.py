@@ -107,8 +107,11 @@ def _safety(b, enc):
 
 def _hand_block_usability(b, enc):
     A = b.arrays()
-    return {**_safety(b, enc), "minutes": len(A["tick"]) * config.BIN / 60,
+    s = _safety(b, enc)
+    return {**s, "minutes": len(A["tick"]) * config.BIN / 60,
             "clutched_frac": float(A["clutched"].mean()),
+            # Willa 2026-11-12: pilot usability target, reported per hand block
+            "speed_clip_target": {"limit": config.SPEED_CLIP_TARGET, "met": s["speed_clipped_frac"] <= config.SPEED_CLIP_TARGET},
             "hand_control": hand_control_summary(b.mode, b.task.trials, b.task.p["timeout_s"])}
 
 
@@ -164,7 +167,8 @@ def cmd_pilot(a):
             raise SystemExit(f"latency self-test failed (stop criterion): {rec['latency_selftest']}")
 
         def block(label, mode, n, seed, decoder=None):
-            if r.message(f"Pilot {a.session}: {label} ({n} trials)\nPress SPACE") == "quit":
+            if r.message(f"Pilot {a.session}: {label} ({n} trials)\n\n" + "\n".join(config.INSTRUCTIONS)
+                         + "\n\nPress SPACE") == "quit":
                 raise SystemExit("stopped at the pilot")
             b = Block(mode, enc, seed, hand, targets, P, n, seed, decoder=decoder, clock=RealClock(), renderer=r,
                       meta={"pilot": True, "label": label}).run()

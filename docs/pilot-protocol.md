@@ -92,8 +92,10 @@ Steps 4–6 are one command, `python -m sim.runner pilot --session P<n> --stage 
   - pilot session 1: both codes are this session's Kalman (as in S1), and it is stored as the pilot's fixed decoder in `pilot/fixed_decoder.pkl`;
   - later pilot sessions: one code is that stored decoder, the other this session's refit.
 - 60 s enforced rest between blocks. I may extend a rest to 3 min when arm fatigue is ≥ 6/10; extensions are logged.
-- **Clutch rule.** This instruction is frozen with the spec and read out the same way at every session: "Clutch when your hand nears the edge of your comfortable range or of the camera view; otherwise keep steering. Acquisition time includes clutch time."
-- Shown after each block: tracking loss and latency only (safety).
+- **Instructions.** Frozen with the spec, read out the same way, and shown on screen (`config.INSTRUCTIONS`) at every session, practice block and pilot block:
+  - Clutch rule: "Clutch when your hand nears the edge of your comfortable range or of the camera view; otherwise keep steering. Acquisition time includes clutch time."
+  - Movement (Willa 2026-11-12): "Make smooth, moderate-speed reaches; don't flick."
+- Shown after each block: tracking loss and latency only (safety). Missed ticks (> 20 ms late) are recorded per block; a block with more than 5 is flagged (Willa 2026-11-12; in sessions the analysis adds a sensitivity line without flagged blocks).
 - Shown after all four blocks, pooled without condition labels: seconds per trial, clutch fraction and the blinded variance estimate (below).
   - Never shown, per block or per code: success, acquisition time, path efficiency or bits/s. Block durations and clutch fractions are pooled too, since per code they would be performance proxies.
   - The H11b decoders are not run in closed loop at the pilot. Their day-0 closed-loop ranking is what C1/C2 test.
@@ -135,6 +137,7 @@ In the lab notebook, record:
 - the latency self-test passed;
 - tracking lost on ≤ 2% of ticks in every block, and no block has > 20% of its trials excluded;
 - hand control: success ≥ 95%, median acquisition time 0.8–1.3 s;
+- encoder speed-clip saturation ≤ 2% of ticks in every hand block (ticks whose hand speed exceeds the encoding model's speed clip; Willa 2026-11-12), reported per block;
 - H11a-structure length (practice through the last block) ≤ 25 min, and an estimated C-session length ≤ 30 min (6 × 16 trials + the measured GRU fit time);
 - arm fatigue ≤ 5/10 at the end;
 - no accidental clutch noticed in the closed-loop blocks.

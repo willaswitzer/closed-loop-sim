@@ -309,7 +309,8 @@ def cmd_practice(a):
         hand = setup_camera(r, tracker)
 
         def make_block(i):
-            if r.message(f"Practice block {i + 1} (hand control, {practice.TRIALS} trials)\nPress SPACE") == "quit":
+            if r.message(f"Practice block {i + 1} (hand control, {practice.TRIALS} trials)\n\n"
+                         + "\n".join(config.INSTRUCTIONS) + "\n\nPress SPACE") == "quit":
                 raise SystemExit("practice stopped; rerun to start it again")
             b = Block("hand", enc, 500 + i, hand, targets, P, practice.TRIALS, 500 + i, clock=RealClock(),
                       renderer=r, meta={"label": f"practice_{i + 1}"}).run()
@@ -373,7 +374,8 @@ def cmd_session(a):
 
         env = Env(enc_for, lambda s, l: hand, SESSIONS, SESSIONS / "fixed_decoder.pkl", resolve, targets, P,
                   RealClock, renderer=r, rest=rest(r))
-        if r.message(f"Session {entry['session']}\nPress SPACE to begin") == "quit":
+        if r.message(f"Session {entry['session']}\n\n" + "\n".join(config.INSTRUCTIONS)
+                     + "\n\nPress SPACE to begin") == "quit":
             return
         try:
             rec = run_session(entry, sched["trials"], env, attempt=attempt)

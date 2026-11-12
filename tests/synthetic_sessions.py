@@ -22,7 +22,8 @@ TARGETS = [(7.8 * np.cos(a), 7.8 * np.sin(a)) for a in np.arange(8) * np.pi / 4]
 TASK = {"target_radius_cm": 1.5, "center_radius_cm": 1.5, "timeout_s": TIMEOUT_S}
 
 
-def write_block(path, code, log_t, rng, block_index, lost_trials=(), clutch_p=0.0, rerun_of=None, completed=True):
+def write_block(path, code, log_t, rng, block_index, lost_trials=(), clutch_p=0.0, rerun_of=None, completed=True,
+                late_ticks=0):
     """One closed-loop block: outward trials with the given log acquisition times."""
     cursor, tracked, clutched, trials = [np.zeros(2)], [True], [False], []
     for i, lt in enumerate(log_t):
@@ -59,8 +60,10 @@ def write_block(path, code, log_t, rng, block_index, lost_trials=(), clutch_p=0.
         meta["rerun_of"] = rerun_of
     path.parent.mkdir(parents=True, exist_ok=True)
     path.with_suffix(".json").write_text(json.dumps({"meta": meta, "trials": trials, "events": []}))
+    late = np.zeros(len(cursor))
+    late[10:10 + late_ticks] = 0.030                                   # ticks started 30 ms late
     np.savez_compressed(path.with_suffix(".npz"), cursor=np.array(cursor), tracked=np.array(tracked, bool),
-                        clutched=np.array(clutched, bool))
+                        clutched=np.array(clutched, bool), late_s=late)
 
 
 def offline_npz(path, r2, rng, n_trials=15, bins_per_trial=40):

@@ -222,3 +222,40 @@ def test_synthetic_schedule_is_endpoint_design(tmp_path):
     s, sc = ss.make(tmp_path / "syn", seed=20)
     days = [e["day"] for e in schedule.load(sc)["sessions"] if e["kind"] == "h11a"]
     assert days[0] == 0 and days[-1] == 0 and sorted(days[1:7]) == [0, 0, 0] + [final.config.H11A_LATE_DAY] * 3
+
+
+def _set_late(npz, n):
+    d = dict(np.load(npz))
+    d["late_s"] = np.zeros(len(d["cursor"]))
+    d["late_s"][20:20 + n] = 0.030
+    np.savez_compressed(npz, **d)
+
+
+def test_timing_flag_and_sensitivity(tmp_path):
+    """Pre-registered (Willa 2026-11-12): missed ticks per block; > 5 flags the block; the
+    analysis adds a sensitivity line without flagged blocks; the primary includes them."""
+    kw = dict(seed=1, trial_sd=0.15, slope={"fixed": 0.5, "adaptive": 0.0}, offline=OFF,
+              closed={"Wiener": 0.0, "Kalman": -0.4, "GRU": 0.4})
+    s, sc = ss.make(tmp_path / "a", **kw)
+    base = final.run(s, sc, tmp_path / "out_a", unblind_now=True, n_boot=NB, modes=CONF)
+    assert base["unblinded"]["timing_sensitivity"]["flagged_blocks"] == []
+    s2, sc2 = ss.make(tmp_path / "b", **kw)
+    blocks = sorted((s2 / "S3").glob("*_block_*.npz"))
+    _set_late(blocks[0], 6)                                   # flagged
+    _set_late(blocks[1], 5)                                   # exactly 5: not flagged
+    res = final.run(s2, sc2, tmp_path / "out_b", unblind_now=True, n_boot=NB, modes=CONF)
+    u = res["unblinded"]
+    assert u["timing"]["S3"][blocks[0].stem] == {"missed_ticks": 6, "timing_flagged": True}
+    assert u["timing"]["S3"][blocks[1].stem] == {"missed_ticks": 5, "timing_flagged": False}
+    t = u["timing_sensitivity"]
+    assert t["flagged_blocks"] == [f"S3/{blocks[0].stem}"] and "slope_fixed" in t["H11a"]
+    for k in ("slope_fixed", "slope_adaptive"):                                          # primary includes it
+        assert u["H11a"][k] == base["unblinded"]["H11a"][k]
+    # the flagged block (S3's first) is an adaptive block in this schedule: only that slope moves
+    assert t["H11a"]["slope_adaptive"] != u["H11a"]["slope_adaptive"]
+    assert t["H11a"]["slope_fixed"] == u["H11a"]["slope_fixed"]
+    b = res["blinded"]["S3"][blocks[0].stem]
+    assert b["missed_ticks"] == 6 and b["timing_flagged"] is True
+    md = (tmp_path / "out_b" / "final_analysis.md").read_text() if (tmp_path / "out_b" / "final_analysis.md").exists() \
+        else "\n".join(p.read_text() for p in (tmp_path / "out_b").glob("*.md"))
+    assert f"S3/{blocks[0].stem}" in md and "Timing sensitivity" in md

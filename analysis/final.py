@@ -158,7 +158,8 @@ def blinded(sessions_dir, sched, complete):
             tr = outcomes.trial_outcomes(doc, arrays)
             rows[p.stem] = {"code": doc["meta"]["code"], "rerun_of": doc["meta"].get("rerun_of"),
                             "replaced": p.stem not in analyzed, "completed": doc["meta"].get("completed"),
-                            "n_trials": len(tr), "n_excluded": int(sum(r["excluded"] for r in tr))}
+                            "n_trials": len(tr), "n_excluded": int(sum(r["excluded"] for r in tr)),
+                            **report.block_timing(arrays)}
         out[e["session"]] = rows
     return out
 
@@ -253,6 +254,23 @@ def run(sessions_dir=SESSIONS_DIR, schedule_dir=SCHEDULE_DIR, out=RESULTS_DIR, u
     return res
 
 
+def _timing_line(u, h):
+    """Pre-registered timing sensitivity (Willa 2026-11-12): without the flagged blocks."""
+    t = u.get("timing_sensitivity", {})
+    head = f"Timing sensitivity (blocks with > {config.TIMING_FLAG_MISSED_TICKS} missed ticks excluded; primary includes them): "
+    if not t.get("flagged_blocks"):
+        return head + "no flagged block, identical to the primary."
+    r = t.get(h) or {}
+    if "not_computable" in t or "not_computable" in r:
+        return head + f"not computable ({t.get('not_computable') or r.get('not_computable')})."
+    if h == "H11a":
+        est = f"slope fixed {_f(r['slope_fixed'])}, adaptive {_f(r['slope_adaptive'])}, difference 95% {_ci(r['ci95_diff'])}"
+    else:
+        est = f"Spearman {_f(r['spearman'], 2)}"
+    verdict = f"verdict {r['verdict']}; " if r.get("verdict") is not None else ""
+    return head + verdict + est + f" (flagged: {', '.join(t['flagged_blocks'])})."
+
+
 def _headline(r):
     if r.get("mode") == "estimation":
         return "**Estimation only** (pre-freeze decision, checks/power_decisions.json): estimates and CIs, no verdict."
@@ -302,7 +320,13 @@ def markdown(res):
     L += [f"- excluded outward trials (tracking lost > 10%) in analyzed blocks: "
           f"{sum(b['n_excluded'] for b in kept)} of {sum(b['n_trials'] for b in kept)}",
           f"- first attempts replaced by a rerun: {len(blocks) - len(kept)} blocks, "
-          f"{sum(b['n_excluded'] for b in blocks if b['replaced'])} excluded trials in them", ""]
+          f"{sum(b['n_excluded'] for b in blocks if b['replaced'])} excluded trials in them",
+          "- missed ticks (started > 20 ms late) per analyzed block: "
+          + ", ".join(f"{s}/{k} {b['missed_ticks']}" for s, v in res["blinded"].items() for k, b in v.items()
+                      if not b["replaced"]),
+          f"- blocks flagged for timing (> {config.TIMING_FLAG_MISSED_TICKS} missed ticks): "
+          + (", ".join(f"{s}/{k}" for s, v in res["blinded"].items() for k, b in v.items()
+                       if b["timing_flagged"] and not b["replaced"]) or "none"), ""]
     u = res.get("unblinded")
     if u is None:
         L += ["Not unblinded."]
@@ -335,6 +359,7 @@ def markdown(res):
         if a.get("mode") != "estimation":
             L += ["Sensitivity (descriptive): " + "; ".join(f"runs of {k}: {v['verdict']}"
                                                              for k, v in u["H11a_sensitivity_descriptive"].items()), ""]
+        L += [_timing_line(u, "H11a"), ""]
     b = u.get("H11b")
     if b:
         L += ["## H11b: offline R² vs closed loop (C1 + C2)", "", _headline(b), "",
@@ -354,6 +379,7 @@ def markdown(res):
                                                                  for k, v in u["H11b_sensitivity_descriptive"].items()), ""]
         else:
             L += [""]
+        L += [_timing_line(u, "H11b"), ""]
     L += ["## Secondary outcomes (mean over sessions)", "",
           "| group | condition | success | path eff. | bits/s | clutches / trial | clutch s / trial |",
           "|---|---|---|---|---|---|---|"]

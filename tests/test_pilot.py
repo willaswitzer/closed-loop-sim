@@ -188,3 +188,33 @@ def test_pilot_flags_reach_filter_tracker_task_and_display(tmp_path, monkeypatch
     h = seen["hand"]
     assert h.filter.min_cutoff == config.TRACKING["one_euro_min_cutoff"] and h.filter.beta == config.TRACKING["one_euro_beta"]
     assert seen["fist_threshold"] == config.TRACKING["fist_ratio"] and seen["fullscreen"] is True
+
+
+def test_instructions_frozen_and_shown_at_every_start_screen():
+    """Willa 2026-11-12: read identically every session; shown on the session, practice and pilot
+    start screens from one constant."""
+    import re
+    from sim import config
+    assert config.INSTRUCTIONS[-1] == "Make smooth, moderate-speed reaches; don't flick."
+    assert "Acquisition time includes clutch time." in " ".join(config.INSTRUCTIONS)
+    src = {f: (config.ROOT / "sim" / f).read_text() for f in ("runner.py", "pilot.py")}
+    starts = [m for f, s in src.items() for m in re.findall(r'r\.message\(f"(Session|Practice block|Pilot)[^\n]*\n[^\n]*', s)]
+    assert sorted(starts) == ["Pilot", "Practice block", "Session"]
+    for f, s in src.items():
+        for m in re.finditer(r'r\.message\(f"(?:Session|Practice block|Pilot)[^\n]*\n([^\n]*)', s):
+            assert "config.INSTRUCTIONS" in m.group(0), (f, m.group(0))
+
+
+def test_speed_clip_target_reported_per_hand_block():
+    import numpy as np
+    from sim import config, data, hands, pilot
+    from sim.loop import Block
+    from tests.test_loop import toy_model
+    v = data.session(0)["velocity"][:3000].astype(np.float64)
+    tg, dist = data.target_layout(0)
+    enc = toy_model()
+    b = Block("hand", enc, 0, hands.RecordedTrace(v), tg, dict(config.TASK, target_distance_cm=dist), 4, 0,
+              max_ticks=3000).run()
+    u = pilot._hand_block_usability(b, enc)
+    assert u["speed_clip_target"]["limit"] == 0.02
+    assert u["speed_clip_target"]["met"] == (u["speed_clipped_frac"] <= 0.02)
