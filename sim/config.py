@@ -34,7 +34,8 @@ TASK = {
     "target_distance_cm": None,   # read from day 0's trials table (sim.data.target_layout)
     "target_radius_cm": 1.5,      # PILOT
     "center_radius_cm": 1.5,      # PILOT
-    "center_hold_s": 0.3,
+    "center_hold_s": 0.3,         # unused by the task since 2026-11-12 (fixed delay); kept
+    "intertrial_delay_s": 0.5,    # Willa 2026-11-12: fixed delay after every outward trial, no hold
     "target_hold_s": 0.5,
     "timeout_s": 10.0,
     "workspace_half_cm": 14.0,    # cursor is clamped to +-this on each axis

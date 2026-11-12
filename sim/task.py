@@ -1,14 +1,14 @@
 """Center-out task (J-9, J-10), advanced once per 20 ms tick.
 
-Phases:
-  CENTER  the center target is shown; the cursor must enter it and hold `center_hold_s`.
-          This is also the return trial (logged, not analyzed). If it is not completed
-          within `timeout_s`, the cursor is reset to the center (logged) and the hold restarts.
+Phases (amended 2026-11-12, Willa: fixed inter-trial delay, no return trials):
+  CENTER  the inter-trial delay: the center is shown and the cursor is held there ('reset'
+          every tick) for `intertrial_delay_s` (0.5 s); no hold is required. Every block
+          starts with it. Then the next outward trial starts.
   REACH   an outer target is shown (balanced pseudo-random order in blocks of 8); the cursor
           must hold inside it for `target_hold_s`. Leaving restarts the hold clock. Not
-          completed within `timeout_s` of target onset: failure, and the cursor is reset to
-          the center at once (untimed; Willa 2026-11-12, all conditions and sessions). The
-          center hold then starts the next trial.
+          completed within `timeout_s` of target onset: failure. After every outward trial
+          (success or timeout) the cursor recenters at once ('reset') and the delay begins.
+The number of outward trials per block is therefore set by the schedule, not by the decoder.
 Acquisition time = target onset -> the entry that begins the successful hold. Path length
 and the other outcomes are computed from the per-tick cursor trace (analysis/outcomes.py).
 """
@@ -51,7 +51,7 @@ class CenterOut:
         self.current = None
         self.done = False
         self.prev_cursor = None
-        self._event("center_on", {"return_index": len(self.trials)})
+        self._event("delay_on", {"next_trial": len(self.trials)})
 
     # ------------------------------------------------------------- helpers
     def _event(self, name, info=None):
@@ -85,20 +85,10 @@ class CenterOut:
         return action
 
     def _update_center(self, cursor):
-        inside = self._inside(cursor, (0.0, 0.0), self.p["center_radius_cm"])
-        if inside and self.hold_start is None:
-            self.hold_start = self.tick
-        elif not inside:
-            self.hold_start = None
-        if self.hold_start is not None and self.tick - self.hold_start + 1 >= self._ticks(self.p["center_hold_s"]):
-            self._start_reach(cursor)
-            return None
-        if self.tick - self.phase_start + 1 >= self._ticks(self.p["timeout_s"]):
-            self._event("center_timeout_reset")
-            self.phase_start = self.tick + 1
-            self.hold_start = None
-            return "reset"
-        return None
+        """The fixed delay: the cursor is held at the center; no hold is required."""
+        if self.tick - self.phase_start + 1 >= self._ticks(self.p["intertrial_delay_s"]):
+            self._start_reach((0.0, 0.0))
+        return "reset"
 
     def _start_reach(self, cursor):
         i = len(self.trials)
@@ -124,11 +114,10 @@ class CenterOut:
         if self.hold_start is not None and self.tick - self.hold_start + 1 >= self._ticks(self.p["target_hold_s"]):
             tr.success, tr.acquire_tick, tr.end_tick = True, self.hold_start, self.tick
             self._finish_reach("success")
-            return
+            return "reset"
         if self.tick - tr.onset_tick + 1 >= self._ticks(self.p["timeout_s"]):
             tr.success, tr.end_tick = False, self.tick
             self._finish_reach("timeout")
-            self._event("reach_timeout_reset", {"trial": tr.index})
             return "reset"
         return None
 
@@ -144,4 +133,4 @@ class CenterOut:
             self.done = True
             self._event("block_done")
         else:
-            self._event("center_on", {"return_index": len(self.trials)})
+            self._event("delay_on", {"next_trial": len(self.trials)})

@@ -18,11 +18,13 @@ def test_perfect_decoder_recorded_trace():
     """Known-answer 4: with the decoder replaced by an oracle, the cursor equals the hand trace
     (up to the start offset) to 1e-9 cm over 10 min of monkey M's recorded day-0 velocity."""
     v = data.session(0)["velocity"][:30_000].astype(np.float64)
-    b = Block("oracle", toy_model(), 0, hands.RecordedTrace(v), data.target_layout(0)[0], P, 1, 0,
+    P_or = dict(P, target_hold_s=1e9)                       # never completes: the whole trace is one trial
+    b = Block("oracle", toy_model(), 0, hands.RecordedTrace(v), data.target_layout(0)[0], P_or, 1, 0,
               max_ticks=30_000).run()
     A = b.arrays()
     assert len(A["tick"]) == 30_000
-    err = (A["cursor"] - A["cursor"][0]) - (A["hand_pos"] - A["hand_pos"][0])
+    s = 25                                                  # after the 0.5 s delay (cursor held at center)
+    err = (A["cursor"][s:] - A["cursor"][s]) - (A["hand_pos"][s:] - A["hand_pos"][s])
     assert np.abs(err).max() < 1e-9
 
 
@@ -98,21 +100,38 @@ def test_intended_position_holds_while_clutched():
     assert cl.any()
     d = np.diff(A["intended_pos"], axis=0)
     assert np.abs(d[cl]).max() < 1e-12
-    unclamped = np.all(np.abs(A["cursor"]) < config.TASK["workspace_half_cm"], axis=1)
+    # on reset ticks the intended position is logged before the recentring, the cursor after it
+    unclamped = np.all(np.abs(A["cursor"]) < config.TASK["workspace_half_cm"], axis=1) & ~A["reset"]
     assert np.allclose(A["intended_pos"][unclamped], A["cursor"][unclamped], atol=1e-9)
 
 
-def test_outward_timeout_resets_cursor_in_the_loop():
-    """Willa 2026-11-12: the loop moves the cursor to the center on the timeout tick (hand mode
-    here; decoder and oracle modes share the same reset path)."""
-    v = np.zeros((600, 2))
-    v[50:100] = 30.0                                         # out to the workspace corner, then still
+class _BrokenDecoder:
+    """Pushes the cursor to the workspace corner whatever the input."""
+    kind = "broken"
+
+    def fingerprint(self):
+        return "broken"
+
+    def reset(self):
+        pass
+
+    def step(self, x):
+        return np.array([40.0, 40.0], np.float32)
+
+
+def test_block_completes_scheduled_trials_whatever_the_decoder():
+    """Willa 2026-11-12: outward trial count per block is set by the schedule, not by decoder
+    quality; each outward trial starts with the cursor at the center (recentred, fixed delay)."""
+    n = 5
     P2 = dict(config.TASK, timeout_s=2.0)
-    a = Block("hand", toy_model(), 0, hands.RecordedTrace(v), data.target_layout(0)[0], P2, 2, 0,
-              max_ticks=600).run()
-    tr0 = a.trials()[0]
-    A = a.arrays()
-    i = int(np.flatnonzero(A["tick"] == tr0["end_tick"])[0])
-    assert not tr0["success"] and A["reset"][i] and np.allclose(A["cursor"][i], 0.0)
-    assert np.abs(A["cursor"][i - 1]).max() > 5.0             # it was far out before the reset
-    assert len(a.trials()) == 2                              # the next trial started without a timed return
+    b = Block("decoder", toy_model(), 0, hands.SimulatedUser(1, hand_range_cm=10.0), data.target_layout(0)[0],
+              P2, n, 0, decoder=_BrokenDecoder()).run()
+    tr = b.trials()
+    A = b.arrays()
+    assert b.meta["completed"] and len(tr) == n and not any(t["success"] for t in tr)
+    for t in tr:
+        i = int(np.flatnonzero(A["tick"] == t["onset_tick"])[0])
+        assert np.allclose(A["cursor"][i - 1], 0.0)              # at the center when the target appears
+        j = int(np.flatnonzero(A["tick"] == t["end_tick"])[0])
+        assert A["reset"][j] and np.abs(A["cursor"][j - 1]).max() > 5.0 and np.allclose(A["cursor"][j], 0.0)
+    assert len(A["tick"]) == n * (25 + 100)                       # n x (0.5 s delay + 2 s timeout)
