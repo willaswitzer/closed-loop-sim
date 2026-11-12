@@ -3,6 +3,8 @@ latency-gate result). The latency gate (before and after) and every session pref
 when, over a 10 s window and excluding the simulator's own process tree:
   (1) no other heavy process: no process above 20% CPU sustained over the window (CPU time
       consumed in the window / window length), and no python or docker process at all;
+      WindowServer (macOS's display compositor) is exempt from the 20% limit (amended
+      2026-11-12, pre-registered) but still counts toward (2);
   (2) system CPU idle >= 70%: 1 - sum(CPU time of processes outside the tree) / (window x
       number of logical CPUs).
 Load averages are recorded, not used to decide (the Mac's idle baseline sits near 1).
@@ -15,6 +17,9 @@ WINDOW_S = 10.0
 HEAVY_PCT = 20.0
 MIN_IDLE = 0.70
 NAMED = ("python", "docker")
+# Willa 2026-11-12 (pre-registered): macOS's display compositor renders the simulator's own window;
+# exempt from the per-process limit, still counted toward the idle requirement.
+EXEMPT_FROM_HEAVY = ("windowserver",)
 
 
 def _cputime(s):
@@ -84,12 +89,13 @@ def check(window_s=WINDOW_S, sample=_sample, sleep=time.sleep, ncpu=None, root=N
         used = max(cpu - a[pid][1], 0.0) if pid in a else 0.0     # new processes: counted from the next check
         busy += used
         pct = 100.0 * used / window_s
-        if pct > HEAVY_PCT:
+        if pct > HEAVY_PCT and os.path.basename(comm).lower() not in EXEMPT_FROM_HEAVY:
             heavy.append({"pid": pid, "pcpu_window": round(pct, 1), "command": comm[:160]})
         if _named(comm):
             named.append({"pid": pid, "pcpu_window": round(pct, 1), "command": comm[:160]})
     idle = 1.0 - busy / (window_s * ncpu)
-    return {"rule": "2026-11-12: no heavy (>20% over window) or python/docker process outside own tree; idle >= 0.70",
+    return {"rule": "2026-11-12: no heavy (>20% over window; WindowServer exempt) or python/docker process outside "
+                    "own tree; idle >= 0.70 (WindowServer counted)",
             "window_s": window_s, "ncpu": ncpu, "idle_excl_own": round(idle, 4), "min_idle": MIN_IDLE,
             "heavy": heavy, "python_or_docker": named, "excluded_own_pids": sorted(mine),
             "loadavg_recorded": list(os.getloadavg()),

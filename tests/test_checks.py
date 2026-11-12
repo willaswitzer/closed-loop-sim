@@ -135,3 +135,19 @@ def test_latency_gate_stall_table():
     assert [r["this"]["tick"] for r in rows] == [4, 5]
     assert rows[0]["this"]["t_hand_ms"] == 54.0 and rows[0]["this"]["gc_gen"] == 2
     assert rows[1]["previous"]["tick"] == 4 and rows[1]["this"]["late_ms"] == 35.0
+
+
+def test_quiet_windowserver_exempt_from_heavy_but_counted_for_idle(monkeypatch):
+    """Pre-registered 2026-11-12: WindowServer above 20% does not fail the check by itself, but
+    its CPU counts toward the 70% idle requirement; any other process above 20% still fails."""
+    from sim import quiet
+    nosleep = lambda s: None
+    ws = "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer"
+    a = {154: (1, 0.0, ws)}
+    r = quiet.check(10, _fake_samples(a, {154: (1, 3.0, ws)}), nosleep, ncpu=8, root=50)    # 30%
+    assert r["quiet"] is True and r["heavy"] == [] and abs(r["idle_excl_own"] - (1 - 3.0 / 80)) < 1e-9
+    r = quiet.check(10, _fake_samples(a, {154: (1, 30.0, ws)}), nosleep, ncpu=4, root=50)   # 300% on 4 CPUs
+    assert r["quiet"] is False and r["heavy"] == [] and r["idle_excl_own"] < 0.70            # fails on idle only
+    other = "/Applications/Other.app/Contents/MacOS/Other"
+    r = quiet.check(10, _fake_samples({2: (1, 0.0, other)}, {2: (1, 3.0, other)}), nosleep, ncpu=8, root=50)
+    assert r["quiet"] is False and r["heavy"][0]["pid"] == 2
