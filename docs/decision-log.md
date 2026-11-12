@@ -419,3 +419,11 @@ Fixed velocity Kalman, 60-trial hand-mode calibration block (seed 700001), score
   - **Less movement to fit, about −0.045.** The return trials (45% of old-rule bins, median 10.3 cm/s) are gone: 2877 vs 5206 bins above 3 cm/s. On the same clean scoring set, a decoder fit under the old rule scores 0.477 vs 0.432.
   - **The new blocks' reach bins are harder to decode, about −0.065.** The same old-rule decoder scores 0.542 on old reach bins vs 0.477 on new reach bins. Not decomposed further.
 - No change made. A fix is Willa's decision (her fallback: center-hold calibration blocks, fixed delay only in decoder blocks).
+
+## 2026-11-12 — AMENDMENT (Willa, pre-freeze, before any pilot or human session): calibration task rule and clutch exclusion
+- **(1) Calibration blocks (hand mode, including S1's calibration, the adaptive refit's calibration and the pilot's) revert to the old rule:** a 0.3 s center hold starts each outward trial, and return trials are back (10 s center-timeout reset). This is the rule at bb4c53c, ablation arm (a).
+- **(2) Decoder blocks keep** the fixed 0.5 s delay with no center hold, recentring after every outward trial, and re-anchoring of the intended position at every recentre.
+- **(3) Clutched bins are excluded from every decoder fit** (calibration, adaptive refit, H11b fits including the GRU's early-stopping bins, J-5 selection): while clutched the encoder sees zero velocity, but the label is the clutch's repositioning speed. The calibration mean used by the online normalization is taken over the same bins.
+- **Rationale** (day-0 diagnostic above): fresh-block offline R² of the fixed Kalman was 0.527 under the old rule and 0.311 under the fixed delay. Clutched bins cost about 0.09 (they never occur under the old rule in calibration), delay bins about 0.035, and the lost return-trial movement about 0.045.
+- **Limit (design-v0 §10):** reach bins under the fixed-delay rule are harder to decode than under the old rule, by about 0.065 in R² for the same decoder (0.542 vs 0.477). Unexplained. Decoders are calibrated under the old rule and run under the new one.
+- **Implementation choice (for review):** the rule follows the block's mode. Every hand-mode block uses the center-hold rule, including practice and pilot hand blocks. Decoder and oracle blocks use the fixed delay.
