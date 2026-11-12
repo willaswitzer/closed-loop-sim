@@ -161,7 +161,7 @@ def test_pilot_flags_reach_filter_tracker_task_and_display(tmp_path, monkeypatch
         def close(self):
             pass
 
-    def fake_selftest(enc, hand, targets, P):
+    def fake_selftest(enc, hand, targets, P, renderer=None):
         seen["hand"], seen["P"] = hand, P
         raise _Captured
 

@@ -91,17 +91,66 @@ def next_entry(sched, done):
     raise SystemExit("all scheduled sessions are done")
 
 
-def latency_selftest(enc, hand, targets, P, n_ticks=500):
+SELFTEST_MSG = "Timing self-test, about 15 s.\nPlease keep your hand still.\nEsc stops."
+
+
+class SelfTestAborted(SystemExit):
+    """Esc or a window-quit during the timing self-test: an abort (discomfort is a stop criterion)."""
+
+
+class _WaitPump:
+    """Stand-in renderer for the self-test block (Willa 2026-11-12): processes window events every
+    tick so the window keeps responding, draws nothing; other keys are discarded."""
+
+    def __init__(self, renderer):
+        self.r, self.status, self.calls = renderer, "", 0
+
+    def draw(self, *a, **k):
+        self.calls += 1
+        return "quit" if self.r.events() == "quit" else None
+
+
+def _selftest_abort(why):
+    return SelfTestAborted(f"aborted during the timing self-test: {why} (stop criterion; nothing was recorded)")
+
+
+def latency_selftest(enc, hand, targets, P, n_ticks=500, renderer=None):
+    """Timing self-test before a block (measurement and criterion unchanged). With a renderer
+    (Willa 2026-11-12): a wait message, the window kept responsive throughout, Esc/window-quit
+    aborts at once (SelfTestAborted), and every other key pressed during the wait is discarded."""
+    import threading
     from .decoders import fit
+    if renderer is not None and renderer.message(SELFTEST_MSG, wait_key=False) == "quit":
+        raise _selftest_abort("Esc or window quit")
     rng = np.random.default_rng(0)
     T = 3000
     X = np.abs(rng.normal(0.2, 0.1, (T, len(enc.b)))).astype(np.float32)
     y = rng.normal(0, 5, (T, 2)).astype(np.float32)
-    dec = fit("GRU", X, y, np.cumsum(y, 0) * config.BIN, np.r_[np.ones(2400, bool), np.zeros(600, bool)],
-              np.r_[np.zeros(2400, bool), np.ones(600, bool)], hyper={"hidden": 128, "seed": 1, "max_epochs": 1},
-              clutched=np.zeros(T, bool))                  # synthetic timing data: no clutch
-    b = Block("decoder", enc, 0, hand, targets, dict(P, timeout_s=1e9), 1, 0, decoder=dec, clock=RealClock(),
-              max_ticks=n_ticks).run()
+    box = {}
+
+    def _fit():
+        try:
+            box["dec"] = fit("GRU", X, y, np.cumsum(y, 0) * config.BIN, np.r_[np.ones(2400, bool), np.zeros(600, bool)],
+                             np.r_[np.zeros(2400, bool), np.ones(600, bool)],
+                             hyper={"hidden": 128, "seed": 1, "max_epochs": 1},
+                             clutched=np.zeros(T, bool))      # synthetic timing data: no clutch
+        except BaseException as e:                         # noqa: BLE001 - re-raised below
+            box["err"] = e
+    th = threading.Thread(target=_fit, daemon=True)
+    th.start()
+    while th.is_alive():                                   # keep the window responding during the fit
+        if renderer is not None and renderer.events() == "quit":
+            raise _selftest_abort("Esc or window quit")
+        th.join(0.02)
+    if "err" in box:
+        raise box["err"]
+    pump = _WaitPump(renderer) if renderer is not None else None
+    b = Block("decoder", enc, 0, hand, targets, dict(P, timeout_s=1e9), 1, 0, decoder=box["dec"], clock=RealClock(),
+              renderer=pump, max_ticks=n_ticks).run()
+    if b.meta.get("aborted"):
+        raise _selftest_abort(b.meta["aborted"])
+    if renderer is not None:
+        renderer.discard_events()                          # nothing pressed during the wait acts on the next screen
     c = np.array(b.rows["compute_ms"])
     late = 1e3 * np.array(b.rows["late_s"])
     res = {"compute_ms_p999": float(np.percentile(c, 99.9)), "compute_ms_max": float(c.max()),
@@ -310,7 +359,7 @@ def cmd_session(a):
     r = Renderer(P["workspace_half_cm"])
     try:
         hand = setup_camera(r, tracker)
-        lat = latency_selftest(build_encoding.load_for_day(entry["day"]), hand, targets, P)
+        lat = latency_selftest(build_encoding.load_for_day(entry["day"]), hand, targets, P, renderer=r)
         if not lat["pass"]:
             raise SystemExit(f"latency self-test failed: {lat}")
 

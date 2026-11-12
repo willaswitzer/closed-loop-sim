@@ -34,6 +34,11 @@ class Renderer:
                 out = "space"
         return out
 
+    @staticmethod
+    def discard_events():
+        """Drop every queued event (keys pressed during a wait must not act on the next screen)."""
+        pygame.event.clear()
+
     def draw(self, cursor, target, task=None):
         if self.events() == "quit":
             return "quit"

@@ -159,7 +159,7 @@ def cmd_pilot(a):
     r = Renderer(P["workspace_half_cm"], fullscreen=not a.window)
     try:
         hand = setup_camera(r, tracker, tr)
-        rec["latency_selftest"] = latency_selftest(enc, hand, targets, P)
+        rec["latency_selftest"] = latency_selftest(enc, hand, targets, P, renderer=r)
         if not rec["latency_selftest"]["pass"]:
             raise SystemExit(f"latency self-test failed (stop criterion): {rec['latency_selftest']}")
 

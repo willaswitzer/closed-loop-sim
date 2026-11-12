@@ -88,7 +88,11 @@ def _block(a, d, mode, n, seed, label, decoder=None):
     r = Renderer(P["workspace_half_cm"], fullscreen=not a.window)
     try:
         hand = setup_camera(r, tracker, config.TRACKING)
-        lat = latency_selftest(enc, hand, targets, P)
+        try:
+            lat = latency_selftest(enc, hand, targets, P, renderer=r)
+        except SystemExit as e:                     # abort during the self-test: reason recorded
+            _save(d, f"{label}_aborted", {"step": label, "aborted": str(e), "phase": "timing self-test"})
+            raise
         if r.message(f"Smoke test: {label} block ({n} trials)\nPress SPACE to start") == "quit":
             raise SystemExit("stopped")
         b = Block(mode, enc, seed, hand, targets, P, n, seed, decoder=decoder, clock=RealClock(), renderer=r,
