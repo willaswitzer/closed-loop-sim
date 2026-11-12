@@ -1,0 +1,10 @@
+{
+ "step": "camera",
+ "time": "2026-11-12T13:53:53",
+ "frames": 1374,
+ "inference_ms": 12.960291001945734,
+ "fps": 23.359937462147467,
+ "fist": false,
+ "tracking_lost_frac": 0.0,
+ "rest_jitter_sd_cm": 0.07843307294074424
+}

@@ -1,0 +1,27 @@
+{
+ "step": "fist",
+ "threshold_used": "default config value 1.3 (not tuned)",
+ "clips": {
+  "open": "smoke-open-20261112-135513.mp4",
+  "fist": "smoke-fist-20261112-135536.mp4"
+ },
+ "fist_ratio_threshold": 1.3,
+ "settle_s": 0.5,
+ "acceptance": {
+  "false_clutch_max": 0.01,
+  "missed_clutch_max": 0.05
+ },
+ "open": {
+  "frames": 216,
+  "no_hand": 0.0,
+  "classified_fist": 0.0
+ },
+ "fist": {
+  "frames": 217,
+  "no_hand": 0.0,
+  "classified_fist": 1.0
+ },
+ "false_clutch_rate": 0.0,
+ "missed_clutch_rate": 0.0,
+ "pass": true
+}

@@ -455,3 +455,12 @@ Fixed velocity Kalman, 60-trial hand-mode calibration block (seed 700001), score
     - latency gate: INVALID, no result written.
 - **(b) Window-quit.** Every pygame loop (blocks, messages with and without waiting, rests, setup, preview, fist recording) handles the window-quit event the same way as Esc. SDL turns SIGTERM into that event, so `tools/bg.sh stop` now ends a waiting window cleanly. A fist clip stopped mid-recording is renamed *.mp4.stopped and never used.
 - Tests: tracker start (first frame; camera that cannot open), simulated and real tracker death, the session abort record, quit events in every loop, and a real SIGTERM to a waiting window. Mutation-checked; 173 passed.
+
+## 2026-11-12 — SMOKE TEST finding and USABILITY FIX (Willa): the timing self-test froze the window
+- **Finding:** before every block (session, practice, pilot, smoke) the latency self-test fits a timing GRU and runs 500 real-time ticks with no screen update and no event processing, about 15 s. The window looked frozen, Willa pressed Esc, and the queued Esc cancelled the next screen, so the smoke hand step stopped before its block.
+- **Fix (display and input only; the self-test's measurement and criterion are unchanged):**
+  - Show "Timing self-test, about 15 s. Please keep your hand still. Esc stops." for the whole wait.
+  - Keep the window responsive: events are processed while the GRU fits (the fit runs in a worker thread) and on every self-test tick.
+  - **The abort key works during the wait** (discomfort is a stop criterion): Esc or a window-quit stops at once, with the reason, as an abort.
+  - **Every other keypress during the wait is discarded,** and the event queue is cleared when the wait ends, so nothing pressed during it can act on the next screen.
+  - The only new per-tick cost is processing events (no drawing). compute_ms excludes it; late_s may include a few microseconds.
