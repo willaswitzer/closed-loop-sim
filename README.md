@@ -22,6 +22,11 @@ This repo only reads `~/motor-decoding` (its NWB files and frozen specs). It nev
 - **H11a's verdict:** the fixed decoder's time rises and the fixed-minus-adaptive slope difference (the interaction) is resolved. The adaptive decoder's stability (non-inferiority within +δ) is reported descriptively, outside the verdict.
 - **Estimation only:** H11a and H11b are each confirmatory only if the pre-freeze power decision gives ≥ 80% power. For H11a that power is computed at half the simulated effect. Otherwise the hypothesis is reported as estimates with CIs and no verdict.
 
+*Amendment 2026-11-12 (Willa; decision log), before any pilot or session:*
+- **H11a is estimation only** (effect with CI, no verdict): no late-day encoding model qualified under the pre-registered rule. The late day is 508, whose model fails one gate (G5).
+- **Online normalization:** every decoder, fixed and adaptive, gets causal per-channel running-mean subtraction (60 s EMA, initialized from its calibration block). So H11a asks **whether refitting the decoder helps beyond standard online normalization**, not whether it helps against un-normalized drift.
+- After an outward timeout, the cursor resets to the center (untimed).
+
 ## Status
 
 - 2026-11-11: design v0 drafted and choices made (`docs/design-v0.md`; amendments in its §11; decisions in `docs/decision-log.md`). No pilot or session has been run.

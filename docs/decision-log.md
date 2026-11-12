@@ -347,3 +347,24 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - **The reset isn't timed.** It is instantaneous: no return movement after a timeout. The failed trial's acquisition time stays at the 10 s timeout. The return phase then starts with the cursor at the center, and the existing center hold (0.3 s) begins the next trial. Return trials are not analyzed (unchanged), and the existing 10 s center-timeout reset is unchanged.
 - **Why:** in the effect update (31191c8), the fixed decoder on day 508 rarely got back to the center after a timeout. Its blocks hit the tick cap after 1–3 outward trials (9 kept of 200), so outward trials were starved and Δ's fixed-late cell was nearly empty. Decided before any human data.
 - Implementation and a test follow in the next commit. No other task parameter changes. Earlier simulated outputs (effect update, power checks) were produced under the old rule and are not rerun without Willa's OK.
+
+## 2026-11-12 — DIAGNOSTIC (in memory, nothing in results/): the day-508 fixed-decoder collapse
+Scripts in the session scratchpad (diag_508.py, diag2.py); output scratch/logs/diag2.log. One seed each, no CIs.
+- **Channel correspondence is correct.** The day-508 model's channel i is day 0's electrode-pooled channel i (matched by electrode label; array/bank/pin identical in both NWB tables). The 56 channels silent on day 508 are zeros at their day-0 index, and the simulator generates 0 Hz on them. This matches E's count of day-0 channels below its rate filter for this session.
+- **Split-half known answer:** two day-0 models fit on halves of day 0's training trials. Fixed velocity Kalman trained on model A's simulated-user data, scored on model B's: **K = 0.96** (odd vs even trials; true drift zero) and **0.99** (first vs second half). Fit noise is not being read as drift. The effect update's offline denominator is in-sample (0.585–0.592 vs 0.52–0.55 on a fresh block).
+- **Real-kinematics replay:** J's velocity Kalman trained on REAL day-0 data. Real day-508 R² −1.52 vs simulated (day-508 model driven by the real day-508 kinematics) −1.62 over all rewarded trials, so the simulator's **excess drift is −0.11 in naive R²** (−0.02 re-centred). On the test block: −1.40 vs −1.77 (re-centred 0.05 vs −0.03).
+- **J's Kalman is offset-sensitive on real day 508: R² −1.40, vs +0.04 for E's PVA Kalman on the same recording.** Re-centring the inputs brings it to E's order (K 0.40 vs E's re-normalized 0.21). The closed-loop collapse is mostly real day-508 rate change meeting an offset-sensitive decoder, not simulator excess drift.
+- **J's decoders are tuned on simulated-user data:** J's velocity Kalman scores R² 0.12 on real monkey day 0, vs 0.41 for E's PVA Kalman (design-v0 §10).
+
+## 2026-11-12 — AMENDMENT (Willa, pre-freeze, on principle: deployed BCIs normalize inputs online): causal per-channel running-mean subtraction
+- **Rule:** every decoder (Wiener, velocity Kalman, GRU; fixed and adaptive; H11a, H11b, pilot, practice, simulated runs) receives causally normalized inputs.
+  - The running mean m_t is an exponential moving average per channel with a 60 s time constant (α = 1 − exp(−0.02/60) per 20 ms tick), updated every tick from that decoder's own smoothed inputs: m_t = (1 − α) m_{t−1} + α x_t.
+  - It is initialized from that decoder's calibration block: m = the mean of its inputs over its fit bins.
+  - The decoder receives x_t − m_t + m_cal. Running-mean subtraction is expressed in the calibration block's frame, so the fitted model is unchanged and its own input scaler still applies. On stationary calibration data the decoder sees what it was trained on.
+- Identical code path and time constant in every condition. H11a's question becomes "does refitting help beyond standard online normalization?"
+- **Implementation choices (for review):**
+  - (i) The state lives on the decoder object. It starts at m_cal when the decoder is built for a session (S1's fixed decoder is rebuilt from its store in every session). It carries across that decoder's blocks within the session, and blocks of other decoders don't touch it. Per-block decoder state (filters, lags, GRU hidden state) still resets every block.
+  - (ii) Offline scoring (batch_predict, offline R²) applies the same causal EMA from m_cal over the scored recording, so offline and online inputs agree.
+  - (iii) In the effect update, each cell (8 blocks) is one "session": it gets a fresh copy of its decoder, so the order of cells cannot leak state.
+  - (iv) HYPER (J-5) is not retuned.
+- Earlier outputs (effect update 5984b2a / 31191c8; power checks) predate this and the timeout reset. The information-only rerun follows the implementation.
