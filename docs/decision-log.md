@@ -404,3 +404,18 @@ Scripts in the session scratchpad (diag_508.py, diag2.py); output scratch/logs/d
 - Applies to every mode (hand, decoder, oracle), condition and session, the pilot and practice included (sim/loop.py). Hand mode already re-anchored; decoder and oracle modes now do too.
 - **Rationale:** the encoding model's position term was fit on bounded, center-anchored positions. Unbounded accumulation in decoder mode pins it at its clip.
 - Earlier simulated outputs predate this. Rerun, information only, after the implementation and tests.
+
+## 2026-11-12 — DECISION (Willa): within-trial position excursions accepted
+- Re-anchoring bounds the intended position across trials, not within one. In failing trials, and in successful decoder-mode trials where the hand moves farther than the cursor, it leaves the fitted range (day-0 fixed decoder: per-trial max median 12.8 cm in successful trials; day 508 failing trials up to 96 cm), and the position term saturates at ±7.84 cm. Documented in design-v0 §10.
+- Test (replacing the bounded-range test that did not hold): the position term's clipped input stays within the encoding model's fit range in decoder mode, including long failing trials with clutching, and saturates at its edge there.
+
+## 2026-11-12 — DIAGNOSTIC (in memory): the day-0 offline R² drop under the fixed-delay rule (0.527 → 0.311)
+Fixed velocity Kalman, 60-trial hand-mode calibration block (seed 700001), scored on the last 25% of a fresh block (seed 700005), normalized. Scratchpad cal_ablation.py, cal_cross.py, cal_clutch.py, cal_rest.py.
+- Ablation: (a) old rule 0.527; (b) fixed delay 0.311; (c) delay bins excluded from training and scoring 0.340; (d) delay labels set to the cursor's (0) 0.312.
+- (b): 29.6% of calibration bins are in delays. Hand speed there: median 0.93, mean 1.53 cm/s (reach: median 7.13, mean 9.35). Labels are the hand's velocity (`hand_vel`; effect_update.calibration and sim/protocol.py). They equal the cursor's except in delays (cursor held at the center) and in clutched bins.
+- **Decomposition, about −0.22 in all:**
+  - **Clutched bins, about −0.09.** Under the fixed-delay rule the hand no longer returns to the center between trials, so the simulated user clutches during calibration (2.0% / 1.0% of bins; never under the old rule). Clutched bins carry hand-velocity labels of about 15 cm/s (the clutch recentring) while the encoder sees zero velocity. Excluding them: 0.397. Cursor-velocity labels: 0.388.
+  - **Delay bins, about −0.035.** Clutched and delay bins excluded: 0.432.
+  - **Less movement to fit, about −0.045.** The return trials (45% of old-rule bins, median 10.3 cm/s) are gone: 2877 vs 5206 bins above 3 cm/s. On the same clean scoring set, a decoder fit under the old rule scores 0.477 vs 0.432.
+  - **The new blocks' reach bins are harder to decode, about −0.065.** The same old-rule decoder scores 0.542 on old reach bins vs 0.477 on new reach bins. Not decomposed further.
+- No change made. A fix is Willa's decision (her fallback: center-hold calibration blocks, fixed delay only in decoder blocks).

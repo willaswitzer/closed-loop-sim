@@ -174,3 +174,34 @@ def test_perfect_decoder_position_term_matches_hand_calibration(day0_blocks):
     f = lambda b: np.clip(b.arrays()["intended_pos"], -enc.pos_clip, enc.pos_clip) / POS_SCALE
     q = [1, 5, 25, 50, 75, 95, 99]
     assert np.abs(np.percentile(f(o), q, axis=0) - np.percentile(f(cal), q, axis=0)).max() < 0.05
+
+
+def test_position_input_stays_in_fit_range_in_failing_trials():
+    """Willa 2026-11-12: within-trial excursions are accepted; the position term's clipped input
+    (what the simulator actually uses) stays within the encoding model's fit range in decoder
+    mode, including long failing trials with clutching, and saturates at its edge there."""
+    from sim import build_encoding
+    from sim.encoding import POS_SCALE, lead
+    enc = build_encoding.load_for_day(0)
+    assert "pos" in enc.terms
+    s0 = data.session(0)
+    train, _, _ = data.splits(0)
+    fit_in = np.clip(lead(s0["position"].astype(np.float64), enc.tau)[train], -enc.pos_clip, enc.pos_clip) / POS_SCALE
+    lo, hi = fit_in.min(0), fit_in.max(0)
+    tg, dist = data.target_layout(0)
+    P0 = dict(config.TASK, target_distance_cm=dist)
+    b = Block("decoder", enc, 3, hands.SimulatedUser(3), tg, P0, 6, 3, decoder=_BrokenDecoder())
+    seen, step = [], b.enc.step
+
+    def rec(v, p=None):
+        out = step(v, p)
+        seen.append(b.enc.phi[-2:].copy())
+        return out
+    b.enc.step = rec
+    b.run()
+    A, tr = b.arrays(), b.trials()
+    ph = np.array(seen)
+    assert len(tr) == 6 and not any(t["success"] for t in tr) and A["clutched"].any()
+    assert np.abs(A["intended_pos"]).max() > enc.pos_clip                   # the raw position does leave the range
+    assert np.all(ph >= lo - 1e-12) and np.all(ph <= hi + 1e-12)            # the term's input never does
+    assert np.isclose(np.abs(ph).max(), enc.pos_clip / POS_SCALE)          # it saturates at the edge
