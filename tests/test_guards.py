@@ -43,3 +43,14 @@ def test_pilot_guard(tmp_path):
     with pytest.raises(PermissionError):
         guards.check_not_pilot(tmp_path / "pilot" / "x.json")
     guards.check_not_pilot(tmp_path / "sessions" / "x.json")
+
+
+def test_smoke_dir_refused_like_pilot(tmp_path):
+    """Willa 2026-11-12: the smoke test's output (smoke/) is never analysed."""
+    from sim import logio
+    for d in ("smoke", "pilot"):
+        with pytest.raises(PermissionError, match=f"{d} guard"):
+            guards.check_not_pilot(tmp_path / d / "run-1" / "hand.json")
+        with pytest.raises(PermissionError):
+            logio.load_block(tmp_path / d / "run-1" / "hand.json")
+    guards.check_not_pilot(tmp_path / "sessions" / "smoke_notes.json")          # only a whole path component

@@ -136,10 +136,15 @@ def rest(renderer):
 
 # ---------------------------------------------------------------- commands
 def cmd_camera_check(a):
+    print(json.dumps(camera_check(a.seconds, a.camera), indent=1))
+
+
+def camera_check(seconds, camera):
+    """Frame rate, inference time, tracking loss and rest jitter (setup numbers only)."""
     from .display import Renderer
     from .tracking import Tracker
     from .pilot import JITTER_HOLD_S, jitter_sd
-    tracker = Tracker("camera", a.camera).start()
+    tracker = Tracker("camera", camera).start()
     r = Renderer(config.TASK["workspace_half_cm"], fullscreen=False)
     try:
         hand = setup_camera(r, tracker)
@@ -153,7 +158,7 @@ def cmd_camera_check(a):
             r.draw(pos, ((0, 0), 1.0))
             time.sleep(config.BIN)
         jitter = jitter_sd(still)
-        t_end = time.time() + a.seconds
+        t_end = time.time() + seconds
         lost, n = 0, 0
         while time.time() < t_end:
             pos, v, ok, age, fist = hand.sample(n, None)
@@ -165,11 +170,15 @@ def cmd_camera_check(a):
             if r.draw(pos, ((0, 0), 1.0)) == "quit":
                 break
             time.sleep(config.BIN)
-        print(json.dumps({**tracker.stats(), "tracking_lost_frac": lost / max(n, 1), "rest_jitter_sd_cm": jitter},
-                         indent=1))
+        return {**tracker.stats(), "tracking_lost_frac": lost / max(n, 1), "rest_jitter_sd_cm": jitter}
     finally:
         tracker.stop()
         r.close()
+
+
+def cmd_smoke(a):
+    from .smoke import cmd_smoke as run_smoke
+    run_smoke(a)
 
 
 def cmd_pilot(a):
@@ -309,12 +318,17 @@ def main():
     s.add_argument("--camera", type=int, default=0)
     pr = sub.add_parser("practice")
     pr.add_argument("--camera", type=int, default=0)
+    sm = sub.add_parser("smoke")
+    sm.add_argument("--step", choices=["camera", "fist", "hand", "decoder"], required=True)
+    sm.add_argument("--camera", type=int, default=0)
+    sm.add_argument("--seconds", type=float, default=30)
+    sm.add_argument("--window", action="store_true")
     ab = sub.add_parser("abort")
     ab.add_argument("--session", required=True)
     ab.add_argument("--reason", required=True)
     a = ap.parse_args()
     {"camera-check": cmd_camera_check, "pilot": cmd_pilot, "session": cmd_session, "abort": cmd_abort,
-     "practice": cmd_practice}[a.cmd](a)
+     "practice": cmd_practice, "smoke": cmd_smoke}[a.cmd](a)
 
 
 if __name__ == "__main__":

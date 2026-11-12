@@ -59,6 +59,11 @@ def check_day(day):
                               "E's monkey-M verdicts are committed and E_REPORTED_COMMIT is set")
 
 
+REFUSED_DIRS = ("pilot", "smoke")       # smoke/: the smoke test (Willa 2026-11-12), never analysed
+
+
 def check_not_pilot(path):
-    if "pilot" in os.path.normpath(os.fspath(path)).split(os.sep):
-        raise PermissionError(f"pilot guard: analysis code may not read {path}")
+    """Analysis code may not read pilot/ or smoke/ (any path component)."""
+    hit = [d for d in REFUSED_DIRS if d in os.path.normpath(os.fspath(path)).split(os.sep)]
+    if hit:
+        raise PermissionError(f"{hit[0]} guard: analysis code may not read {path}")
