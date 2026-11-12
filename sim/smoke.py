@@ -94,6 +94,8 @@ def _block(a, d, mode, n, seed, label, decoder=None):
         b = Block(mode, enc, seed, hand, targets, P, n, seed, decoder=decoder, clock=RealClock(), renderer=r,
                   meta={"smoke": True, "label": label}).run()
         logio.save_block(b, d, label, {"smoke": True})
+        if b.meta.get("aborted"):
+            raise SystemExit(f"smoke {label} block stopped: {b.meta['aborted']} (block log saved)")
         r.message("Block done. Thank you.", wait_key=False)
         time.sleep(1.0)
         return {"step": label, "latency_selftest": lat, "aborted": b.meta.get("aborted"),

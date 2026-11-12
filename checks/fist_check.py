@@ -67,7 +67,9 @@ def record(clip_set, label, seconds, camera):
             left = t_end - time.time()
             step = "hold still" if seconds - left < 5 else "reach around"
             if r.preview(mirrored(tracker.preview()), [f"RECORDING {what}: {left:.0f} s ({step})"]) == "quit":
-                break
+                tracker.record_stop()
+                path.rename(path.with_name(path.name + ".stopped"))       # kept, but never globbed as a clip
+                raise SystemExit("stopped while recording; the partial clip was renamed *.mp4.stopped and is not used")
             time.sleep(0.02)
         tracker.record_stop()
     finally:

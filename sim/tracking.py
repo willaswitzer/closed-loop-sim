@@ -28,6 +28,7 @@ MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/hand_landmarker/ha
              "float16/1/hand_landmarker.task")
 MODEL_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
 N_FIELDS = 8
+FIRST_FRAME_S = 5.0
 PREVIEW_W, PREVIEW_H = 320, 240
 N_LMS = 21
 FIST_RATIO = config.TRACKING["fist_ratio"]
@@ -48,8 +49,26 @@ def check_model(path=MODEL):
         raise RuntimeError(f"{path}: sha256 {h} != {MODEL_SHA256}; download {MODEL_URL}")
 
 
-def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path, ready, fist_threshold=FIST_RATIO,
-                  preview=None, lms=None, rec_path=None, rec_on=None, rec_done=None):
+def _put_error(err, msg):
+    b = str(msg).encode()[:511]
+    err[:len(b) + 1] = b + b"\0"
+
+
+def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path, ready, failed, err,
+                  fist_threshold=FIST_RATIO, preview=None, lms=None, rec_path=None, rec_on=None, rec_done=None):
+    """Ready is set only after the camera opened and the first frame was processed (Willa
+    2026-11-12); any failure is written to err and flagged in failed, so the main process can
+    refuse to start or abort a block with the reason."""
+    try:
+        _tracker_loop(shared, lock, stop, source, camera_index, landmark, model_path, ready, fist_threshold,
+                      preview, lms, rec_path, rec_on, rec_done)
+    except BaseException as e:                       # noqa: BLE001 - reported to the main process
+        _put_error(err, f"{type(e).__name__}: {e}")
+        failed.set()
+
+
+def _tracker_loop(shared, lock, stop, source, camera_index, landmark, model_path, ready, fist_threshold,
+                  preview, lms, rec_path, rec_on, rec_done):
     import cv2
     import mediapipe as mp_
     import numpy as np
@@ -66,10 +85,9 @@ def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
         cap.set(cv2.CAP_PROP_FPS, 60)
         if not cap.isOpened():
-            ready.set()
-            raise RuntimeError("camera did not open")
+            raise RuntimeError(f"camera {camera_index} did not open (macOS camera permission for the terminal app?)")
     rng = np.random.default_rng(0)
-    ready.set()
+    t_first = time.perf_counter()
     seq, t_prev, fps = 0, None, 0.0
     t_start = time.perf_counter()
     writer = None
@@ -78,6 +96,8 @@ def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path
             ok_frame, frame = cap.read()
             t_cap = time.perf_counter()
             if not ok_frame:
+                if seq == 0 and t_cap - t_first > FIRST_FRAME_S:
+                    raise RuntimeError(f"camera {camera_index} opened but gave no frame within {FIRST_FRAME_S:.0f} s")
                 continue
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         else:
@@ -118,6 +138,8 @@ def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path
         seq += 1
         with lock:
             shared[:] = [seq, t_cap, x, y, ok, inf_ms, fps, fist]
+        if seq == 1:
+            ready.set()                              # camera open and the first frame processed
     if writer is not None:
         writer.release()
         rec_done.set()
@@ -137,6 +159,8 @@ class Tracker:
         self.shared = ctx.Array("d", N_FIELDS, lock=False)
         self.stop_ev = ctx.Event()
         self.ready = ctx.Event()
+        self.failed = ctx.Event()
+        self._err = ctx.RawArray("c", 512)
         self.has_preview = bool(preview)
         extra = ()
         if self.has_preview:
@@ -147,15 +171,29 @@ class Tracker:
             extra = (self._preview, self._lms, self._rec_path, self._rec_on, self._rec_done)
         self.proc = ctx.Process(target=_tracker_main, daemon=True,
                                 args=(self.shared, self.lock, self.stop_ev, source, camera_index,
-                                      landmark, str(MODEL), self.ready, float(fist_threshold), *extra))
+                                      landmark, str(MODEL), self.ready, self.failed, self._err,
+                                      float(fist_threshold), *extra))
 
     def start(self, timeout=30):
+        """Returns once the camera is open and the first frame was processed; otherwise raises
+        with the tracker's reason (Willa 2026-11-12)."""
         self.proc.start()
-        if not self.ready.wait(timeout):
-            raise RuntimeError("tracker did not start")
-        if not self.proc.is_alive():
-            raise RuntimeError("tracker process exited (camera permission?)")
-        return self
+        t_end = time.time() + timeout
+        while time.time() < t_end:
+            if self.failed.is_set() or not self.proc.is_alive():
+                self.proc.join(2)
+                raise RuntimeError(f"tracker failed to start: {self.error() or 'process exited'}")
+            if self.ready.wait(0.05):
+                return self
+        self.stop()
+        raise RuntimeError(f"tracker gave no first frame within {timeout} s")
+
+    def alive(self):
+        """False once the tracker process has died or reported a failure."""
+        return self.proc.is_alive() and not self.failed.is_set()
+
+    def error(self):
+        return bytes(self._err[:]).split(b"\0", 1)[0].decode(errors="replace")
 
     def latest(self):
         with self.lock:

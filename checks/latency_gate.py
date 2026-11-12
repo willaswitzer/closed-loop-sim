@@ -79,6 +79,8 @@ def main():
                              val if kind == "GRU" else None, clutched=cal["clutched"].astype(bool))
             b = Block("decoder", m, 700_010, PollingUser(tracker, 700_011), targets, dict(P, timeout_s=10.0),
                       10_000, 700_012, decoder=d, clock=RealClock(), renderer=renderer, max_ticks=a.ticks).run()
+            if b.meta.get("aborted"):              # tracker death or quit: no gate result, not a decoder failure
+                raise SystemExit(f"latency gate INVALID (not run to the end, no result written): {b.meta['aborted']}")
             c = np.array(b.rows["compute_ms"])
             late = 1e3 * np.array(b.rows["late_s"])
             r = np.array(b.rows["render_ms"])

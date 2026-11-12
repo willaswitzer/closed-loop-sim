@@ -120,7 +120,10 @@ def setup_camera(renderer, tracker, params=config.TRACKING):
         if ok:
             hand.set_origin(xy)
             return hand
-        renderer.message("No hand detected - check lighting and framing", wait_key=False)
+        if not tracker.alive():
+            raise SystemExit(f"the tracker process stopped: {tracker.error() or 'exited'}")
+        if renderer.message("No hand detected - check lighting and framing", wait_key=False) == "quit":
+            raise SystemExit("aborted at setup")
         time.sleep(1.5)
 
 
@@ -128,9 +131,11 @@ def rest(renderer):
     def _rest(seconds):
         t_end = time.time() + seconds
         while time.time() < t_end:
-            renderer.message(f"Rest: {int(t_end - time.time()) + 1} s", wait_key=False)
+            if renderer.message(f"Rest: {int(t_end - time.time()) + 1} s", wait_key=False) == "quit":
+                raise SystemExit("stopped during a rest (Esc, window closed or SIGTERM)")
             time.sleep(0.2)
-        renderer.message("Press SPACE to start the next block")
+        if renderer.message("Press SPACE to start the next block") == "quit":
+            raise SystemExit("stopped before the next block (Esc, window closed or SIGTERM)")
     return _rest
 
 
@@ -150,9 +155,9 @@ def mirrored(view):
 
 
 def _alive(tracker):
-    if not tracker.proc.is_alive():
-        raise SystemExit("the tracker process stopped (camera not available? check macOS camera permission "
-                         "for the terminal app, then run again)")
+    if not tracker.alive():
+        raise SystemExit(f"the tracker process stopped: {tracker.error() or 'exited'} (camera not available? "
+                         "check macOS camera permission for the terminal app, then run again)")
 
 
 def preview_until_space(r, tracker, lines, need_hand=True):
@@ -191,7 +196,8 @@ def camera_check(seconds, camera):
             pos, v, ok, age, fist = hand.sample(n, None)
             still.append(pos)
             n += 1
-            r.preview(mirrored(tracker.preview()), [f"Hold still: {t_end - time.time():.0f} s"])
+            if r.preview(mirrored(tracker.preview()), [f"Hold still: {t_end - time.time():.0f} s"]) == "quit":
+                raise SystemExit("stopped during the camera check")
             time.sleep(config.BIN)
         jitter = jitter_sd(still)
         t_end = time.time() + seconds
@@ -260,7 +266,7 @@ def cmd_practice(a):
                       renderer=r, meta={"label": f"practice_{i + 1}"}).run()
             logio.save_block(b, out, f"practice_{i + 1:02d}")
             if b.meta.get("aborted"):
-                raise SystemExit("practice stopped; rerun to start it again")
+                raise SystemExit(f"practice stopped ({b.meta['aborted']}); rerun to start it again")
             return b.mode, b.task.trials, P["timeout_s"]
         rec = practice.run(SESSIONS, make_block)
         rec["quiet_check"] = q

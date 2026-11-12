@@ -443,3 +443,15 @@ Fixed velocity Kalman, 60-trial hand-mode calibration block (seed 700001), score
 - **Usability change (setup steps only):** during the camera check and the fist check (pilot, smoke test), the window shows a live camera preview with the detected hand landmarks and a clear HAND DETECTED / NO HAND indicator.
   - The tracker process supplies a downscaled preview frame and the 21 landmarks through shared memory, and writes the fist-check clips itself, so OpenCV and pygame still never load in one process.
   - The preview exists only when a tracker is started with preview=True (camera check, fist check). Session, practice, pilot and smoke blocks start their trackers without it, so it cannot appear in hand or decoder blocks; their display is unchanged (cursor only).
+
+## 2026-11-12 — Fixes (Willa): tracker death and window-quit
+- **(a) Tracker death.**
+  - `Tracker.start()` returns only after the camera opened and the first frame was processed; otherwise it raises with the tracker's reason (camera not opened, no frame within 5 s, any exception).
+  - In every block (session, practice, pilot, smoke, latency gate) the loop checks the tracker each tick. If it has died, the block stops at once with aborted = "tracker process died: <reason>" (abort_cause tracker). The trial in progress is never scored, so it is never a decoder failure.
+  - The same field feeds each block type's existing abort path:
+    - sessions: SessionAborted, then abort.json;
+    - practice and pilot: a stop with the reason;
+    - smoke: a stop after the block log is saved;
+    - latency gate: INVALID, no result written.
+- **(b) Window-quit.** Every pygame loop (blocks, messages with and without waiting, rests, setup, preview, fist recording) handles the window-quit event the same way as Esc. SDL turns SIGTERM into that event, so `tools/bg.sh stop` now ends a waiting window cleanly. A fist clip stopped mid-recording is renamed *.mp4.stopped and never used.
+- Tests: tracker start (first frame; camera that cannot open), simulated and real tracker death, the session abort record, quit events in every loop, and a real SIGTERM to a waiting window. Mutation-checked; 173 passed.

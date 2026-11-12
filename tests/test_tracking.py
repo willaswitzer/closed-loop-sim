@@ -137,3 +137,135 @@ def test_block_never_draws_the_preview():
     Block("oracle", toy_model(), 0, hands.RecordedTrace(v), data.target_layout(0)[0], dict(config.TASK, timeout_s=1e9),
           1, 0, renderer=R(), max_ticks=200).run()
     assert calls["draw"] == 200 and calls["preview"] == 0
+
+
+# ---- (a) tracker death aborts blocks; start() needs the camera open and a first frame (Willa 2026-11-12)
+
+def test_start_reports_ready_only_after_first_frame():
+    from sim.tracking import Tracker
+    t = Tracker(source="blank").start()
+    try:
+        assert t.alive() and t.stats()["frames"] >= 1 and t.error() == ""
+    finally:
+        t.stop()
+
+
+def test_start_fails_with_reason_when_the_camera_cannot_open():
+    import pytest as _pt
+    from sim.tracking import Tracker
+    with _pt.raises(RuntimeError, match="camera 97 did not open"):
+        Tracker(source="camera", camera_index=97).start(timeout=20)
+
+
+class _DyingTracker:
+    def __init__(self, die_at):
+        self.die_at, self.tick = die_at, 0
+
+    def alive(self):
+        return self.tick < self.die_at
+
+    def error(self):
+        return "RuntimeError: camera unplugged"
+
+
+def test_tracker_death_aborts_block_at_once_and_is_not_a_failure():
+    import numpy as np
+    from sim import config, data, hands
+    from sim.loop import Block
+    from tests.test_loop import toy_model
+    tr = _DyingTracker(die_at=700)
+
+    class Hand(hands.RecordedTrace):
+        tracker = tr
+
+        def sample(self, tick, view):
+            tr.tick = tick + 1
+            return super().sample(tick, view)
+    v = data.session(0)["velocity"][:3000].astype(np.float64)
+    tg, dist = data.target_layout(0)
+    b = Block("hand", toy_model(), 0, Hand(v), tg, dict(config.TASK, target_distance_cm=dist), 50, 0,
+              max_ticks=3000).run()
+    assert b.meta["aborted"] == "tracker process died: RuntimeError: camera unplugged"
+    assert b.meta["abort_cause"] == "tracker" and b.meta["n_ticks"] == 700 and not b.meta["completed"]
+    assert all(t["end_tick"] < 700 for t in b.trials())          # the trial in progress is never scored
+    assert len(b.trials()) < 50
+
+
+def test_real_tracker_death_is_detected():
+    from sim.tracking import Tracker
+    t = Tracker(source="blank").start()
+    try:
+        t.proc.kill()                                           # our own child process object
+        t.proc.join(5)
+        assert not t.alive()
+    finally:
+        t.stop()
+
+
+def test_tracker_death_in_a_session_goes_to_the_abort_record(tmp_path, monkeypatch):
+    import json
+    import pytest as _pt
+    from sim import attempts, protocol
+    from tests.test_attempts import SEEDS, _Enc
+
+    class _DeadTrackerBlock:
+        def __init__(self, *a, **k):
+            self.meta = {"completed": False, "n_ticks": 3, "aborted": "tracker process died: RuntimeError: x",
+                         "abort_cause": "tracker"}
+            self.rows = {"compute_ms": [0.1], "late_s": [0.0]}
+
+        def run(self):
+            return self
+    monkeypatch.setattr(protocol, "Block", _DeadTrackerBlock)
+    monkeypatch.setattr(protocol.logio, "save_block", lambda *a, **k: None)
+    env = protocol.Env(lambda d: _Enc(), lambda s, l: None, tmp_path, tmp_path / "fixed.pkl", None, [], {},
+                       lambda: None, log=lambda m: None)
+    entry = {"session": "S3", "day": 14, "kind": "h11a", "seeds": SEEDS, "blocks": ["AB", "CD", "CD", "AB"]}
+    with _pt.raises(protocol.SessionAborted, match="tracker process died") as e:
+        protocol.run_session(entry, {"practice": 16}, env, attempt=0)
+    dest = attempts.record_abort(tmp_path, "S3", 0, f"automatic: SessionAborted: {e.value}")
+    assert "tracker process died" in json.loads((dest / "abort.json").read_text())["reason"]
+
+
+# ---- (b) window-quit (window closed, SIGTERM) handled in every loop
+
+def test_window_quit_event_handled_everywhere():
+    import os
+    os.environ["SDL_VIDEODRIVER"] = "dummy"
+    import numpy as np
+    import pygame
+    from sim.display import Renderer
+    r = Renderer(14.0, fullscreen=False, size=(200, 200))
+    try:
+        view = (np.zeros((240, 320, 3), np.uint8), None)
+        for call in (lambda: r.draw((0, 0), ((0, 0), 1.0)), lambda: r.message("x"),
+                     lambda: r.message("x", wait_key=False), lambda: r.preview(view)):
+            pygame.event.post(pygame.event.Event(pygame.QUIT))
+            assert call() == "quit"
+    finally:
+        r.close()
+
+
+def test_sigterm_ends_a_waiting_window_loop_cleanly():
+    """SDL turns SIGTERM into a quit event; a loop waiting for SPACE must return 'quit' and exit."""
+    import signal
+    import subprocess
+    import sys
+    import time
+    code = ("import os; os.environ['SDL_VIDEODRIVER'] = 'dummy'\n"
+            "from sim.display import Renderer\n"
+            "r = Renderer(14.0, fullscreen=False, size=(200, 200))\n"
+            "print('READY', flush=True)\n"
+            "res = r.message('waiting for space')\n"
+            "print('RESULT', res, flush=True)\n"
+            "r.close()\n")
+    p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    try:
+        assert p.stdout.readline().strip() == "READY"
+        time.sleep(0.5)
+        p.send_signal(signal.SIGTERM)                          # our own child (Popen object)
+        out, _ = p.communicate(timeout=10)
+        assert "RESULT quit" in out and p.returncode == 0
+    finally:
+        if p.poll() is None:
+            p.kill()

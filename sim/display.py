@@ -22,10 +22,21 @@ class Renderer:
     def _px(self, xy):
         return int(self.cx + xy[0] * self.scale), int(self.cy - xy[1] * self.scale)
 
-    def draw(self, cursor, target, task=None):
+    @staticmethod
+    def events():
+        """'quit' on Esc or a window-quit event (window closed, or SIGTERM, which SDL turns into
+        one), 'space' on Space, else None (Willa 2026-11-12: every loop handles quit)."""
+        out = None
         for ev in pygame.event.get():
-            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            if ev.type == pygame.QUIT or (ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE):
                 return "quit"
+            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_SPACE:
+                out = "space"
+        return out
+
+    def draw(self, cursor, target, task=None):
+        if self.events() == "quit":
+            return "quit"
         self.screen.fill(BG)
         (tx, ty), r = target
         pygame.draw.circle(self.screen, TARGET, self._px((tx, ty)), max(2, int(r * self.scale)))
@@ -40,12 +51,9 @@ class Renderer:
         with the hand landmarks, a HAND DETECTED / NO HAND indicator and instruction lines.
         view = Tracker.preview(). Returns 'quit' (Esc), 'space' (Space) or None. Never called
         by Block (blocks show the cursor display only)."""
-        result = None
-        for ev in pygame.event.get():
-            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
-                return "quit"
-            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_SPACE:
-                result = "space"
+        result = self.events()
+        if result == "quit":
+            return "quit"
         img, lms = view
         h, w = img.shape[:2]
         surf = pygame.transform.scale(pygame.image.frombuffer(img.tobytes(), (w, h), "RGB"), (w * scale, h * scale))
@@ -68,21 +76,19 @@ class Renderer:
         return result
 
     def message(self, text, wait_key=True):
-        """Full-screen message; with wait_key, blocks until space (returns 'quit' on escape)."""
+        """Full-screen message; with wait_key, blocks until space. Returns 'quit' on Esc or a
+        window-quit event (also without wait_key, so polling loops can stop)."""
         while True:
             self.screen.fill(BG)
             for i, line in enumerate(text.split("\n")):
                 img = self.font.render(line, True, CURSOR)
                 self.screen.blit(img, (self.cx - img.get_width() // 2, self.cy - 60 + 34 * i))
             pygame.display.flip()
-            if not wait_key:
+            ev = self.events()
+            if ev == "quit":
+                return "quit"
+            if not wait_key or ev == "space":
                 return None
-            for ev in pygame.event.get():
-                if ev.type == pygame.KEYDOWN:
-                    if ev.key == pygame.K_ESCAPE:
-                        return "quit"
-                    if ev.key == pygame.K_SPACE:
-                        return None
             pygame.time.wait(20)
 
     def close(self):

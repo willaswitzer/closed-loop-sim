@@ -160,8 +160,17 @@ class Block:
         tick = 0
         t_start = time.perf_counter()
         self.view.push(self.cursor, self.task.shown_target())
+        tracker = getattr(self.hand, "tracker", None)
+        if tracker is not None and not hasattr(tracker, "alive"):
+            tracker = None
         while not self.task.done and tick < self.max_ticks:
             late = self.clock.wait_next(tick)
+            if tracker is not None and not tracker.alive():
+                # Willa 2026-11-12: stop at once; an abort, never a decoder failure (the trial in
+                # progress is not scored: only completed trials are logged)
+                self.meta["aborted"] = f"tracker process died: {tracker.error() or 'exited'}"
+                self.meta["abort_cause"] = "tracker"
+                break
             t0 = time.perf_counter()
             pos, vel, tracked, age, clutched = self.hand.sample(tick, self.view)
             t_hand = time.perf_counter()
@@ -205,7 +214,8 @@ class Block:
             t_task_ms = 1e3 * (t1 - t_d1)
             if self.renderer is not None:
                 if self.renderer.draw(self.cursor, self.task.shown_target(), self.task) == "quit":
-                    self.meta["aborted"] = "quit key"
+                    self.meta["aborted"] = "quit key (Esc, window closed or SIGTERM)"
+                    self.meta["abort_cause"] = "quit"
                     break
             render_ms = 1e3 * (time.perf_counter() - t1)
             self.view.push(self.cursor, self.task.shown_target())
