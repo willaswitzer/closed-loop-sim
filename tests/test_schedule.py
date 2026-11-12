@@ -57,3 +57,11 @@ def test_trial_counts_from_power_decisions(tmp_path):
     sch = schedule.write(tmp_path, seed=3, trials={"h11a_block": 32, "h11b_block": 24})
     assert sch["trials"]["h11a_block"] == 32 and sch["trials"]["h11b_block"] == 24
     assert sch["trials"]["practice"] == 16 and sch["trials"]["calibration"] == 60
+
+
+def test_h11b_sessions_use_day0_only():
+    """Willa 2026-11-12: H11b (C1, C2) must not use any late-day model."""
+    for seed in range(20):
+        s, _ = schedule.make(seed)
+        h11b = [e for e in s["sessions"] if e["kind"] == "h11b"]
+        assert [e["session"] for e in h11b] == ["C1", "C2"] and all(e["day"] == 0 for e in h11b)
