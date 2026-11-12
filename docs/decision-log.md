@@ -472,3 +472,8 @@ Run smoke/run-20261112-135353/ (the analysis refuses smoke/). No task outcome wa
 - **Hand block** (16 trials): completed after the self-test usability fix. The first run was stopped by a queued Esc during the frozen self-test (fixed: 48b4f3d). Self-test passed; 0 stalls (> 20 ms); compute p99.9 0.31 ms; latest tick 0.12 ms; tracking lost 0%; camera frame age (median) 36 ms; 9 GC collections, none stalling; clutch unused; hand speed above the encoder's speed clip on 6.2% of ticks.
 - **Decoder block** (velocity Kalman fit on the 16-trial smoke hand block; 8 trials planned): Willa stopped it after about 15 s because **the cursor was unusable** (usability finding). 0 stalls; latest tick 0.01 ms; **tracking lost 5.2% of ticks** (the pilot's limit is ≤ 2% per block).
   - The decoder was fit on far less data than a session's 60-trial calibration, so this does not show whether a calibrated decoder is usable. P1's calibration block will.
+
+## 2026-11-12 — AMENDMENT to the quiet-machine rule (Willa; pre-registered before any result of the instrumented gate run)
+- **Why:** the instrumented gate's precheck refused because WindowServer used 29.6% CPU over the 10 s window. WindowServer is macOS's display compositor, which renders the simulator's own window; screen activity drives it. Idle was 79.4% and no python or docker process ran. No gate measurement exists from that attempt.
+- **Rule:** WindowServer (executable name `WindowServer`) is exempt from the per-process 20% limit. Its CPU still counts toward the system-idle requirement (≥ 70%, excluding the simulator's own tree). Everything else is unchanged.
+- Applies to the latency gate (before and after) and all session preflights (sim/quiet.py).
