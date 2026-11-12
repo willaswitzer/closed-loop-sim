@@ -1,42 +1,42 @@
 {
  "status": "INFORMATION ONLY: not used for any decision (H11a is estimation only; Willa 2026-11-12) Delta in log T is censored at the 10 s timeout (failed trials are scored at the timeout), so it understates the effect.",
- "git_head": "8b7b846dec2329b9f3f1b3aed7da64c848ca75d1",
+ "git_head": "33fb351cbb837d23977caf8229f5533376395eaa",
  "git_dirty": [],
  "late_day": 508,
  "cells": {
   "F_0": {
    "n_trials": 200,
-   "success_rate": 0.985,
-   "timeout_frac": 0.015,
-   "median_T_s": 3.22,
-   "mean_log_T": 1.168225648677903
+   "success_rate": 1.0,
+   "timeout_frac": 0.0,
+   "median_T_s": 2.7700000000000005,
+   "mean_log_T": 0.981101206620802
   },
   "A_0": {
    "n_trials": 200,
-   "success_rate": 0.945,
-   "timeout_frac": 0.055,
-   "median_T_s": 3.3000000000000003,
-   "mean_log_T": 1.2419532297293316
+   "success_rate": 0.995,
+   "timeout_frac": 0.005,
+   "median_T_s": 2.49,
+   "mean_log_T": 0.8797845638510711
   },
   "F_late": {
    "n_trials": 200,
-   "success_rate": 0.01,
-   "timeout_frac": 0.99,
+   "success_rate": 0.02,
+   "timeout_frac": 0.98,
    "median_T_s": 10.0,
-   "mean_log_T": 2.286819184385682
+   "mean_log_T": 2.2731446934061057
   },
   "A_late": {
    "n_trials": 200,
-   "success_rate": 0.755,
-   "timeout_frac": 0.245,
-   "median_T_s": 5.970000000000001,
-   "mean_log_T": 1.6263181056392282
+   "success_rate": 0.74,
+   "timeout_frac": 0.26,
+   "median_T_s": 5.55,
+   "mean_log_T": 1.5801636566215718
   }
  },
- "delta": 0.7342286597978827,
+ "delta": 0.591664394014803,
  "ci95": [
-  0.5925342990660727,
-  0.873370841431772
+  0.4555592297087221,
+  0.730649881835271
  ],
  "censored_over_20pct": true,
  "matches_effect_update_cell_means": true
