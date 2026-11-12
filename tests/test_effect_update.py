@@ -88,3 +88,30 @@ def test_cell_order_does_not_matter_and_fixed_decoder_is_untouched(monkeypatch):
         assert all(np.array_equal(x, y) for x, y in zip(arrs, holder["before"])), seed
     with pytest.raises(ValueError):
         m.simulate_effect(enc0, encl, targets, P, n_blocks=1, n_trials=2, order=("F_0", "A_0"))
+
+
+def _fake_e(r2_late):
+    summ = [{"variant": v, "quantity": "day-0 test R²", "decoder": "Kalman", "value": "0.40"}
+            for v in ("all units", "without duplicates (rule 13)")]
+    sess = []
+    for v in ("all units", "without duplicates (rule 13)"):
+        sess += [{"variant": v, "session": "ses-CO-20140217", "day": "14", "group": "early", "decoder": "Kalman",
+                  "condition": "naive", "value": "0.312", "note": "K 9.99"},
+                 {"variant": v, "session": "ses-CO-20150626", "day": "508", "group": "late", "decoder": "Kalman",
+                  "condition": "naive", "value": str(r2_late), "note": "K 9.99"}]
+    return {"drift_sessions.csv": sess, "drift_summary.csv": summ}
+
+
+def test_k_from_r2_columns_and_report_check(monkeypatch):
+    m = load()
+    monkeypatch.setattr(config, "E_REPORTED_COMMIT", "x")
+    monkeypatch.setattr(m, "LATE_DAY", 508)
+    fake = _fake_e(-0.012)                                     # late K -0.03, early K 0.78, day-0 R² 0.40
+    monkeypatch.setattr(m, "_e_csv", lambda name: fake[name])
+    monkeypatch.setattr(m, "E_REPORT_KALMAN", {"day0_r2": 0.40, "early_mean_K": 0.78, "late_mean_K": -0.03})
+    k = m.e_kept_fraction()
+    assert abs(k["K"] - (-0.012 / 0.40)) < 1e-12                # from the R² columns, not the note ("K 9.99")
+    fake2 = _fake_e(0.02)                                      # late K 0.05 != stated -0.03
+    monkeypatch.setattr(m, "_e_csv", lambda name: fake2[name])
+    with pytest.raises(SystemExit, match="does not match E's report"):
+        m.e_kept_fraction()

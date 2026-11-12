@@ -4,9 +4,11 @@ docs/decision-log.md and committed BEFORE E's report. It refuses to run until E'
 no human data, no pilot data.
 
 Procedure (fixed now):
-  1. E's kept fraction K: from motor-decoding's results/drift_sessions.csv at E_REPORTED_COMMIT
-     (read-only), the row for the latest recording day used in J (LATE_DAY = 508, session
-     2015-06-26), decoder Kalman, the naive condition, the main (not deduplicated) variant.
+  1. E's kept fraction K (amended 2026-11-12, Willa): K = R2_naive(LATE_DAY) / R2_day0 (E's spec
+     formula) from E's committed R2 columns at E_REPORTED_COMMIT (read-only): drift_sessions.csv
+     `value` (Kalman, naive) and drift_summary.csv "day-0 test R²", variant "all units" (primary;
+     "without duplicates" also reported). Checked against the report's stated Kalman day-0 R2 and
+     early/late group-mean K to 2 dp (the report states no per-session K for 508); mismatch stops.
      E's Kalman is the PVA Kalman, not J's in-loop velocity Kalman, so K is reported next to
      the simulator's own offline kept fraction of the fixed decoder (step 4) as a descriptive
      cross-check. It does not set the effect.
@@ -25,9 +27,8 @@ Procedure (fixed now):
   6. Power grid (information): bootstrap interaction power (analysis/rules.h11a, the session
      bootstrap) at Delta and at 0.5 x Delta, endpoint design (S1-S7 days from sim/schedule.py),
      session SD 0.05 and 0.10, within-block SD 0.2-0.5, 24-48 trials per block, 1000 replicates.
-  7. The decision (amended 2026-11-11, Willa's effect guard) is made by checks/power_decisions.py:
-     H11a is confirmatory only if interaction power >= 0.80 at 0.5 x Delta at the pilot's SD,
-     session SD 0.05 and a trial count within the cap; otherwise estimation only.
+  7. INFORMATION ONLY (amended 2026-11-12, Willa): no late-day model qualified, so H11a is
+     estimation only by decision; Delta and the power grid here are not used for any decision.
   LATE_DAY = config.H11A_LATE_DAY (508, or the endpoint fallback day; Willa 2026-11-11).
 
     python checks/effect_update.py
@@ -54,23 +55,58 @@ WITHIN, PER_BLOCK, SESSION_SD = (0.2, 0.3, 0.4, 0.5), (24, 32, 40, 48), (0.05, 0
 REPS, N_BOOT = 1000, 2000
 
 
+E_REPORT_KALMAN = {"day0_r2": 0.41, "early_mean_K": 0.78, "late_mean_K": -0.03}   # E's report 11c, H4 table (2 dp)
+E_PRIMARY, E_NODUP = "all units", "without duplicates (rule 13)"
+
+
+def _e_csv(name):
+    text = subprocess.run(["git", "-C", str(config.MD_ROOT), "show", f"{config.E_REPORTED_COMMIT}:results/{name}"],
+                          capture_output=True, text=True, check=True).stdout
+    return list(csv.DictReader(text.splitlines()))
+
+
+def kept_fractions(sessions, summary, variant, decoder="Kalman"):
+    """E's spec formula K(d) = R2_naive(d) / R2_day0 (seed-matched; Kalman is seed [0] on both sides),
+    from E's committed R2 columns only (drift_sessions.csv `value`, drift_summary.csv 'day-0 test R²')."""
+    d0 = [r for r in summary if r["variant"] == variant and r["quantity"] == "day-0 test R²" and r["decoder"] == decoder]
+    if len(d0) != 1:
+        raise SystemExit(f"expected one day-0 R² row ({variant}, {decoder}); found {len(d0)}: ask Willa")
+    r2_0 = float(d0[0]["value"])
+    rows = [r for r in sessions if r["variant"] == variant and r["decoder"] == decoder and r["condition"] == "naive"]
+    per = {}
+    for r in rows:
+        if r["session"] in per:
+            raise SystemExit(f"duplicate naive row for {r['session']} ({variant}): ask Willa")
+        per[r["session"]] = {"day": int(r["day"]), "group": r["group"], "r2": float(r["value"]),
+                             "K": float(r["value"]) / r2_0}
+    return r2_0, per
+
+
 def e_kept_fraction():
+    """Step 1 (amended 2026-11-12, Willa): K from E's committed R² columns, never note text, checked
+    against the Kalman numbers E's report states (to its 2-dp rounding); a mismatch stops the run."""
     if config.E_REPORTED_COMMIT is None:
         raise SystemExit("E has not reported (config.E_REPORTED_COMMIT is None)")
-    text = subprocess.run(["git", "-C", str(config.MD_ROOT), "show",
-                           f"{config.E_REPORTED_COMMIT}:results/drift_sessions.csv"],
-                          capture_output=True, text=True, check=True).stdout
-    rows = list(csv.DictReader(text.splitlines()))
-    need = {"variant", "session", "decoder", "condition", "K"}
-    if not rows or not need <= set(rows[0]):
-        raise SystemExit(f"drift_sessions.csv columns {sorted(rows[0]) if rows else []} lack {sorted(need)}: "
-                         "stop and ask Willa (the procedure names these columns from E's spec)")
-    hit = [r for r in rows if r["session"].replace("-", "").startswith(config.RECORDING_DAYS[LATE_DAY])
-           and r["decoder"].lower().startswith("kalman") and r["condition"].lower() == "naive"
-           and r["variant"].lower() in ("main", "primary", "pooled")]
-    if len(hit) != 1:
-        raise SystemExit(f"expected one K row for day {LATE_DAY}, Kalman, naive, main; found {len(hit)}: ask Willa")
-    return {"K": float(hit[0]["K"]), "row": hit[0]}
+    sessions, summary = _e_csv("drift_sessions.csv"), _e_csv("drift_summary.csv")
+    out = {}
+    for variant in (E_PRIMARY, E_NODUP):
+        r2_0, per = kept_fractions(sessions, summary, variant)
+        hit = [v for k, v in per.items() if k.replace("-", "").endswith(config.RECORDING_DAYS[LATE_DAY])]
+        if len(hit) != 1:
+            raise SystemExit(f"expected one {variant} Kalman naive row for day {LATE_DAY}; found {len(hit)}: ask Willa")
+        means = {g: float(np.mean([v["K"] for v in per.values() if v["group"] == g])) for g in ("early", "late")}
+        out[variant] = {"R2_day0": r2_0, "R2_naive_late_day": hit[0]["r2"], "K": hit[0]["K"],
+                        "group_mean_K": means, "n_sessions": {g: sum(v["group"] == g for v in per.values())
+                                                              for g in ("early", "late")}}
+    p = out[E_PRIMARY]
+    got = {"day0_r2": p["R2_day0"], "early_mean_K": p["group_mean_K"]["early"], "late_mean_K": p["group_mean_K"]["late"]}
+    bad = {k: (got[k], v) for k, v in E_REPORT_KALMAN.items() if not abs(got[k] - v) <= 0.005 + 1e-12}
+    if bad:
+        raise SystemExit(f"K cross-check does not match E's report (computed, stated): {bad}: stop and ask Willa")
+    return {"K": p["K"], "variant": E_PRIMARY, "by_variant": out,
+            "report_check": {"stated": E_REPORT_KALMAN, "computed": got, "match_to_2dp": True},
+            "formula": "K = R2_naive(d) / R2_day0 (E spec v3), from drift_sessions.csv value and "
+                       "drift_summary.csv 'day-0 test R²'; note text not parsed"}
 
 
 def calibration(enc, seed, targets, P):
@@ -163,8 +199,9 @@ def main():
     offl["fixed_decoder_fingerprint"] = offl.pop("fixed_decoder").fingerprint()
     eff = effect(cells)
     days = design_days()
-    res = {"git_head": head, "git_dirty": dirty, "E_REPORTED_COMMIT": config.E_REPORTED_COMMIT,
-           "E_K_kalman_pva_day508": k, "simulator": offl, "effect": eff, "design_days": days, "power": {}}
+    res = {"status": "INFORMATION ONLY: not used for any decision (H11a is estimation only; Willa 2026-11-12)",
+           "late_day": LATE_DAY, "git_head": head, "git_dirty": dirty, "E_REPORTED_COMMIT": config.E_REPORTED_COMMIT,
+           "E_K_kalman_pva_late_day": k, "simulator": offl, "effect": eff, "design_days": days, "power": {}}
     for h, scale in enumerate((1.0, 0.5)):
         for i, ssd in enumerate(SESSION_SD):
             for j, w in enumerate(WITHIN):
