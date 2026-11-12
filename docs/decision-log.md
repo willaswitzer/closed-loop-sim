@@ -249,3 +249,13 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
   - G4: the simulated shared noise over-represents the 4th residual factor by 2.5×.
 - **Consequence for the endpoint fallback (pre-registered 9426a3c):** its rule needs a late-day model that passes ALL gates. G1 and G4 are failed by day 0 itself. If day 508 fails them too, the registered edge case applies (no candidate chosen automatically; Willa decides).
 - **Queue paused here:** J-5 selection and the power check wait for Willa, given "if any gate still fails … stop".
+
+## 2026-11-11 — PRE-REGISTERED before any later-day model exists (Willa): the late-day qualification rule (replaces "passes all gates")
+- **A late-day model qualifies iff both hold:**
+  - it passes every gate the day-0 model passes: G2, G3, G5 (revision-2 definitions, on that day's own split);
+  - it is no worse than day 0 on the gates day 0 fails: G1 median PSTH r ≥ 0.307 − 0.05 = 0.257, and G4 maximum eigenvalue ratio (sim/real) ≤ 2.54 + 0.5 = 3.04. The day-0 values are from e36499b.
+- **Day choice:** use day 508 if it qualifies; otherwise the latest recording day that qualifies (463, 303, 144, 32, 14, each built and checked only as needed). If none qualifies, stop and report. The report names the day used and why.
+- **Implemented in `sim/endpoint.py`** (`qualifies`, `choose`), committed with this entry before any run.
+- **Flag (Claude):** as worded, the G4 criterion bounds only the maximum ratio. A late-day model whose smallest ratio fell below 0.5 (under-represented noise) would still qualify on G4. That is left as written.
+- **Known limits** stated in design §10: G1 and G4 fail; G3 passes only under the revised tolerance and would fail the original 10%; G4's over-represented factor is relevant to H11b.
+- **Queue resumed (Willa):** J-5 selection, then HYPER, then the power check, on the day-0 model e0207512cab1c107.

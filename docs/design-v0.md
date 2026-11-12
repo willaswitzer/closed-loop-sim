@@ -269,6 +269,11 @@ The H11b offline R² and the dry-run H11a are recomputed with deduplicated encod
 - **Intervals:** they cover trial noise only, with sessions fixed.
 
 ---
+- **Encoding-model gates (J-19, one round; Willa 11-11):** the day-0 model (fingerprint e0207512cab1c107) fails two of the five known-answer gates. Both are known limits of the simulator.
+  - **G1:** condition-averaged PSTHs match the real test block at a median r of 0.31, against a threshold of 0.38 (0.7 × the noise ceiling of 0.55).
+  - **G4:** the simulated shared noise over-represents the 4th residual factor by 2.5× (limit 2×). This matters for H11b: decoders differ in how they use correlated noise across channels, so a distorted noise factor can move their closed-loop ranking relative to real data.
+  - **G3 passes only under the revised tolerance** set before the rerun (0.10 + the recording's own within-session drift of 0.13). At 0.144 it would fail the original 10% limit.
+  - G2 and G5 pass. G5 failed the first run.
 
 ## 11. Amendments during the build (2026-11-11; all before any pilot or session)
 

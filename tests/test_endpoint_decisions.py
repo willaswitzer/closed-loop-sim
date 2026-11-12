@@ -14,16 +14,32 @@ def load(name):
     return m
 
 
+def _gates(g2=True, g3=True, g5=True, g1=0.31, g4=(1.0, 2.5)):
+    return {"G2_pseudo_r2": {"pass": g2}, "G3_mean_rate": {"pass": g3}, "G5_decoder": {"pass": g5},
+            "G1_psth": {"median_r": g1, "pass": False}, "G4_shared_noise": {"ratio": list(g4), "pass": False}}
+
+
+def test_qualification_rule():
+    assert abs(endpoint.G1_MIN - 0.257) < 1e-12 and abs(endpoint.G4_MAX - 3.04) < 1e-12
+    assert endpoint.qualifies(_gates())[0]                                    # day-0-like: qualifies
+    assert endpoint.qualifies(_gates(g1=0.257, g4=(3.04,)))[0]                # at both bounds
+    ok, why = endpoint.qualifies(_gates(g1=0.25))
+    assert not ok and "G1" in why[0]
+    assert not endpoint.qualifies(_gates(g4=(1.0, 3.1)))[0]
+    for k in ("g2", "g3", "g5"):
+        assert not endpoint.qualifies(_gates(**{k: False}))[0]                 # gates day 0 passes must pass
+
+
 def test_late_day_fallback():
     assert endpoint.CANDIDATES == [508, 463, 303, 144, 32, 14] and config.H11A_LATE_DAY == 508
-    assert endpoint.choose({}) == (None, 508)                        # build and check 508 first
-    d, why = endpoint.choose({508: True})
-    assert d == 508 and "508" in why
-    assert endpoint.choose({508: False}) == (None, 463)               # then the next latest
-    d, why = endpoint.choose({508: False, 463: False, 303: True})
-    assert d == 303 and why.startswith("fallback") and "508" in why and "463" in why
-    with pytest.raises(SystemExit, match="ask Willa"):
-        endpoint.choose({d: False for d in endpoint.CANDIDATES})
+    assert endpoint.choose({}) == (None, 508)                                 # build and check 508 first
+    d, why = endpoint.choose({508: _gates()})
+    assert d == 508 and why == "day 508 qualifies"
+    assert endpoint.choose({508: _gates(g5=False)}) == (None, 463)
+    d, why = endpoint.choose({508: _gates(g5=False), 463: _gates(g1=0.2), 303: _gates()})
+    assert d == 303 and why.startswith("fallback") and "day 508: G5_decoder fails" in why and "463" in why
+    with pytest.raises(SystemExit, match="stop and report"):
+        endpoint.choose({d: _gates(g3=False) for d in endpoint.CANDIDATES})
 
 
 def test_smallest_count_and_caps():
