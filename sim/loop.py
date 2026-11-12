@@ -149,8 +149,9 @@ class Block:
             reset = action == "reset"
             if reset:
                 self.cursor = np.zeros(2)
-                if self.mode == "hand":
-                    self.hand_origin = pos.copy()
+                # Willa 2026-11-12: every mode re-anchors at every recentre, so the position term
+                # sees the hand's displacement since the trial started (as in the monkey task)
+                self.hand_origin = pos.copy()
             compute_ms = 1e3 * (time.perf_counter() - t0)
             t1 = time.perf_counter()
             if self.renderer is not None:

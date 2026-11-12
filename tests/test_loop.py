@@ -135,3 +135,42 @@ def test_block_completes_scheduled_trials_whatever_the_decoder():
         j = int(np.flatnonzero(A["tick"] == t["end_tick"])[0])
         assert A["reset"][j] and np.abs(A["cursor"][j - 1]).max() > 5.0 and np.allclose(A["cursor"][j], 0.0)
     assert len(A["tick"]) == n * (25 + 100)                       # n x (0.5 s delay + 2 s timeout)
+
+
+# ---- re-anchoring at every recentre (Willa 2026-11-12)
+
+@pytest.fixture(scope="module")
+def day0_blocks():
+    from sim import build_encoding, decoders
+    enc = build_encoding.load_for_day(0)
+    tg, dist = data.target_layout(0)
+    P0 = dict(config.TASK, target_distance_cm=dist)
+    cal = Block("hand", enc, 1, hands.SimulatedUser(1, hand_range_cm=10.0), tg, P0, 60, 1).run()
+    A = cal.arrays()
+    dec = decoders.fit("Kalman", A["smoothed"], A["hand_vel"].astype(np.float32), A["hand_pos"],
+                       np.ones(len(A["tick"]), bool))
+    d = Block("decoder", enc, 2, hands.SimulatedUser(2, hand_range_cm=10.0), tg, P0, 40, 2, decoder=dec).run()
+    o = Block("oracle", enc, 1, hands.SimulatedUser(1, hand_range_cm=10.0), tg, P0, 60, 1).run()
+    return enc, cal, d, o
+
+
+def test_intended_position_resets_at_every_recentre(day0_blocks):
+    """At every reset tick the origin is re-anchored: the next tick's intended position is the
+    hand's displacement over that one tick (decoder mode, with clutching)."""
+    _, _, d, _ = day0_blocks
+    A = d.arrays()
+    assert A["clutched"].any()
+    j = np.flatnonzero(A["reset"][:-1])
+    j = j[~A["clutched"][j + 1]]
+    assert len(j) > 100
+    assert np.allclose(A["intended_pos"][j + 1], A["hand_pos"][j + 1] - A["hand_pos"][j], atol=1e-9)
+
+
+def test_perfect_decoder_position_term_matches_hand_calibration(day0_blocks):
+    """A perfect decoder (oracle mode) gives the position term the same distribution of inputs
+    as hand-mode calibration: quantiles of clip(p)/POS_SCALE within 0.05 feature units."""
+    from sim.encoding import POS_SCALE
+    enc, cal, _, o = day0_blocks
+    f = lambda b: np.clip(b.arrays()["intended_pos"], -enc.pos_clip, enc.pos_clip) / POS_SCALE
+    q = [1, 5, 25, 50, 75, 95, 99]
+    assert np.abs(np.percentile(f(o), q, axis=0) - np.percentile(f(cal), q, axis=0)).max() < 0.05
