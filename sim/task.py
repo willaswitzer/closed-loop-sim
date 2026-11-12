@@ -6,7 +6,9 @@ Phases:
           within `timeout_s`, the cursor is reset to the center (logged) and the hold restarts.
   REACH   an outer target is shown (balanced pseudo-random order in blocks of 8); the cursor
           must hold inside it for `target_hold_s`. Leaving restarts the hold clock. Not
-          completed within `timeout_s` of target onset: failure.
+          completed within `timeout_s` of target onset: failure, and the cursor is reset to
+          the center at once (untimed; Willa 2026-11-12, all conditions and sessions). The
+          center hold then starts the next trial.
 Acquisition time = target onset -> the entry that begins the successful hold. Path length
 and the other outcomes are computed from the per-tick cursor trace (analysis/outcomes.py).
 """
@@ -77,7 +79,7 @@ class CenterOut:
         if self.phase == "CENTER":
             action = self._update_center(cursor)
         else:
-            self._update_reach(cursor)
+            action = self._update_reach(cursor)
         self.prev_cursor = cursor
         self.tick += 1
         return action
@@ -126,6 +128,9 @@ class CenterOut:
         if self.tick - tr.onset_tick + 1 >= self._ticks(self.p["timeout_s"]):
             tr.success, tr.end_tick = False, self.tick
             self._finish_reach("timeout")
+            self._event("reach_timeout_reset", {"trial": tr.index})
+            return "reset"
+        return None
 
     def _finish_reach(self, how):
         tr = self.current

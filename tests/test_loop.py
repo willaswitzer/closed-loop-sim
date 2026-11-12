@@ -100,3 +100,19 @@ def test_intended_position_holds_while_clutched():
     assert np.abs(d[cl]).max() < 1e-12
     unclamped = np.all(np.abs(A["cursor"]) < config.TASK["workspace_half_cm"], axis=1)
     assert np.allclose(A["intended_pos"][unclamped], A["cursor"][unclamped], atol=1e-9)
+
+
+def test_outward_timeout_resets_cursor_in_the_loop():
+    """Willa 2026-11-12: the loop moves the cursor to the center on the timeout tick (hand mode
+    here; decoder and oracle modes share the same reset path)."""
+    v = np.zeros((600, 2))
+    v[50:100] = 30.0                                         # out to the workspace corner, then still
+    P2 = dict(config.TASK, timeout_s=2.0)
+    a = Block("hand", toy_model(), 0, hands.RecordedTrace(v), data.target_layout(0)[0], P2, 2, 0,
+              max_ticks=600).run()
+    tr0 = a.trials()[0]
+    A = a.arrays()
+    i = int(np.flatnonzero(A["tick"] == tr0["end_tick"])[0])
+    assert not tr0["success"] and A["reset"][i] and np.allclose(A["cursor"][i], 0.0)
+    assert np.abs(A["cursor"][i - 1]).max() > 5.0             # it was far out before the reset
+    assert len(a.trials()) == 2                              # the next trial started without a timed return

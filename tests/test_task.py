@@ -53,3 +53,20 @@ def test_center_timeout_resets():
 def test_balanced_order():
     t = CenterOut(TG, P, 12, seed=3)
     assert sorted(t.order[:4]) == [0, 1, 2, 3] and sorted(t.order[4:8]) == [0, 1, 2, 3]
+
+
+def test_reach_timeout_resets_cursor_untimed():
+    """Willa 2026-11-12: an outward timeout returns 'reset' on the tick it is scored; the next
+    trial then needs only the center hold (no timed return)."""
+    t = CenterOut(TG, P, 2, seed=0)
+    resets = drive(t, [(0, 0)] * 15 + [(3, 3)] * 500 + [(0, 0)] * 100)
+    (tr0,), tr1 = t.trials, t.current                       # trial 2 has started, not finished
+    assert not tr0.success and resets == [tr0.end_tick]
+    assert tr1.onset_tick - tr0.end_tick == 15 + 1          # center hold 0.3 s, then onset
+    assert ("reach_timeout_reset" in [e[1] for e in t.events])
+
+
+def test_success_does_not_reset():
+    t = CenterOut(TG, P, 1, seed=0)
+    tgt = tuple(TG[t.order[0]])
+    assert drive(t, [(0, 0)] * 15 + [tgt] * 30) == [] and t.trials[0].success
