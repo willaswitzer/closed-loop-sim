@@ -1,5 +1,5 @@
 {
- "status": "INFORMATION ONLY: not used for any decision (H11a is estimation only; Willa 2026-11-12)",
+ "status": "INFORMATION ONLY: not used for any decision (H11a is estimation only; Willa 2026-11-12) Delta in log T is censored at the 10 s timeout (failed trials are scored at the timeout), so it understates the effect.",
  "late_day": 508,
  "git_head": "be17567cb5decff306d31dc99b39b789ee6e7af2",
  "git_dirty": [],
