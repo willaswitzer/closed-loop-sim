@@ -1,0 +1,72 @@
+{
+ "pilot_session": "P1",
+ "stage": "tune",
+ "start": "2026-11-12T17:25:33",
+ "tracking": {
+  "landmark": 5,
+  "gain_cm_per_unit": 30.0,
+  "one_euro_min_cutoff": 1.0,
+  "one_euro_beta": 0.05,
+  "loss_timeout_s": 0.2,
+  "fist_ratio": 1.284
+ },
+ "task": {
+  "n_targets": 8,
+  "target_distance_cm": 7.804670615571483,
+  "target_radius_cm": 1.5,
+  "center_radius_cm": 1.5,
+  "center_hold_s": 0.3,
+  "intertrial_delay_s": 0.5,
+  "target_hold_s": 0.5,
+  "timeout_s": 10.0,
+  "workspace_half_cm": 14.0
+ },
+ "git_head": "7ab6e56f04a8eed5c8b1659ab00ec24861e122ab",
+ "quiet_check": {
+  "rule": "2026-11-12: no heavy (>20% over window; WindowServer exempt) or python/docker process outside own tree; idle >= 0.70 (WindowServer counted)",
+  "window_s": 10.0,
+  "ncpu": 8,
+  "idle_excl_own": 0.9641,
+  "min_idle": 0.7,
+  "heavy": [],
+  "python_or_docker": [],
+  "excluded_own_pids": [
+   2650,
+   3967,
+   3980
+  ],
+  "loadavg_recorded": [
+   3.625,
+   2.9501953125,
+   2.94091796875
+  ],
+  "quiet": true
+ },
+ "latency_selftest": {
+  "compute_ms_p999": 1.7413195320987636,
+  "compute_ms_max": 2.482833049725741,
+  "late_ms_max": 0.0077080330811440945,
+  "cam_age_ms_median": 29.291729035321623,
+  "pass": true
+ },
+ "block": {
+  "tracking_lost_frac": 0.013592639063153444,
+  "compute_ms_p999": 0.3647230267524719,
+  "late_ms_max": 0.005249981768429279,
+  "render_ms_p99": 1.6501022577285767,
+  "cam_age_ms_median": 29.081438064575195,
+  "speed_clipped_frac": 0.011083228774571309,
+  "minutes": 1.594,
+  "clutched_frac": 0.12965286491007946,
+  "speed_clip_target": {
+   "limit": 0.02,
+   "met": true
+  },
+  "hand_control": {
+   "n": 16,
+   "success_rate": 1.0,
+   "median_acq_time_s": 3.6900000000000004
+  }
+ },
+ "end": "2026-11-12T17:27:37"
+}
