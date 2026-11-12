@@ -255,7 +255,7 @@ def run(sessions_dir=SESSIONS_DIR, schedule_dir=SCHEDULE_DIR, out=RESULTS_DIR, u
 
 def _headline(r):
     if r.get("mode") == "estimation":
-        return "**Estimation only** (pre-freeze power decision: power < 0.80): estimates and CIs, no verdict."
+        return "**Estimation only** (pre-freeze decision, checks/power_decisions.json): estimates and CIs, no verdict."
     return f"**Verdict: {r['verdict']}**"
 
 

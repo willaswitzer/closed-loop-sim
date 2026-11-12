@@ -109,3 +109,9 @@ def test_h11b_decision():
     assert r["mode"] == "confirmatory" and r["per_block"] == 24
     r = pd.h11b_decision(0.3, cap=16, power_fn=lambda sd, n: 0.81 if n >= 24 else 0.64)
     assert r["mode"] == "estimation" and r["per_block"] == 16
+
+
+def test_h11a_is_fixed_estimation_only():
+    pd = load("power_decisions")                                       # Willa 2026-11-12: no late day qualified
+    assert pd.H11A_FIXED["mode"] == "estimation" and pd.H11A_FIXED["per_block"] == 24
+    assert config.H11A_LATE_DAY == 508

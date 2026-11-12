@@ -4,7 +4,10 @@ which of H11a and H11b are confirmatory, and their trial counts per block.
 Inputs: the pilot's main-stage usability.json files (blinded pooled within-block SD, seconds per
 closed-loop trial, timings; checks/power.py pool_pilot) and checks/effect_update.json (Delta,
 after E reports).
-  H11a: confirmatory iff bootstrap interaction power >= 0.80 at 0.5 x Delta (the effect guard:
+  H11a (AMENDED 2026-11-12, Willa): ESTIMATION ONLY, decided before any human session, because no
+        late-day model qualified (sim/endpoint.py); 24 per block. Not decided by power. The rule
+        below (h11a_decision) is kept for the record and is no longer applied:
+  H11a (superseded): confirmatory iff bootstrap interaction power >= 0.80 at 0.5 x Delta (the effect guard:
         humans compensate for a fixed decoder) at the pilot SD, session SD 0.05, endpoint
         design, for some count (multiples of 8 from 24) within the 30-min H11a cap; the smallest
         such count is used. Otherwise estimation only, at 24. Power at Delta reported (information).
@@ -32,6 +35,9 @@ from sim import config, guards, logio  # noqa: E402
 OUT = config.ROOT / "checks" / "power_decisions.json"
 TARGET, SESSION_SD, LIMIT_MIN, MULT = 0.80, 0.05, 30.0, 8
 REPS = 1000
+H11A_FIXED = {"mode": "estimation", "per_block": 24,
+              "reason": "no late-day model qualified (sim/endpoint.py, ed1ee22); estimation only on day 508, "
+                        "decided 2026-11-12 by Willa before any human session; not decided by power"}
 
 
 def _load(name):
@@ -98,15 +104,7 @@ def main():
         return [dp.h11b_rep(rng, sd_, n, SESSION_SD) for _ in range(REPS)].count("supported") / REPS
     res["H11b"] = h11b_decision(sd, c_session_cap(spt, fixed_c), h11b_power)
     res["H11b"]["c_session_fixed_minutes"] = fixed_c
-    eff_file = config.ROOT / "checks" / "effect_update.json"
-    if eff_file.exists():
-        eff = json.loads(eff_file.read_text())["effect"]["effect_slope"]
-        days = eu.design_days()
-        res["H11a"] = h11a_decision(sd, pw.cap_per_block(spt, pp["fixed_minutes"]), eff,
-                                    lambda e, s, n: eu.interaction_power(days, e, s, n, SESSION_SD, next(rng_seed),
-                                                                         reps=REPS))
-    else:
-        res["H11a"] = {"mode": None, "pending": "checks/effect_update.json (after E reports)"}
+    res["H11a"] = H11A_FIXED
     OUT.write_text(json.dumps(res, indent=1, default=str))
     print(json.dumps(res, indent=1, default=str))
 

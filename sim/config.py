@@ -23,7 +23,7 @@ E_REPORTED_COMMIT = "3276336c30a711f9cb367ef85b74b2576890de1a"
 # H11a endpoint design (Willa 2026-11-11): S2-S7 = 3 x day 0 + 3 x this late day. 508 unless its
 # encoding model fails the J-19 gates after the post-E rebuild; then sim/endpoint.py's fallback
 # (the latest recording day passing all gates), set here by a dated amendment.
-H11A_LATE_DAY = 463          # amendment 2026-11-11: day 508 fails G5 (0.78 < 0.8); see decision log
+H11A_LATE_DAY = 508          # amendment 2026-11-12 (Willa): no late day qualified; H11a estimation only, on 508 (fails G5 only)
 
 # Spec freeze (step 4). None: real sessions refuse to start.
 FREEZE_COMMIT = None

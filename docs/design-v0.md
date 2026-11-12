@@ -274,6 +274,7 @@ The H11b offline R² and the dry-run H11a are recomputed with deduplicated encod
   - **G4:** the simulated shared noise over-represents the 4th residual factor by 2.5× (limit 2×). This matters for H11b: decoders differ in how they use correlated noise across channels, so a distorted noise factor can move their closed-loop ranking relative to real data.
   - **G3 passes only under the revised tolerance** set before the rerun (0.10 + the recording's own within-session drift of 0.13). At 0.144 it would fail the original 10% limit.
   - G2 and G5 pass. G5 failed the first run.
+- **Late-day model (H11a; Willa 2026-11-12):** no late-day model qualified under the pre-registered rule (sim/endpoint.py). Day 508 fails G5: a Wiener decoder trained on real day-0 data scores R² 0.325 on simulated day-508 activity vs 0.415 on the real recording (ratio 0.78, limit 0.80). So the simulated late-day neurons carry slightly less decodable signal than the real ones. Day 463 fails G2 and G3. H11a is therefore **estimation only** (effect and CIs, no verdict), on day 508, decided before any human session.
 
 ## 11. Amendments during the build (2026-11-11; all before any pilot or session)
 
