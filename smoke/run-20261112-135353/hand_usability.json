@@ -1,0 +1,29 @@
+{
+ "step": "hand",
+ "latency_selftest": {
+  "compute_ms_p999": 3.658023464610042,
+  "compute_ms_max": 6.2582920072600245,
+  "late_ms_max": 0.006458023563027382,
+  "cam_age_ms_median": 35.77058302471414,
+  "pass": true
+ },
+ "aborted": null,
+ "completed": true,
+ "tracker": {
+  "frames": 1444,
+  "inference_ms": 14.449957991018891,
+  "fps": 23.52203467203052,
+  "fist": false
+ },
+ "tracking_lost_frac": 0.0,
+ "compute_ms_p999": 0.31006142497062683,
+ "late_ms_max": 0.11625001206994057,
+ "render_ms_p99": 1.6252565383911133,
+ "cam_age_ms_median": 35.99918746948242,
+ "speed_clipped_frac": 0.062250996015936255,
+ "minutes": 0.6693333333333334,
+ "clutched_frac": 0.0,
+ "n_trials_run": 16,
+ "stalls": [],
+ "gc_collections": 9
+}

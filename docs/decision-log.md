@@ -464,3 +464,11 @@ Fixed velocity Kalman, 60-trial hand-mode calibration block (seed 700001), score
   - **The abort key works during the wait** (discomfort is a stop criterion): Esc or a window-quit stops at once, with the reason, as an abort.
   - **Every other keypress during the wait is discarded,** and the event queue is cleared when the wait ends, so nothing pressed during it can act on the next screen.
   - The only new per-tick cost is processing events (no drawing). compute_ms excludes it; late_s may include a few microseconds.
+
+## 2026-11-12 — SMOKE TEST record (not a pilot; not counted toward the 3-pilot cap; default settings, no tuning)
+Run smoke/run-20261112-135353/ (the analysis refuses smoke/). No task outcome was computed or shown. An earlier attempt (run-20261112-133931) stopped at setup: camera permission (logged above).
+- **Camera check:** 23.4 fps (below the pilot's ≥ 25 fps setup requirement), tracking lost 0%, rest jitter 0.078 cm (≤ 0.1), inference 13.0 ms/frame.
+- **Fist check** (default threshold 1.3, untuned): false-clutch 0%, missed-clutch 0% (216 / 217 frames, no hand-absent frames). Software finding: clips are written with a fixed 30 fps header while the camera delivers about 23 fps, so playback is about 30% fast and the 0.5 s settle skip covers about 0.65 s. Not fixed.
+- **Hand block** (16 trials): completed after the self-test usability fix. The first run was stopped by a queued Esc during the frozen self-test (fixed: 48b4f3d). Self-test passed; 0 stalls (> 20 ms); compute p99.9 0.31 ms; latest tick 0.12 ms; tracking lost 0%; camera frame age (median) 36 ms; 9 GC collections, none stalling; clutch unused; hand speed above the encoder's speed clip on 6.2% of ticks.
+- **Decoder block** (velocity Kalman fit on the 16-trial smoke hand block; 8 trials planned): Willa stopped it after about 15 s because **the cursor was unusable** (usability finding). 0 stalls; latest tick 0.01 ms; **tracking lost 5.2% of ticks** (the pilot's limit is ≤ 2% per block).
+  - The decoder was fit on far less data than a session's 60-trial calibration, so this does not show whether a calibrated decoder is usable. P1's calibration block will.
