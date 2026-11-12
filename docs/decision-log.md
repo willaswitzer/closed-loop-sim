@@ -235,3 +235,17 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
   4. The power check.
   5. `checks/effect_update.py`.
   - After the pilot: `checks/power_decisions.py`, then the schedule (with the decided trial counts) at the freeze.
+
+## 2026-11-11 — J-19 re-check, the one round (revision 2 gates; model 53130e1, fingerprint e0207512cab1c107; `checks/encoding_known_answer.json`)
+- **Rebuild:** validation selected the position term (not acceleration), L = 20, τ = 6 bins (120 ms; was 80 ms), k = 10, ρ = 0.908.
+- **Gates:**
+  - G1 FAIL: median PSTH r 0.307 < 0.7 × ceiling 0.546 = 0.383. The test block's split-half r is 0.176 and Spearman–Brown 0.299, over 7 split targets.
+  - G2 pass: 97.3% of channels have pseudo-R² > 0.
+  - G3 pass: median |sim/real − 1| = 0.144 ≤ 0.10 + drift 0.130 = 0.230. It would fail the first run's 0.10.
+  - G4 FAIL: the 4th eigenvalue ratio is 2.54 (> 2); the others are 0.95–1.56.
+  - G5 pass: synthetic/real Wiener R² 0.479 / 0.540 = 0.89 ≥ 0.8. It failed the first run at 0.75.
+- **Known limits of the simulator, by Willa's one-round rule** (no further iteration):
+  - G1: condition-averaged PSTHs are reproduced at r 0.31, against a noise ceiling of 0.55 on this small test block.
+  - G4: the simulated shared noise over-represents the 4th residual factor by 2.5×.
+- **Consequence for the endpoint fallback (pre-registered 9426a3c):** its rule needs a late-day model that passes ALL gates. G1 and G4 are failed by day 0 itself. If day 508 fails them too, the registered edge case applies (no candidate chosen automatically; Willa decides).
+- **Queue paused here:** J-5 selection and the power check wait for Willa, given "if any gate still fails … stop".
