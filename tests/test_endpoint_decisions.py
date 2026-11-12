@@ -30,16 +30,52 @@ def test_qualification_rule():
         assert not endpoint.qualifies(_gates(**{k: False}))[0]                 # gates day 0 passes must pass
 
 
+NONE_MISSING = lambda d: []
+
+
+def test_candidates_are_e_late_group_only():
+    assert endpoint.CANDIDATES == [508, 463] and config.H11A_LATE_DAY == 508
+    assert 144 in endpoint.EXCLUDED and 144 not in endpoint.CANDIDATES
+
+
 def test_late_day_fallback():
-    assert endpoint.CANDIDATES == [508, 463, 303, 144, 32, 14] and config.H11A_LATE_DAY == 508
-    assert endpoint.choose({}) == (None, 508)                                 # build and check 508 first
-    d, why = endpoint.choose({508: _gates()})
+    assert endpoint.choose({}, NONE_MISSING) == (None, 508)                  # build and check 508 first
+    d, why = endpoint.choose({508: _gates()}, NONE_MISSING)
     assert d == 508 and why == "day 508 qualifies"
-    assert endpoint.choose({508: _gates(g5=False)}) == (None, 463)
-    d, why = endpoint.choose({508: _gates(g5=False), 463: _gates(g1=0.2), 303: _gates()})
-    assert d == 303 and why.startswith("fallback") and "day 508: G5_decoder fails" in why and "463" in why
-    with pytest.raises(SystemExit, match="stop and report"):
-        endpoint.choose({d: _gates(g3=False) for d in endpoint.CANDIDATES})
+    assert endpoint.choose({508: _gates(g5=False)}, NONE_MISSING) == (None, 463)
+    d, why = endpoint.choose({508: _gates(g5=False), 463: _gates()}, NONE_MISSING)
+    assert d == 463 and why.startswith("fallback") and "day 508: G5_decoder fails" in why
+
+
+def test_early_day_never_chosen():
+    """No fallback below E's late group, even when an early day's model would qualify."""
+    results = {508: _gates(g3=False), 463: _gates(g1=0.2), 303: _gates(), 32: _gates(), 14: _gates()}
+    with pytest.raises(SystemExit, match="late group qualifies: stop and report"):
+        endpoint.choose(results, NONE_MISSING)
+
+
+def test_day_missing_an_array_is_excluded():
+    counts = {0: {"electrode_group_M1": 96, "electrode_group_PMd": 96},
+              508: {"electrode_group_M1": 96},                               # PMd missing (like 2014-06-27)
+              463: {"electrode_group_M1": 96, "electrode_group_PMd": 90}}    # fewer electrodes: drift, stays
+    missing = lambda d: endpoint.missing_arrays(d, counts=lambda x: counts[x])
+    assert missing(508) == ["electrode_group_PMd"] and missing(463) == []
+    d, why = endpoint.choose({508: _gates(), 463: _gates()}, missing)        # 508 excluded before its gates count
+    assert d == 463 and "day 508: excluded, lacks array(s) electrode_group_PMd" in why
+    assert endpoint.choose({}, missing) == (None, 463)                        # 508 is never built
+
+
+def test_low_ratio_model_rejected():
+    ok, why = endpoint.qualifies(_gates(g4=(0.45, 1.2)))
+    assert not ok and "G4 min ratio 0.45 < 0.50" in why
+    assert endpoint.qualifies(_gates(g4=(0.5, 3.04)))[0]
+
+
+def test_array_check_reads_day0_and_is_blind_guarded():
+    c0 = endpoint.array_counts(0)
+    assert c0 == {"electrode_group_M1": 96, "electrode_group_PMd": 96} and endpoint.missing_arrays(0) == []
+    with pytest.raises(PermissionError, match="blind guard"):
+        endpoint.array_counts(508)                                            # J-0: not before E reports
 
 
 def test_smallest_count_and_caps():

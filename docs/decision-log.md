@@ -265,3 +265,10 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - No extendable grid edge. The Kalman lag is at its lower edge, 0, which cannot be extended.
 - Written into `sim/decoders.py` HYPER; this supersedes run 3. The power check runs next on these settings.
 - Offline ranking on dry-run data: GRU > Wiener > Kalman, the same as the J-5 run 3 order the H11b power model assumed. Its R² inputs (0.575 / 0.528 / 0.676) were run 3's and are not re-derived.
+
+## 2026-11-11 — Late-day rule amended (Willa; after J-5's output was committed, before the power check and before any later-day model exists)
+- **Array exclusion:** a recording day whose session lacks an entire array that day 0 records is excluded before any model is built. This is the same raw electrode-table check as E's spec v2: electrode-group counts from the NWB electrodes table, never decoding output; implemented in `sim/endpoint.py` `missing_arrays`, blind-guarded. Day 144 (2014-06-27, M1 only, no PMd; excluded from E) is also listed explicitly. Day 0 has 96 M1 and 96 PMd electrodes.
+- **Floor:** candidates are limited to J's recording days in E's late group (days 462–508, `experiment-e-drift-v2.md`): 508, then 463. If neither qualifies, stop and report. There is no fallback to earlier days.
+- **G4 lower bound:** every eigenvalue ratio must be ≥ 0.5, alongside the maximum ≤ 3.04. This closes the gap flagged in the previous entry. G2/G3/G5 must pass and G1 ≥ 0.257, unchanged.
+- **Correction (Willa):** motor-decoding's item 28 is not running; it waits for Willa's E review. The load seen earlier is E's scoring.
+- **Tests** (`tests/test_endpoint_decisions.py`): candidates are the late group only, with 144 excluded; an early day is never chosen even when it would qualify; a day missing an array is excluded before its gates count (and is never built); a low-ratio model is rejected; the array check reads day 0 and refuses day 508 under J-0.
