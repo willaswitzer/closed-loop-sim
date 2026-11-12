@@ -10,7 +10,10 @@ The pilot checks usability only: frame rate, latency, tracking dropouts, gain, t
 2. **Willa's OK to start the pilot.**
 3. The tree is clean, and HEAD contains the final model and `HYPER`.
 4. **Latency gate** (`checks/latency_gate.py`), right before pilot session 1, on a quiet machine:
-   - `sim/quiet.py`: load < 1, no other heavy Python process, checked before and after the run;
+   - `sim/quiet.py` (rule amended 2026-11-12, pre-registered before any gate result), checked before and after the run. Over a 10 s window, excluding the simulator's own processes:
+     - no other process above 20% CPU, and no python or docker process;
+     - system idle ≥ 70%.
+     - Load averages are recorded, not used to decide. Session preflights use the same check;
    - commit `checks/latency_gate.json`.
    - If the gate fails, stop here and report.
 5. The runner changes listed in §6 are made and tested (done 2026-11-11).
