@@ -33,7 +33,7 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sim import build_encoding, config, data, decoders, guards, hands, logio  # noqa: E402
 from sim.display import Renderer  # noqa: E402
-from sim.loop import Block, RealClock  # noqa: E402
+from sim.loop import Block, RealClock, stall_table  # noqa: E402
 from sim.tracking import Tracker  # noqa: E402
 
 OUT = config.ROOT / "checks" / "latency_gate.json"
@@ -91,6 +91,9 @@ def main():
                 "tracker_inference_ms_last": st["inference_ms"]}
             g = res["decoders"][kind]
             g["pass"] = g["compute_ms_p999"] <= config.LATENCY_GATE_MS and g["missed_ticks"] == 0
+            g["stalls"] = stall_table(b.arrays())               # recording only (Willa 2026-11-12)
+            g["gc_total"] = {"collections": int(b.arrays()["gc_n"].sum()),
+                             "ms_max_per_tick": float(b.arrays()["gc_ms"].max())}
             print(kind, g, flush=True)
     finally:
         tracker.stop()

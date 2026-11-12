@@ -10,6 +10,7 @@ The gated latency (LATENCY_GATE_MS) is the compute time of one tick: from readin
 sample to the end of the task update (encode, spike draw, smoothing, decode, cursor, task).
 Rendering and the camera pipeline are timed and logged separately.
 """
+import gc
 import time
 
 import numpy as np
@@ -42,6 +43,25 @@ class View:
         if not self.target_hist:
             return ((0.0, 0.0), 0.0)
         return self.target_hist[max(0, len(self.target_hist) - 1 - delay)]
+
+
+STALL_MS = config.LATENCY_GATE_MS
+PARTS = ("t_hand_ms", "t_enc_ms", "t_decoder_ms", "t_task_ms", "render_ms", "t_overhead_ms")
+
+
+def stall_table(A, limit=STALL_MS):
+    """Every tick that started > limit late, or whose compute or render took > limit, with its own
+    and the previous tick's component times and GC events (a late start is caused by what ran
+    before it). Recording only: no criterion uses this."""
+    late = 1e3 * A["late_s"]
+    idx = np.flatnonzero((late > limit) | (A["compute_ms"] > limit) | (A["render_ms"] > limit))
+
+    def row(i):
+        return {"tick": int(A["tick"][i]), "t_since_start_s": round(float(A["t_since_start_s"][i]), 3),
+                "late_ms": round(float(late[i]), 2), "compute_ms": round(float(A["compute_ms"][i]), 2),
+                **{k: round(float(A[k][i]), 2) for k in PARTS},
+                "gc_ms": round(float(A["gc_ms"][i]), 2), "gc_n": int(A["gc_n"][i]), "gc_gen": int(A["gc_gen"][i])}
+    return [{"this": row(i), "previous": row(i - 1) if i > 0 else None} for i in idx]
 
 
 class FastClock:
@@ -113,16 +133,38 @@ class Block:
                           "decoder_fingerprint": None if decoder is None else decoder.fingerprint()})
         self.rows = {k: [] for k in ("tick", "late_s", "hand_pos", "hand_vel", "tracked", "cam_age_s",
                                      "clutched", "intended_pos", "counts", "rate", "smoothed", "decoded", "cursor", "phase",
-                                     "target", "reset", "compute_ms", "render_ms")}
+                                     "target", "reset", "compute_ms", "render_ms",
+                                     # per-tick timing (Willa 2026-11-12; recording only, no criterion):
+                                     "t_hand_ms", "t_enc_ms", "t_decoder_ms", "t_task_ms", "t_overhead_ms",
+                                     "gc_ms", "gc_n", "gc_gen", "t_since_start_s")}
 
     def run(self):
+        gc_acc = {"ms": 0.0, "n": 0, "gen": -1, "t": None}
+
+        def _gc_cb(phase, info):                        # Python GC events, attributed to the tick they end in
+            if phase == "start":
+                gc_acc["t"] = time.perf_counter()
+            elif gc_acc["t"] is not None:
+                gc_acc["ms"] += 1e3 * (time.perf_counter() - gc_acc["t"])
+                gc_acc["n"] += 1
+                gc_acc["gen"] = max(gc_acc["gen"], int(info.get("generation", -1)))
+                gc_acc["t"] = None
+        gc.callbacks.append(_gc_cb)
+        try:
+            return self._run(gc_acc)
+        finally:
+            gc.callbacks.remove(_gc_cb)
+
+    def _run(self, gc_acc):
         self.clock.start()
         tick = 0
+        t_start = time.perf_counter()
         self.view.push(self.cursor, self.task.shown_target())
         while not self.task.done and tick < self.max_ticks:
             late = self.clock.wait_next(tick)
             t0 = time.perf_counter()
             pos, vel, tracked, age, clutched = self.hand.sample(tick, self.view)
+            t_hand = time.perf_counter()
             pos = np.asarray(pos, dtype=np.float64)
             if self.hand_origin is None:
                 self.hand_origin = pos - self.cursor
@@ -133,11 +175,14 @@ class Block:
             # intended position: the hand relative to its block-start origin, shifted by every
             # clutch so it holds while clutched (in hand mode it equals the cursor)
             p_int = pos - self.hand_origin
+            t_e0 = time.perf_counter()
             counts = self.enc.step(v_enc, p_int)
             xs = self.smoother.step(counts)
+            t_e1 = time.perf_counter()
             decoded = np.zeros(2, dtype=np.float32)
             if self.decoder is not None:
                 decoded = self.decoder.step(xs)
+            t_d1 = time.perf_counter()
             if self.mode == "hand":
                 self.cursor = pos - self.hand_origin
             elif self.mode == "oracle":
@@ -157,6 +202,7 @@ class Block:
                 self.hand_origin = pos.copy()
             compute_ms = 1e3 * (time.perf_counter() - t0)
             t1 = time.perf_counter()
+            t_task_ms = 1e3 * (t1 - t_d1)
             if self.renderer is not None:
                 if self.renderer.draw(self.cursor, self.task.shown_target(), self.task) == "quit":
                     self.meta["aborted"] = "quit key"
@@ -170,6 +216,15 @@ class Block:
             r["smoothed"].append(xs); r["decoded"].append(decoded); r["cursor"].append(self.cursor.copy())
             r["phase"].append(PHASE_CODE[phase]); r["target"].append((*target[0], target[1]))
             r["reset"].append(reset); r["compute_ms"].append(compute_ms); r["render_ms"].append(render_ms)
+            t_hand_ms, t_enc_ms, t_dec_ms = 1e3 * (t_hand - t0), 1e3 * (t_e1 - t_e0), 1e3 * (t_d1 - t_e1)
+            r["t_hand_ms"].append(t_hand_ms); r["t_enc_ms"].append(t_enc_ms); r["t_decoder_ms"].append(t_dec_ms)
+            r["t_task_ms"].append(t_task_ms)
+            # overhead: compute not in the four parts (origin/clutch bookkeeping) + the post-render bookkeeping
+            post_ms = 1e3 * (time.perf_counter() - t1) - render_ms
+            r["t_overhead_ms"].append(compute_ms - t_hand_ms - t_enc_ms - t_dec_ms - t_task_ms + post_ms)
+            r["gc_ms"].append(gc_acc["ms"]); r["gc_n"].append(gc_acc["n"]); r["gc_gen"].append(gc_acc["gen"])
+            gc_acc.update(ms=0.0, n=0, gen=-1)
+            r["t_since_start_s"].append(t0 - t_start)
             tick += 1
         self.meta["completed"] = bool(self.task.done)
         self.meta["n_ticks"] = tick
@@ -177,7 +232,7 @@ class Block:
 
     def arrays(self):
         dtypes = {"counts": np.uint8, "rate": np.float32, "smoothed": np.float32, "tracked": bool, "clutched": bool,
-                  "reset": bool, "phase": np.int8, "tick": np.int32}
+                  "reset": bool, "phase": np.int8, "tick": np.int32, "gc_n": np.int16, "gc_gen": np.int8}
         out = {}
         for k, v in self.rows.items():
             a = np.asarray(v)

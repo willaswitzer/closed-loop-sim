@@ -6,6 +6,8 @@ from sim.encoding import EncodingModel
 from sim.loop import Block
 
 P = dict(config.TASK, timeout_s=1e9)
+TIMING = ("t_hand_ms", "t_enc_ms", "t_decoder_ms", "t_task_ms", "t_overhead_ms", "gc_ms", "gc_n", "gc_gen",
+          "t_since_start_s")                                  # wall-clock: not deterministic
 
 
 def toy_model(C=8, seed=0):
@@ -80,7 +82,7 @@ def test_determinism():
     """Known-answer 7: same seeds and the same input trace give identical logs."""
     a, b = _run(), _run()
     for k in a:
-        if k not in ("compute_ms", "render_ms", "late_s"):
+        if k not in ("compute_ms", "render_ms", "late_s") + TIMING:
             assert np.array_equal(a[k], b[k]), k
     c = _run(seed_enc=1)
     assert not np.array_equal(a["counts"], c["counts"])
@@ -268,3 +270,28 @@ def test_clutched_bins_never_enter_a_fit(monkeypatch):
         if v is not None:
             assert not (np.asarray(v, bool) & cl).any(), kind
         assert d.cal_mean.max() < 5.0, kind                     # the poisoned bins never entered the mean
+
+
+
+def test_per_tick_timing_fields_present_and_gc_attributed():
+    """Willa 2026-11-12 (recording only): every block logs per-tick component timing and GC
+    events; the components plus overhead account for compute; a collection forced inside the
+    hand sample of tick 40 is logged at tick 40 with its generation."""
+    import gc
+
+    class GCTrace(hands.RecordedTrace):
+        def sample(self, tick, view):
+            if tick == 40:
+                gc.collect(2)
+            return super().sample(tick, view)
+    v = data.session(0)["velocity"][:300].astype(np.float64)
+    b = Block("oracle", toy_model(), 0, GCTrace(v), data.target_layout(0)[0], P, 1, 0, max_ticks=300).run()
+    A = b.arrays()
+    for k in TIMING:
+        assert k in A and len(A[k]) == len(A["tick"]) == 300, k
+    assert A["gc_n"][40] >= 1 and A["gc_gen"][40] == 2 and A["gc_ms"][40] > 0
+    assert A["t_hand_ms"][40] >= A["gc_ms"][40] * 0.9                    # the collection ran inside the hand sample
+    parts = A["t_hand_ms"] + A["t_enc_ms"] + A["t_decoder_ms"] + A["t_task_ms"]
+    assert np.all(parts <= A["compute_ms"] + 1e-3)
+    assert np.all(np.diff(A["t_since_start_s"]) >= 0)
+    assert gc.callbacks == [] or all(getattr(c, "__name__", "") != "_gc_cb" for c in gc.callbacks)   # removed after run

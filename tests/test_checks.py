@@ -1,6 +1,7 @@
 """Light tests of the check scripts' logic (no camera, tracker or long runs)."""
 import importlib.util
 
+import numpy as np
 import pytest
 
 from sim import config, decoders, protocol
@@ -117,3 +118,20 @@ def test_late_day_array_check_refuses_before_e_reports(monkeypatch):
     monkeypatch.setattr(config, "E_REPORTED_COMMIT", None)       # the pre-report state (E reported 3276336)
     with pytest.raises(PermissionError, match="blind guard"):
         la.main()
+
+
+def test_latency_gate_stall_table():
+    """The instrumented gate lists each stall with both ticks' components and GC events."""
+    lg = load("latency_gate")
+    n = 10
+    A = {"tick": np.arange(n), "late_s": np.zeros(n), "compute_ms": np.full(n, 0.2), "render_ms": np.full(n, 0.1),
+         "t_since_start_s": np.arange(n) * 0.02, "gc_ms": np.zeros(n), "gc_n": np.zeros(n, int),
+         "gc_gen": np.full(n, -1)}
+    for k in ("t_hand_ms", "t_enc_ms", "t_decoder_ms", "t_task_ms", "t_overhead_ms"):
+        A[k] = np.full(n, 0.03)
+    A["compute_ms"][4], A["t_hand_ms"][4], A["gc_ms"][4], A["gc_n"][4], A["gc_gen"][4] = 55.0, 54.0, 53.0, 1, 2
+    A["late_s"][5] = 0.035                                       # the next tick starts late
+    rows = lg.stall_table(A)
+    assert [r["this"]["tick"] for r in rows] == [4, 5]
+    assert rows[0]["this"]["t_hand_ms"] == 54.0 and rows[0]["this"]["gc_gen"] == 2
+    assert rows[1]["previous"]["tick"] == 4 and rows[1]["this"]["late_ms"] == 35.0
