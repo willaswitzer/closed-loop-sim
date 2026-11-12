@@ -12,8 +12,7 @@ Follow in order before every pilot session (P1–P3) and every real session (C1,
 - [ ] Quit **Chrome**, **Docker** (Docker Desktop and any build), and sync-heavy apps (Dropbox, Google Drive, OneDrive, iCloud uploads, Photos import, Time Machine if a backup is running).
 - [ ] Tell the motor-decoding session (paste): *"Pausing for a closed-loop session (~60 min). Please start no training, scoring, Docker or pytest runs until I say it's done; nothing in motor-decoding needs to change."*
 - [ ] Rule (pre-registered 2026-11-12): over 10 s, outside the simulator's own processes, no process above 20% CPU (WindowServer exempt), **no python or docker process at all, even idle**, and system idle ≥ 70%. Load averages are recorded, not used.
-- [ ] Pilot only: the pilot command does not run this check itself, so run it by hand and see `"quiet": true`:
-  `.venv/bin/python -m sim.quiet`
+- The pilot and session commands both run this check before anything starts and refuse if it fails; the result is recorded (`usability.json` / `session.json`). To look before starting: `.venv/bin/python -m sim.quiet`.
 
 ## 3. Start — exact commands (from `~/closed-loop-sim`, clean tree)
 - [ ] `git status --short` prints nothing (sessions refuse a dirty tree).

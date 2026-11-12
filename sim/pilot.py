@@ -150,10 +150,14 @@ def cmd_pilot(a):
             raise SystemExit(f"{a.session}: run at least one tuning (practice) block first")
         if list(sdir.glob("main-*")):
             raise SystemExit(f"{a.session}: the main stage has already run")
+    from . import quiet                              # Willa 2026-11-12: same preflight rule as sessions
+    q = quiet.check()
+    if not q["quiet"]:
+        raise SystemExit(f"machine not quiet; close other heavy processes first: {q}")
     out = sdir / f"{a.stage}-{datetime.now():%Y%m%d-%H%M%S}"
     out.mkdir(parents=True)
     rec = {"pilot_session": a.session, "stage": a.stage, "start": datetime.now().isoformat(timespec="seconds"),
-           "tracking": tr, "task": P, "git_head": logio.git_state()[0]}
+           "tracking": tr, "task": P, "git_head": logio.git_state()[0], "quiet_check": q}
     if a.stage == "main":
         last = sorted(sdir.glob("tune-*/usability.json"))[-1]
         prev = json.loads(last.read_text())

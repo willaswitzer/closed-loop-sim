@@ -165,6 +165,8 @@ def test_pilot_flags_reach_filter_tracker_task_and_display(tmp_path, monkeypatch
         seen["hand"], seen["P"] = hand, P
         raise _Captured
 
+    import sim.quiet
+    monkeypatch.setattr(sim.quiet, "check", lambda: {"quiet": True})
     monkeypatch.setattr(sim.tracking, "Tracker", FakeTracker)
     monkeypatch.setattr(sim.display, "Renderer", FakeRenderer)
     monkeypatch.setattr(runner, "latency_selftest", fake_selftest)
@@ -218,3 +220,30 @@ def test_speed_clip_target_reported_per_hand_block():
     u = pilot._hand_block_usability(b, enc)
     assert u["speed_clip_target"]["limit"] == 0.02
     assert u["speed_clip_target"]["met"] == (u["speed_clipped_frac"] <= 0.02)
+
+
+def test_pilot_preflight_refuses_a_busy_machine_and_records_the_check(tmp_path, monkeypatch):
+    """Willa 2026-11-12: the pilot runs the session quiet-machine check before anything starts;
+    a busy machine is refused with nothing written; a quiet one is recorded in usability.json."""
+    import sim.quiet
+    import sim.tracking
+    busy = {"quiet": False, "heavy": [], "python_or_docker": [{"pid": 7, "command": "/usr/local/bin/com.docker.backend"}]}
+    monkeypatch.setattr(sim.quiet, "check", lambda: busy)
+    monkeypatch.setattr(sim.tracking, "Tracker", lambda *a, **k: pytest.fail("tracker started on a busy machine"))
+    monkeypatch.setattr(pilot, "PILOT", tmp_path / "pilot")
+    a = SimpleNamespace(session="P1", stage="tune", gain=None, radius=None, min_cutoff=None, beta=None,
+                        fist_ratio=None, camera=0, window=True)
+    with pytest.raises(SystemExit, match="machine not quiet"):
+        pilot.cmd_pilot(a)
+    assert not list((tmp_path / "pilot").rglob("*-*"))                  # no stage directory was created
+    calm = {"quiet": True, "idle_excl_own": 0.97}
+    monkeypatch.setattr(sim.quiet, "check", lambda: calm)
+
+    class Stop(Exception):
+        pass
+    monkeypatch.setattr(sim.tracking, "Tracker", lambda *a, **k: (_ for _ in ()).throw(Stop()))
+    with pytest.raises(Stop):                                       # quiet: it proceeds to the tracker
+        pilot.cmd_pilot(a)
+    import inspect
+    src = inspect.getsource(pilot.cmd_pilot)
+    assert src.index("quiet.check()") < src.index("out.mkdir") and '"quiet_check": q' in src

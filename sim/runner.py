@@ -13,9 +13,10 @@ Session preflight (refuses to start otherwise):
   - calendar rule (Willa 11-11): at most 2 sessions per calendar day, >= 2 h from the end of
     the previous session to the start of this one;
   - the recording day is allowed by the blind guard and its encoding model is in the manifest;
-  - quiet machine (Willa 11-11, amended 11-12; sim/quiet.py): over 10 s, no other heavy, python
-    or docker process outside the simulator's tree and system idle >= 70% (load recorded only);
-    process, recorded in session.json;
+  - quiet machine (Willa 11-11, amended 11-12; sim/quiet.py): over 10 s, no process outside the
+    simulator's tree above 20% CPU (WindowServer exempt), no python or docker process outside it,
+    and system idle >= 70% (load averages recorded only); recorded in session.json (the pilot runs
+    the same check and records it in usability.json);
   - latency self-test: 500 real-time ticks with the camera running; p99.9 compute <= 20 ms and
     no tick late by more than 20 ms.
 Aborted attempts (§5.5, Willa 11-11; sim/attempts.py): an attempt that raises (quit key,
