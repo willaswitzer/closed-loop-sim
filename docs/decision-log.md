@@ -511,3 +511,8 @@ Run smoke/run-20261112-135353/ (the analysis refuses smoke/). No task outcome wa
 - **CORRECTION (append-only) to the 2026-11-12 smoke-test entry:** "the decoder was fit on far less data than a session's 60-trial calibration, so this does not show whether a calibrated decoder is usable" was the reading at the time. The smoke decoder block had 214 ticks over 100 counts (mean 7,096 counts per tick), so the "cursor was unusable" finding is better explained by this encoder runaway than by the small calibration.
 - **Pilot store:** `pilot/fixed_decoder.pkl` (from P1's clean calibration, written before the abort) is archived unused as `pilot/archive/P1-aborted-fixed_decoder.pkl`: not used, not deleted. P2 finds no store and makes its own, as P1 did.
 - **P1 status:** stopped (stop criterion: the simulator was unusable). P1's setup, fist check and tuning results stand (gain 50 chosen in block 3). P2 is tomorrow morning (Willa), on the guarded encoder.
+
+## 2026-11-12 (night, unattended) — J-5 under the encoder guard selects a different Wiener alpha; HYPER kept (conservative)
+- J-5 rerun from 0c3bd48 (c7ff03a): Wiener best 10 lags alpha 1e3 (R² 0.638), was alpha 1e4 (0.568; now 0.611). Kalman (lag 0, q 0.3) and GRU (128) unchanged; Kalman R² 0.509 → 0.581, GRU 0.656 → 0.640.
+- Not covered by a rule Willa gave tonight; conservative option: **HYPER in sim/decoders.py is not changed** (it feeds the spec and the power check), and the remaining reruns tonight use the current HYPER. Whether HYPER follows J-5's rule (alpha 1e3) is Willa's call in the morning; if it changes, the power check reruns with it.
+- The effect update uses the Kalman only (unchanged choice), so it is unaffected by this question.
