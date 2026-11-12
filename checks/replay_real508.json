@@ -1,0 +1,63 @@
+{
+ "status": "INFORMATION ONLY: not used for any decision (Willa 2026-11-12)",
+ "git_head": "a54c2753a0c53ef3e758feb972ed236031c78753",
+ "git_dirty": [],
+ "day": 508,
+ "decoder": "J velocity Kalman, HYPER {\"lag\": 0, \"q_scale\": 0.3, \"r_shrink\": 0.0, \"state\": \"vel\"}",
+ "n_channels_read": 75,
+ "norm_tau_s": 60.0,
+ "E_PVA_Kalman_all_units": {
+  "naive_K": 0.095,
+  "renormalized_K": 0.208
+ },
+ "normalized": {
+  "R2_day0_test": 0.14216643571853638,
+  "day508_test_block": {
+   "a_real": {
+    "R2": 0.049408912658691406,
+    "K": 0.3475427403730656
+   },
+   "b_simulated": {
+    "R2": -0.023551732301712036,
+    "K": -0.16566309890711597
+   },
+   "excess_drift_R2_b_minus_a": -0.07296064496040344
+  },
+  "day508_all_rewarded": {
+   "a_real": {
+    "R2": -0.0553261935710907,
+    "K": -0.3891649480516377
+   },
+   "b_simulated": {
+    "R2": -0.06106802821159363,
+    "K": -0.42955306506028745
+   },
+   "excess_drift_R2_b_minus_a": -0.00574183464050293
+  }
+ },
+ "raw (reference)": {
+  "R2_day0_test": 0.11909034848213196,
+  "day508_test_block": {
+   "a_real": {
+    "R2": -1.395715355873108,
+    "K": -11.719802432877403
+   },
+   "b_simulated": {
+    "R2": -1.7696298360824585,
+    "K": -14.859557123119593
+   },
+   "excess_drift_R2_b_minus_a": -0.3739144802093506
+  },
+  "day508_all_rewarded": {
+   "a_real": {
+    "R2": -1.5156761407852173,
+    "K": -12.727111475474654
+   },
+   "b_simulated": {
+    "R2": -1.6150641441345215,
+    "K": -13.561671157397294
+   },
+   "excess_drift_R2_b_minus_a": -0.0993880033493042
+  }
+ }
+}
