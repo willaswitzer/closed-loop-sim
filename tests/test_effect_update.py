@@ -15,9 +15,9 @@ def load():
     return m
 
 
-def test_refuses_before_e_reports():
+def test_refuses_before_e_reports(monkeypatch):
     m = load()
-    assert config.E_REPORTED_COMMIT is None
+    monkeypatch.setattr(config, "E_REPORTED_COMMIT", None)       # the pre-report state (E reported 3276336)
     with pytest.raises(SystemExit, match="E has not reported"):
         m.e_kept_fraction()
     with pytest.raises(PermissionError, match="blind guard"):

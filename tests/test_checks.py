@@ -90,8 +90,8 @@ def test_power_drift_scaling_does_not_compound():
     assert dryrun.DRIFT == unit
 
 
-def test_late_day_array_check_refuses_before_e_reports():
+def test_late_day_array_check_refuses_before_e_reports(monkeypatch):
     la = load("late_day_arrays")
-    assert config.E_REPORTED_COMMIT is None
+    monkeypatch.setattr(config, "E_REPORTED_COMMIT", None)       # the pre-report state (E reported 3276336)
     with pytest.raises(PermissionError, match="blind guard"):
         la.main()

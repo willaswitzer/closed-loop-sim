@@ -71,7 +71,8 @@ def test_low_ratio_model_rejected():
     assert endpoint.qualifies(_gates(g4=(0.5, 3.04)))[0]
 
 
-def test_array_check_reads_day0_and_is_blind_guarded():
+def test_array_check_reads_day0_and_is_blind_guarded(monkeypatch):
+    monkeypatch.setattr(endpoint.config, "E_REPORTED_COMMIT", None)  # the pre-report state (E reported 3276336)
     c0 = endpoint.array_counts(0)
     assert c0 == {"electrode_group_M1": 96, "electrode_group_PMd": 96} and endpoint.missing_arrays(0) == []
     with pytest.raises(PermissionError, match="blind guard"):

@@ -29,8 +29,8 @@ def test_write_guard_blocks_mkdir_and_remove():
         assert "write guard" in r.stderr
 
 
-def test_blind_guard_until_e_reports():
-    assert config.E_REPORTED_COMMIT is None, "update this test when E reports"
+def test_blind_guard_until_e_reports(monkeypatch):
+    monkeypatch.setattr(config, "E_REPORTED_COMMIT", None)       # the pre-report state (E reported 3276336)
     guards.check_day(0)
     for d in (14, 32, 144, 303, 463, 508):
         with pytest.raises(PermissionError, match="blind guard"):

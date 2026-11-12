@@ -311,3 +311,9 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
   - the four effect-update cells, run fixed-day-0-first and adaptive-late-first with the same seeds, give identical per-cell log-T arrays and the same simulator kept fraction;
   - the fixed decoder's parameter arrays are bit-identical to their pre-run values after every cell, adaptive ones included, and its fingerprint is unchanged.
 - **Code change:** `simulate_effect` gained an `order` argument (default unchanged), and the effect update now records the fixed decoder's fingerprint. Nothing needed fixing.
+
+## 2026-11-11 23:3x — E reported; E_REPORTED_COMMIT set (authorization recorded in faa012a)
+- The watcher found motor-decoding 3276336 ("Experiment E report (11c)"), which adds docs/overnight-report-2026-11-11c.md: H4 supported (4 of 4), H5 inconclusive (R 0.61 [0.47, 0.73]), verdicts as frozen under spec v3; results/drift_sessions.csv is tracked at that commit. Read-only.
+- config.E_REPORTED_COMMIT = 3276336c30a711f9cb367ef85b74b2576890de1a. J-0's blind guard now allows the later recording days.
+- Four refusal tests asserted the live config was None ("update this test when E reports"). They now monkeypatch E_REPORTED_COMMIT to None, so they still test the pre-report refusal. 141 passed.
+- Noted for effect_update step 1 (not changed): drift_sessions.csv has columns variant,session,day,group,decoder,condition,value,note. There is no K column (K is inside `note`, e.g. "K 0.0949"), and the variants are "all units" / "without duplicates (rule 13)". The registered e_kept_fraction will refuse ("stop and ask Willa").

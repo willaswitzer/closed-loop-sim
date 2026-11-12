@@ -18,7 +18,7 @@ RECORDING_DAYS = {0: "20140203", 14: "20140217", 32: "20140307", 144: "20140627"
 
 # J-0: sessions after day 0 may be read only once E's monkey-M verdicts are committed in
 # motor-decoding. Set to that commit's hash (Willa's OK) to unlock; None keeps day 0 only.
-E_REPORTED_COMMIT = None
+E_REPORTED_COMMIT = "3276336c30a711f9cb367ef85b74b2576890de1a"
 
 # H11a endpoint design (Willa 2026-11-11): S2-S7 = 3 x day 0 + 3 x this late day. 508 unless its
 # encoding model fails the J-19 gates after the post-E rebuild; then sim/endpoint.py's fallback
