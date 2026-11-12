@@ -269,3 +269,24 @@ def test_sigterm_ends_a_waiting_window_loop_cleanly():
     finally:
         if p.poll() is None:
             p.kill()
+
+
+def test_clip_frame_rate_is_the_measured_one(tmp_path):
+    """Willa 2026-11-12: a recorded clip carries the tracker's measured frame rate, not a fixed 30."""
+    import time
+    import cv2
+    from sim.tracking import Tracker
+    t = Tracker(source="blank", preview=True, blank_fps=15.0).start()        # 15 fps: a fixed 30 label would fail
+    try:
+        time.sleep(1.5)                                       # let the fps estimate settle
+        measured = t.stats()["fps"]
+        clip = tmp_path / "c.mp4"
+        t.record_start(clip)
+        time.sleep(1.0)
+        t.record_stop()
+    finally:
+        t.stop()
+    cap = cv2.VideoCapture(str(clip))
+    header = cap.get(cv2.CAP_PROP_FPS)
+    cap.release()
+    assert abs(header - measured) / measured < 0.1 and abs(header - 30) > 5, (header, measured)

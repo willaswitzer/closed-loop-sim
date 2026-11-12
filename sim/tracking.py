@@ -55,20 +55,21 @@ def _put_error(err, msg):
 
 
 def _tracker_main(shared, lock, stop, source, camera_index, landmark, model_path, ready, failed, err,
-                  fist_threshold=FIST_RATIO, preview=None, lms=None, rec_path=None, rec_on=None, rec_done=None):
+                  fist_threshold=FIST_RATIO, preview=None, lms=None, rec_path=None, rec_on=None, rec_done=None,
+                  blank_fps=30.0):
     """Ready is set only after the camera opened and the first frame was processed (Willa
     2026-11-12); any failure is written to err and flagged in failed, so the main process can
     refuse to start or abort a block with the reason."""
     try:
         _tracker_loop(shared, lock, stop, source, camera_index, landmark, model_path, ready, fist_threshold,
-                      preview, lms, rec_path, rec_on, rec_done)
+                      preview, lms, rec_path, rec_on, rec_done, blank_fps)
     except BaseException as e:                       # noqa: BLE001 - reported to the main process
         _put_error(err, f"{type(e).__name__}: {e}")
         failed.set()
 
 
 def _tracker_loop(shared, lock, stop, source, camera_index, landmark, model_path, ready, fist_threshold,
-                  preview, lms, rec_path, rec_on, rec_done):
+                  preview, lms, rec_path, rec_on, rec_done, blank_fps=30.0):
     import cv2
     import mediapipe as mp_
     import numpy as np
@@ -102,7 +103,7 @@ def _tracker_loop(shared, lock, stop, source, camera_index, landmark, model_path
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         else:
             if t_prev is not None:
-                time.sleep(max(0.0, 1 / 30 - (time.perf_counter() - t_prev)))
+                time.sleep(max(0.0, 1 / blank_fps - (time.perf_counter() - t_prev)))
             t_cap = time.perf_counter()
             rgb = rng.integers(0, 255, (480, 640, 3), dtype=np.uint8)
         t0 = time.perf_counter()
@@ -126,7 +127,10 @@ def _tracker_loop(shared, lock, stop, source, camera_index, landmark, model_path
                 if writer is None:
                     path = bytes(rec_path[:]).split(b"\0", 1)[0].decode()
                     h, w = rgb.shape[:2]
-                    writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), 30, (w, h))
+                    # the clip's frame rate is the measured one (Willa 2026-11-12: a fixed 30 fps label
+                    # made ~23 fps clips play fast and shifted the settle skip)
+                    writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), round(fps, 2) if fps > 1 else 30.0,
+                                             (w, h))
                 writer.write(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
             elif writer is not None:
                 writer.release()
@@ -152,7 +156,7 @@ class Tracker:
     """Start/stop the tracker process; latest() returns (seq, t_capture, (x, y), ok, fist)."""
 
     def __init__(self, source="camera", camera_index=0, landmark=config.TRACKING["landmark"],
-                 fist_threshold=config.TRACKING["fist_ratio"], preview=False):
+                 fist_threshold=config.TRACKING["fist_ratio"], preview=False, blank_fps=30.0):
         check_model()
         ctx = mp.get_context("spawn")
         self.lock = ctx.Lock()
@@ -162,7 +166,7 @@ class Tracker:
         self.failed = ctx.Event()
         self._err = ctx.RawArray("c", 512)
         self.has_preview = bool(preview)
-        extra = ()
+        extra = (None, None, None, None, None)
         if self.has_preview:
             self._preview = ctx.RawArray("B", PREVIEW_W * PREVIEW_H * 3)
             self._lms = ctx.RawArray("d", 2 * N_LMS)
@@ -172,7 +176,7 @@ class Tracker:
         self.proc = ctx.Process(target=_tracker_main, daemon=True,
                                 args=(self.shared, self.lock, self.stop_ev, source, camera_index,
                                       landmark, str(MODEL), self.ready, self.failed, self._err,
-                                      float(fist_threshold), *extra))
+                                      float(fist_threshold), *extra, float(blank_fps)))      # blank_fps: tests only
 
     def start(self, timeout=30):
         """Returns once the camera is open and the first frame was processed; otherwise raises

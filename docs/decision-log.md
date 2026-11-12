@@ -477,3 +477,11 @@ Run smoke/run-20261112-135353/ (the analysis refuses smoke/). No task outcome wa
 - **Why:** the instrumented gate's precheck refused because WindowServer used 29.6% CPU over the 10 s window. WindowServer is macOS's display compositor, which renders the simulator's own window; screen activity drives it. Idle was 79.4% and no python or docker process ran. No gate measurement exists from that attempt.
 - **Rule:** WindowServer (executable name `WindowServer`) is exempt from the per-process 20% limit. Its CPU still counts toward the system-idle requirement (≥ 70%, excluding the simulator's own tree). Everything else is unchanged.
 - Applies to the latency gate (before and after) and all session preflights (sim/quiet.py).
+
+## 2026-11-12 — Latency gate PASSED (instrumented, 6044deb); fist-clip frame-rate fix
+- **Gate** (from 07beb81, Mac left idle, quiet before and after: idle 94.3% / 98.6%):
+  - all three decoders pass: 0 missed ticks; latest tick 7.7 / 7.7 / 12.7 ms; compute p99.9 0.38 / 0.28 / 0.55 ms (Wiener / Kalman / GRU);
+  - no stall > 20 ms, so there was nothing to attribute;
+  - GC: 128–135 collections per decoder, at most 0.72 ms in any tick; GC is not a stall source.
+  - The first run's 50–70 ms stalls (5228c37) happened while the Mac was in use. The idle rerun has none, which fits an environmental cause but does not prove it (the first run kept no per-tick data). No fix proposed.
+- **Fist clips** are now written at the tracker's measured frame rate instead of a fixed 30 fps label (smoke finding: about 23 fps clips played about 30% fast, and the 0.5 s settle skip covered about 0.65 s). Test with a 15 fps source; mutation-checked. The two smoke clips keep their old label; they were not used for any decision.
