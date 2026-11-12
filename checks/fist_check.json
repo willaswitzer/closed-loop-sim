@@ -1,0 +1,22 @@
+{
+ "fist_ratio_threshold": 1.284,
+ "settle_s": 0.5,
+ "acceptance": {
+  "false_clutch_max": 0.01,
+  "missed_clutch_max": 0.05
+ },
+ "open": {
+  "frames": 583,
+  "no_hand": 0.0,
+  "classified_fist": 0.0
+ },
+ "fist": {
+  "frames": 583,
+  "no_hand": 0.0,
+  "classified_fist": 1.0
+ },
+ "false_clutch_rate": 0.0,
+ "missed_clutch_rate": 0.0,
+ "pass": true,
+ "clip_set": "accept"
+}
