@@ -272,3 +272,21 @@ Each entry: date, decision, who decided, why. Corrections are new entries, never
 - **G4 lower bound:** every eigenvalue ratio must be ≥ 0.5, alongside the maximum ≤ 3.04. This closes the gap flagged in the previous entry. G2/G3/G5 must pass and G1 ≥ 0.257, unchanged.
 - **Correction (Willa):** motor-decoding's item 28 is not running; it waits for Willa's E review. The load seen earlier is E's scoring.
 - **Tests** (`tests/test_endpoint_decisions.py`): candidates are the late group only, with 144 excluded; an early day is never chosen even when it would qualify; a day missing an array is excluded before its gates count (and is never built); a low-ratio model is rejected; the array check reads day 0 and refuses day 508 under J-0.
+
+## 2026-11-11 — Queue authorization after E's report (Willa)
+- When motor-decoding has a committed E report, Claude sets `E_REPORTED_COMMIT` to that commit. The trigger is the first commit after 567aa3e that adds a `docs/*report*.md` mentioning "Experiment E", H4 and H5, with `results/drift_sessions.csv` present in the tree at that commit. A watcher in `scratch/` (PID file `scratch/pids/e-report-watcher.pid`) detects it, using read-only git commands.
+- Before setting it, Claude confirms from the report that it is E's verdict report; if that is ambiguous, Claude stops and asks.
+- Then, in order, via `tools/bg.sh`, each output committed:
+  1. the late-day array check (`checks/late_day_arrays.py`);
+  2. day 508's build;
+  3. day 508's gates and qualification (`sim/endpoint.py`);
+  4. the effect update (`checks/effect_update.py`).
+  Then stop. No latency gate, no power decisions, no schedule.
+- Fallback (Willa): if day 508 is excluded or fails qualification, a dated amendment records that 463 is used and why (mechanical application of ed1ee22) and sets `config.H11A_LATE_DAY = 463`. Then steps 2–4 run for 463. If 463 also fails, stop and report.
+
+## 2026-11-11 — Power check run 1 INVALID: compounding drift scale (Claude; bug found before committing the output)
+- **Symptom:** every drift scale (0, 0.5, 1, 2) gave identical results, with fixed slopes ≈ 0.
+- **Cause:** `h11a_rep` scaled `dryrun.DRIFT` from its current value. Pool workers run many replicates, and each worker's first job was a scale-0 replicate, so the drift was zeroed for all later jobs. In-process, with the drift reset, scale 2 gives fixed slope 0.415 ("supported") against −0.013 at scale 0.
+- **Fix:** scale from a fixed unit (`set_drift`), with a regression test (`tests/test_checks.py::test_power_drift_scaling_does_not_compound`).
+- The invalid output was moved to `scratch/power-INVALID-compounding-drift.json`, not committed as a result. The power check reruns from the fixed commit.
+- **Check of earlier runs:** this compounding was not in the design-power or interval checks, which do not use the dry run's drift. No committed power result used this path.

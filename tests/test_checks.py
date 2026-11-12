@@ -73,3 +73,25 @@ def test_quiet_check_excludes_own_process_tree():
         if "# train" in cmd:                       # standing rule: kill a PID only after checking its command
             subprocess.run(["kill", str(grandchild)])
         child.kill()
+
+
+def test_power_drift_scaling_does_not_compound():
+    """Regression (2026-11-11): pool workers ran many replicates and scaled the drift from its
+    current value, so a scale-0 job zeroed it for every later job in that worker."""
+    pw = load("power")
+    from sim import dryrun
+    unit = dict(pw.DRIFT_UNIT)
+    assert all(v > 0 for v in unit.values())
+    pw.set_drift(0.0)
+    assert all(v == 0 for v in dryrun.DRIFT.values())
+    pw.set_drift(2.0)
+    assert dryrun.DRIFT == {k: 2 * v for k, v in unit.items()}
+    pw.set_drift(1.0)
+    assert dryrun.DRIFT == unit
+
+
+def test_late_day_array_check_refuses_before_e_reports():
+    la = load("late_day_arrays")
+    assert config.E_REPORTED_COMMIT is None
+    with pytest.raises(PermissionError, match="blind guard"):
+        la.main()

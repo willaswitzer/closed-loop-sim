@@ -46,6 +46,16 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from analysis import rules  # noqa: E402
 from sim import config, guards, logio  # noqa: E402
+from sim import dryrun as _dryrun  # noqa: E402
+
+DRIFT_UNIT = dict(_dryrun.DRIFT)        # the test-only drift at scale 1, captured once per process
+
+
+def set_drift(scale):
+    """Scale the dry run's synthetic drift from the fixed unit (never from its current value:
+    pool workers run many replicates, and compounding zeroed the drift after a scale-0 job)."""
+    _dryrun.DRIFT = {k: v * scale for k, v in DRIFT_UNIT.items()}
+    return _dryrun.DRIFT
 
 OUT = config.ROOT / "checks" / "power.json"
 SCALES = (0.0, 0.5, 1.0, 2.0)
@@ -59,7 +69,7 @@ def h11a_rep(args):
     from analysis import report
     from sim import dryrun
     from sim.protocol import run_session
-    dryrun.DRIFT = {k: v * scale for k, v in dryrun.DRIFT.items()}
+    set_drift(scale)
     tmp = Path(tempfile.mkdtemp(dir=config.ROOT / "scratch"))
     try:
         seed = 10_000 + 100 * rep + per_block
@@ -233,7 +243,7 @@ def main():
             print(f"H11a {i + 1}/{len(jobs)} scale {row['scale']} per_block {row['per_block']}: {row['verdict']}", flush=True)
         h11b = list(pool.imap_unordered(h11b_rep, range(a.h11b_reps)))
     from sim import dryrun
-    res = {"git_head": head, "git_dirty": dirty, "n_boot": N_BOOT, "drift_unit": dryrun.DRIFT,
+    res = {"git_head": head, "git_dirty": dirty, "n_boot": N_BOOT, "drift_unit": DRIFT_UNIT,
            "delta": __import__("analysis.rules", fromlist=["DELTA"]).DELTA,
            "H11a": summarize(h11a, ["scale", "per_block"]), "H11b": summarize(h11b, []),
            "H11a_rows": h11a, "H11b_rows": h11b}
