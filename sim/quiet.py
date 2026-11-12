@@ -1,24 +1,52 @@
-"""Quiet-machine check (Willa 2026-11-11): the latency gate and real sessions run only when
-the 1-minute load average is < 1 and no other heavy Python process is running (CPU
-contention would make latency measurements, and the loop's timing, meaningless).
-"Heavy": any other process whose command mentions python using > HEAVY_PCT % CPU, or any
-process matching a known training command (motor-decoding experiments, pytest)."""
+"""Quiet-machine check (Willa 2026-11-11; rule amended 2026-11-12, pre-registered before any
+latency-gate result). The latency gate (before and after) and every session preflight run only
+when, over a 10 s window and excluding the simulator's own process tree:
+  (1) no other heavy process: no process above 20% CPU sustained over the window (CPU time
+      consumed in the window / window length), and no python or docker process at all;
+  (2) system CPU idle >= 70%: 1 - sum(CPU time of processes outside the tree) / (window x
+      number of logical CPUs).
+Load averages are recorded, not used to decide (the Mac's idle baseline sits near 1).
+The own tree: this process, its parent, and all their descendants (tracker, pool workers)."""
 import os
 import subprocess
+import time
 
-MAX_LOAD1 = 1.0
+WINDOW_S = 10.0
 HEAVY_PCT = 20.0
-TRAINING_PATTERNS = ("experiments/", "pytest", "train", "select_hyper.py", "power.py")
+MIN_IDLE = 0.70
+NAMED = ("python", "docker")
 
 
-def _table():
-    out = subprocess.run(["ps", "-Ao", "pid=,ppid=,pcpu=,command="], capture_output=True, text=True).stdout
-    rows = []
+def _cputime(s):
+    """ps 'time' ([[dd-]hh:]mm:ss.ss) -> seconds."""
+    days = 0
+    if "-" in s:
+        d, s = s.split("-", 1)
+        days = int(d)
+    parts = [float(p) for p in s.split(":")]
+    sec = 0.0
+    for p in parts:
+        sec = sec * 60 + p
+    return days * 86400 + sec
+
+
+def _sample():
+    """{pid: (ppid, cpu_seconds, executable path)} for every process."""
+    out = subprocess.run(["ps", "-Ao", "pid=,ppid=,time=,comm="], capture_output=True, text=True).stdout
+    rows = {}
     for line in out.splitlines():
         parts = line.split(None, 3)
         if len(parts) == 4:
-            rows.append((int(parts[0]), int(parts[1]), float(parts[2]), parts[3]))
+            try:
+                rows[int(parts[0])] = (int(parts[1]), _cputime(parts[2]), parts[3])
+            except ValueError:
+                continue
     return rows
+
+
+def _table():
+    """[(pid, ppid, cpu_seconds, comm)] (kept for own_tree)."""
+    return [(pid, ppid, cpu, comm) for pid, (ppid, cpu, comm) in _sample().items()]
 
 
 def own_tree(rows, root=None):
@@ -37,19 +65,35 @@ def own_tree(rows, root=None):
     return tree
 
 
-def check():
-    load1 = os.getloadavg()[0]
-    rows = _table()
-    mine = own_tree(rows)
-    heavy = []
-    for pid, ppid, pcpu, cmd in rows:
-        if pid in mine or "python" not in cmd.lower():
+def _named(comm):
+    base = os.path.basename(comm).lower()
+    return any(n in base for n in NAMED)
+
+
+def check(window_s=WINDOW_S, sample=_sample, sleep=time.sleep, ncpu=None, root=None):
+    ncpu = ncpu or os.cpu_count()
+    a = sample()
+    sleep(window_s)
+    b = sample()
+    rows = [(pid, ppid, cpu, comm) for pid, (ppid, cpu, comm) in b.items()]
+    mine = own_tree(rows, root=root)
+    heavy, named, busy = [], [], 0.0
+    for pid, (ppid, cpu, comm) in b.items():
+        if pid in mine:
             continue
-        training = any(p in cmd for p in TRAINING_PATTERNS)
-        if pcpu > HEAVY_PCT or training:
-            heavy.append({"pid": pid, "pcpu": pcpu, "command": cmd[:160], "training_pattern": training})
-    return {"load1": load1, "max_load1": MAX_LOAD1, "heavy_python": heavy, "excluded_own_pids": sorted(mine),
-            "quiet": load1 < MAX_LOAD1 and not heavy}
+        used = max(cpu - a[pid][1], 0.0) if pid in a else 0.0     # new processes: counted from the next check
+        busy += used
+        pct = 100.0 * used / window_s
+        if pct > HEAVY_PCT:
+            heavy.append({"pid": pid, "pcpu_window": round(pct, 1), "command": comm[:160]})
+        if _named(comm):
+            named.append({"pid": pid, "pcpu_window": round(pct, 1), "command": comm[:160]})
+    idle = 1.0 - busy / (window_s * ncpu)
+    return {"rule": "2026-11-12: no heavy (>20% over window) or python/docker process outside own tree; idle >= 0.70",
+            "window_s": window_s, "ncpu": ncpu, "idle_excl_own": round(idle, 4), "min_idle": MIN_IDLE,
+            "heavy": heavy, "python_or_docker": named, "excluded_own_pids": sorted(mine),
+            "loadavg_recorded": list(os.getloadavg()),
+            "quiet": idle >= MIN_IDLE and not heavy and not named}
 
 
 if __name__ == "__main__":

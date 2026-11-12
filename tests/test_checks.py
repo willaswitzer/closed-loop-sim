@@ -31,48 +31,70 @@ def test_power_summary():
     assert s["P(adaptive_stable)"] == 0.25 and abs(s["mean_ci90_adaptive_width"] - 0.2) < 1e-12
 
 
-def test_quiet_check_shape(monkeypatch):
+def _fake_samples(a, b):
+    it = iter([a, b])
+    return lambda: next(it)
+
+
+def test_quiet_rule_2026_11_12(monkeypatch):
+    """Pre-registered rule: no foreign process > 20% CPU over the window, no foreign python or
+    docker process, idle >= 70% excluding the own tree; load averages recorded, not deciding."""
     from sim import quiet
-    monkeypatch.setattr(quiet.os, "getloadavg", lambda: (3.0, 0, 0))
-    r = quiet.check()
-    assert r["quiet"] is False and r["load1"] == 3.0
-    monkeypatch.setattr(quiet.os, "getloadavg", lambda: (0.2, 0, 0))
-    fake = "  1 0 95.0 /usr/bin/python3 experiments/random_target.py\n  2 0 1.0 /bin/zsh\n"
-    monkeypatch.setattr(quiet.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": fake})())
-    r = quiet.check()
-    assert r["quiet"] is False and r["heavy_python"][0]["pid"] == 1
-    monkeypatch.setattr(quiet.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": "  2 0 1.0 /bin/zsh\n"})())
-    assert quiet.check()["quiet"] is True
+    nosleep = lambda s: None
+    monkeypatch.setattr(quiet.os, "getloadavg", lambda: (3.0, 2.5, 2.0))      # high load: ignored
+    base = {2: (1, 0.0, "/bin/zsh")}
+    r = quiet.check(10, _fake_samples(base, {2: (1, 0.5, "/bin/zsh")}), nosleep, ncpu=8, root=50)
+    assert r["quiet"] is True and r["loadavg_recorded"] == [3.0, 2.5, 2.0] and r["idle_excl_own"] > 0.99
+    r = quiet.check(10, _fake_samples({**base, 3: (1, 0.0, "/usr/bin/Xcode")},
+                                      {**base, 3: (1, 3.0, "/usr/bin/Xcode")}), nosleep, ncpu=8, root=50)
+    assert r["quiet"] is False and r["heavy"][0]["pid"] == 3 and r["heavy"][0]["pcpu_window"] == 30.0
+    for exe in ("/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python",
+                "/usr/local/bin/com.docker.backend"):
+        r = quiet.check(10, _fake_samples({**base, 4: (1, 0.0, exe)}, {**base, 4: (1, 0.01, exe)}), nosleep,
+                        ncpu=8, root=50)
+        assert r["quiet"] is False and r["python_or_docker"][0]["pid"] == 4 and not r["heavy"]   # idle but named
+    many_a = {10 + i: (1, 0.0, f"/usr/bin/svc{i}") for i in range(10)}
+    many_b = {10 + i: (1, 1.5, f"/usr/bin/svc{i}") for i in range(10)}       # 15% each: none heavy
+    r = quiet.check(10, _fake_samples(many_a, many_b), nosleep, ncpu=2, root=50)
+    assert not r["heavy"] and abs(r["idle_excl_own"] - 0.25) < 1e-9 and r["quiet"] is False
+    own_a = {50: (1, 0.0, "/x/Python"), 51: (50, 0.0, "/x/Python"), 52: (51, 0.0, "/x/Python")}
+    own_b = {50: (1, 10.0, "/x/Python"), 51: (50, 10.0, "/x/Python"), 52: (51, 10.0, "/x/Python")}
+    r = quiet.check(10, _fake_samples(own_a, own_b), nosleep, ncpu=2, root=50)
+    assert r["quiet"] is True and {50, 51, 52} <= set(r["excluded_own_pids"]) and r["idle_excl_own"] == 1.0
 
 
 def test_quiet_check_excludes_own_process_tree():
-    """The check must not count the simulator's own processes: a child and a grandchild of the
-    test process, both python with a training-pattern command line (so they would be flagged
-    if foreign), are excluded; the same command line in a foreign process is flagged."""
+    """The gate's own tree is excluded: a child and a grandchild of the running process, both
+    python and both burning CPU (so they would fail the check if foreign), are neither flagged
+    nor counted against idle; a foreign root does not exclude them."""
     import subprocess
     import sys
-    import time
     from sim import quiet
+    burn = "import time\nt = time.time()\nwhile time.time() - t < 30: pass  # quiet-test burn"
     code = ("import subprocess, sys, time\n"
-            "g = subprocess.Popen([sys.executable, '-c', '# train\\nimport time\\ntime.sleep(30)'])\n"
+            f"g = subprocess.Popen([sys.executable, '-c', {burn!r}])\n"
             "print(g.pid, flush=True)\n"
-            "time.sleep(30)  # train")
+            "t = time.time()\nwhile time.time() - t < 30: pass  # quiet-test burn")
     child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    grandchild = None
     try:
         grandchild = int(child.stdout.readline())
-        time.sleep(0.3)
-        r = quiet.check()
-        flagged = {h["pid"] for h in r["heavy_python"]}
+        r = quiet.check(window_s=2.0)
+        flagged = {h["pid"] for h in r["heavy"] + r["python_or_docker"]}
         assert child.pid in r["excluded_own_pids"] and grandchild in r["excluded_own_pids"]
         assert child.pid not in flagged and grandchild not in flagged
         rows = quiet._table()
         assert child.pid in quiet.own_tree(rows) and grandchild in quiet.own_tree(rows)
         assert grandchild not in quiet.own_tree(rows, root=999_999_999)   # foreign root: not excluded
+        foreign = quiet.check(window_s=2.0, root=999_999_999)             # seen from outside, they fail it
+        assert {child.pid, grandchild} <= {h["pid"] for h in foreign["python_or_docker"]}
     finally:
-        cmd = subprocess.run(["ps", "-p", str(grandchild), "-o", "command="], capture_output=True, text=True).stdout
-        if "# train" in cmd:                       # standing rule: kill a PID only after checking its command
-            subprocess.run(["kill", str(grandchild)])
-        child.kill()
+        for pid in (grandchild, child.pid):
+            if pid is None:
+                continue
+            cmd = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
+            if "quiet-test burn" in cmd:                # standing rule: kill a PID only after checking its command
+                subprocess.run(["kill", str(pid)])
 
 
 def test_power_drift_scaling_does_not_compound():

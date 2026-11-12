@@ -10,9 +10,11 @@ drawing without a window).
 Gated, per decoder: compute time per tick (hand sample -> task update) p99.9 <= 20 ms, and
 no missed tick (no tick starting more than 20 ms late). Reported, not gated: render time,
 tracker inference time and frame rate.
-Runs only on a quiet machine (Willa 2026-11-11; sim/quiet.py: load average < 1, no other
-heavy Python process), checked before the run and again after it; both checks are recorded,
-and a run whose machine was not quiet at either check does not count. Scheduled right
+Runs only on a quiet machine (sim/quiet.py; rule amended 2026-11-12, pre-registered before any
+gate result: over 10 s, no process outside the own tree > 20% CPU, no python/docker process
+outside it, system idle >= 70% excluding it; load averages recorded only), checked before the
+run and again after it; both checks are recorded, and a run whose machine was not quiet at
+either check does not count. Scheduled right
 before the pilot.
 Output: checks/latency_gate.json.
 
@@ -94,7 +96,7 @@ def main():
         tracker.stop()
         renderer.close()
     res["quiet_after"] = quiet.check()
-    res["machine_quiet"] = pre["quiet"] and not res["quiet_after"]["heavy_python"]
+    res["machine_quiet"] = pre["quiet"] and res["quiet_after"]["quiet"]
     res["all_pass"] = res["machine_quiet"] and all(v["pass"] for v in res["decoders"].values())
     OUT.write_text(json.dumps(res, indent=1))
     print("ALL PASS" if res["all_pass"] else "GATE FAILED")
