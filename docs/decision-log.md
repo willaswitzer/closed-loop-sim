@@ -516,3 +516,21 @@ Run smoke/run-20261112-135353/ (the analysis refuses smoke/). No task outcome wa
 - J-5 rerun from 0c3bd48 (c7ff03a): Wiener best 10 lags alpha 1e3 (R² 0.638), was alpha 1e4 (0.568; now 0.611). Kalman (lag 0, q 0.3) and GRU (128) unchanged; Kalman R² 0.509 → 0.581, GRU 0.656 → 0.640.
 - Not covered by a rule Willa gave tonight; conservative option: **HYPER in sim/decoders.py is not changed** (it feeds the spec and the power check), and the remaining reruns tonight use the current HYPER. Whether HYPER follows J-5's rule (alpha 1e3) is Willa's call in the morning; if it changes, the power check reruns with it.
 - The effect update uses the Kalman only (unchanged choice), so it is unaffected by this question.
+
+## 2026-11-12 (night, unattended) — Reruns under the closed-loop encoder guard: summary
+All from committed code on a clean tree; old-vs-new tables are in each commit message. The neural activity is simulated.
+- **J-5** (c7ff03a): Wiener 10/1e4 → 10/1e3 (R² 0.568 → 0.638); Kalman and GRU unchanged. HYPER kept (entry above).
+- **Effect update** (1ab8a3c) and **cells** (f268bfd), information only: Δ 0.592 [0.456, 0.731] → 0.612 [0.471, 0.763]; F_late success 2% → 16.5%, A_late 74% → 76.5%; fixed offline R² late −0.99 → −0.20. Power at Δ 0.98–1.00 (unchanged), at 0.5Δ 0.55–1.00 → 0.58–1.00.
+- **Power run 4** (from f268bfd): H11a P(supported) at drift scale 0 / 0.5 / 1 / 2: 0 / 0.20–0.40 / 0.90–1.00 / 1.00 → 0 / 0.55–0.75 / 1.00 / 1.00; P(not supported) at scale 0: 0.70 / 0.50 → 0.50 / 0.70 (24 / 36 per block; n = 20). H11b 0.1 supported / 0.9 inconclusive (unchanged).
+- **Latency gate, guard counts only (no rerun; Willa).** I replayed the gate's exact blocks (same seeds, 30,000 ticks each) with the fast clock in the scratchpad, since the simulated user does not depend on wall time. Results, as velocity-clipped ticks / ticks with any channel above the ceiling / channel-ticks above the ceiling:
+  - calibration: 6.4% / 5.8% / 0.096%;
+  - Wiener: 5.2% / 5.7% / 0.099%;
+  - Kalman: 4.2% / 4.5% / 0.079%;
+  - GRU: 5.3% / 6.1% / 0.105%.
+  The gate's timing verdict (6044deb) is about compute time and is not affected; the guard adds a few vector operations per tick.
+- **How often the ceiling binds in normal operation** (strict counter), as ticks with any channel above the ceiling / channel-ticks:
+  - Willa's real hand, P1: calibration 0.25% / 0.005%, tuning block 2 0.38% / 0.008%, tuning block 3 0.07% / 0.002%;
+  - monkey M's day-0 kinematics: 0.04% / 0.001%;
+  - the simulated user: 4.5–6.8% / 0.08–0.10%, because its speed is above the clip on 4–6% of ticks (95th percentile 22 cm/s) and it sustains near-clip speeds.
+  For the real hand it is ~0. For the simulated-user results the guard binds on ~5% of ticks but on ~0.1% of channel-ticks, and the changes above are what that does.
+- **Nothing is running.** The P2 preflight runs its own quiet check.
