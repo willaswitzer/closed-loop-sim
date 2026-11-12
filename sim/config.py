@@ -46,7 +46,7 @@ TRACKING = {
     "one_euro_min_cutoff": 1.0,   # PILOT
     "one_euro_beta": 0.05,        # PILOT
     "loss_timeout_s": 0.2,        # no landmark for > 200 ms = tracking loss
-    "fist_ratio": 1.3,            # PILOT; J-20 clutch threshold (sim/tracking.py fist_ratio)
+    "fist_ratio": 1.284,          # PILOT; J-20 clutch threshold (sim/tracking.py fist_ratio); P1 tuning set 2026-11-12 (checks/fist_threshold.json), was 1.3
 }
 LATENCY_GATE_MS = 20.0
 # Read identically at every session, practice and pilot block (frozen with the spec; Willa 2026-11-11/12)

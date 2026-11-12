@@ -1,0 +1,8 @@
+{
+ "threshold": 1.284,
+ "fist_p99": 0.7903970698345625,
+ "open_p01": 1.7775414811367023,
+ "overlap": false,
+ "frames_open": 582,
+ "frames_fist": 584
+}
