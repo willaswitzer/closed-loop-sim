@@ -28,7 +28,7 @@ from vendor.motor_decoding.decoders.rnn import GRUDecoder
 # offline R² on dry-run calibration blocks; the Kalman restricted to the velocity state (J-7).
 # GRU seed: per session, from the schedule (>= 1).
 HYPER = {
-    "Wiener": {"n_lags": 10, "alpha": 1e4},
+    "Wiener": {"n_lags": 10, "alpha": 1e3},
     "Kalman": {"lag": 0, "q_scale": 0.3, "r_shrink": 0.0, "state": "vel"},
     "GRU": {"hidden": 128, "seed": 1},
 }
