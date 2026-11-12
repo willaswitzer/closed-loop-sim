@@ -1,0 +1,103 @@
+{
+ "git_head": "711f16b95615619766a4aad4c7a2bb17c6c4227e",
+ "git_dirty": [],
+ "ticks": 30000,
+ "hyper": {
+  "Wiener": {
+   "n_lags": 10,
+   "alpha": 10000.0
+  },
+  "Kalman": {
+   "lag": 0,
+   "q_scale": 0.3,
+   "r_shrink": 0.0,
+   "state": "vel"
+  },
+  "GRU": {
+   "hidden": 128,
+   "seed": 1
+  }
+ },
+ "encoding_fingerprint": "e0207512cab1c107",
+ "quiet_before": {
+  "rule": "2026-11-12: no heavy (>20% over window) or python/docker process outside own tree; idle >= 0.70",
+  "window_s": 10.0,
+  "ncpu": 8,
+  "idle_excl_own": 0.9646,
+  "min_idle": 0.7,
+  "heavy": [],
+  "python_or_docker": [],
+  "excluded_own_pids": [
+   87064,
+   87066,
+   87099
+  ],
+  "loadavg_recorded": [
+   1.17724609375,
+   1.26708984375,
+   2.046875
+  ],
+  "quiet": true
+ },
+ "decoders": {
+  "Wiener": {
+   "n_ticks": 30000,
+   "compute_ms_p50": 0.11875003110617399,
+   "compute_ms_p999": 1.049088475294432,
+   "compute_ms_max": 52.10587504552677,
+   "late_ms_max": 59.66795899439603,
+   "missed_ticks": 8,
+   "render_ms_p99": 0.2985925966640919,
+   "tracker_fps": 26.2617903242642,
+   "tracker_inference_ms_last": 12.494332971982658,
+   "pass": false
+  },
+  "Kalman": {
+   "n_ticks": 30000,
+   "compute_ms_p50": 0.12495799455791712,
+   "compute_ms_p999": 4.152750333422507,
+   "compute_ms_max": 72.38495798083022,
+   "late_ms_max": 55.001875036396086,
+   "missed_ticks": 6,
+   "render_ms_p99": 0.4274219815852113,
+   "tracker_fps": 26.74966290869381,
+   "tracker_inference_ms_last": 11.54583296738565,
+   "pass": false
+  },
+  "GRU": {
+   "n_ticks": 30000,
+   "compute_ms_p50": 0.15866599278524518,
+   "compute_ms_p999": 0.5455832340521746,
+   "compute_ms_max": 1.2919580331072211,
+   "late_ms_max": 7.670832972507924,
+   "missed_ticks": 0,
+   "render_ms_p99": 0.2720834576757624,
+   "tracker_fps": 24.07300551710309,
+   "tracker_inference_ms_last": 11.46920898463577,
+   "pass": true
+  }
+ },
+ "quiet_after": {
+  "rule": "2026-11-12: no heavy (>20% over window) or python/docker process outside own tree; idle >= 0.70",
+  "window_s": 10.0,
+  "ncpu": 8,
+  "idle_excl_own": 0.9716,
+  "min_idle": 0.7,
+  "heavy": [],
+  "python_or_docker": [],
+  "excluded_own_pids": [
+   87064,
+   87066,
+   87102,
+   87854
+  ],
+  "loadavg_recorded": [
+   1.28564453125,
+   1.60009765625,
+   1.83642578125
+  ],
+  "quiet": true
+ },
+ "machine_quiet": true,
+ "all_pass": false
+}
