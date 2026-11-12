@@ -58,17 +58,17 @@ def blocks():
         n_val = int(0.2 * n_fit)
         masks = {"fit": np.arange(T) < n_fit, "gru_train": np.arange(T) < n_fit - n_val,
                  "gru_val": (np.arange(T) >= n_fit - n_val) & (np.arange(T) < n_fit), "held": np.arange(T) >= n_fit}
-        out.append((A["smoothed"], A["hand_vel"].astype(np.float32), A["hand_pos"], masks))
+        out.append((A["smoothed"], A["hand_vel"].astype(np.float32), A["hand_pos"], masks, A["clutched"].astype(bool)))
     return out, m.fingerprint()
 
 
 def score(kind, h, data_blocks):
     rs = []
-    for X, y, pos, mk in data_blocks:
+    for X, y, pos, mk, cl in data_blocks:
         if kind == "GRU":
-            d = decoders.fit("GRU", X, y, pos, mk["gru_train"], mk["gru_val"], hyper={**h, "seed": 0})
+            d = decoders.fit("GRU", X, y, pos, mk["gru_train"], mk["gru_val"], hyper={**h, "seed": 0}, clutched=cl)
         else:
-            d = decoders.fit(kind, X, y, pos, mk["fit"], hyper=h)
+            d = decoders.fit(kind, X, y, pos, mk["fit"], hyper=h, clutched=cl)
         rs.append(decoders.r2(y[mk["held"]], decoders.batch_predict(d, X)[mk["held"]]))
     return float(np.mean(rs)), rs
 

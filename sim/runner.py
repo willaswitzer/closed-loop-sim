@@ -97,7 +97,8 @@ def latency_selftest(enc, hand, targets, P, n_ticks=500):
     X = np.abs(rng.normal(0.2, 0.1, (T, len(enc.b)))).astype(np.float32)
     y = rng.normal(0, 5, (T, 2)).astype(np.float32)
     dec = fit("GRU", X, y, np.cumsum(y, 0) * config.BIN, np.r_[np.ones(2400, bool), np.zeros(600, bool)],
-              np.r_[np.zeros(2400, bool), np.ones(600, bool)], hyper={"hidden": 128, "seed": 1, "max_epochs": 1})
+              np.r_[np.zeros(2400, bool), np.ones(600, bool)], hyper={"hidden": 128, "seed": 1, "max_epochs": 1},
+              clutched=np.zeros(T, bool))                  # synthetic timing data: no clutch
     b = Block("decoder", enc, 0, hand, targets, dict(P, timeout_s=1e9), 1, 0, decoder=dec, clock=RealClock(),
               max_ticks=n_ticks).run()
     c = np.array(b.rows["compute_ms"])

@@ -222,10 +222,11 @@ def _fits(cal, fit):
     from .decoders import HYPER
     A = cal.arrays()
     X, y, pos = A["smoothed"].astype(np.float32), A["hand_vel"].astype(np.float32), A["hand_pos"]
+    cl = A["clutched"].astype(bool)
     T = len(X)
     secs = {}
     t0 = time.time()
-    dec = fit("Kalman", X, y, pos, np.ones(T, bool))
+    dec = fit("Kalman", X, y, pos, np.ones(T, bool), clutched=cl)
     secs["adaptive_Kalman"] = time.time() - t0
     n_fit = int(0.75 * T)
     n_val = int(0.2 * n_fit)
@@ -234,8 +235,8 @@ def _fits(cal, fit):
         t0 = time.time()
         if kind == "GRU":
             fit("GRU", X, y, pos, idx < n_fit - n_val, (idx >= n_fit - n_val) & (idx < n_fit),
-                hyper=dict(HYPER["GRU"], seed=1))
+                hyper=dict(HYPER["GRU"], seed=1), clutched=cl)
         else:
-            fit(kind, X, y, pos, idx < n_fit)
+            fit(kind, X, y, pos, idx < n_fit, clutched=cl)
         secs[f"h11b_{kind}"] = time.time() - t0
     return {k: round(v, 2) for k, v in secs.items()}, dec

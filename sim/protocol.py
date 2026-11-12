@@ -104,11 +104,12 @@ def run_session(entry, trials, env, attempt=0):
     cal = run_block("01_calibration", "hand", trials["calibration"], seeds["calibration"], seeds["tasks"][1])
     A = cal.arrays()
     X, y, pos = A["smoothed"].astype(np.float32), A["hand_vel"].astype(np.float32), A["hand_pos"]
+    cl = A["clutched"].astype(bool)
     T = len(X)
 
     env.log(f"[{name}] fit")
     if kind == "h11a":
-        adaptive = decoders.fit(H11A_DECODER, X, y, pos, np.ones(T, bool))
+        adaptive = decoders.fit(H11A_DECODER, X, y, pos, np.ones(T, bool), clutched=cl)
         if name == "S1":
             if env.fixed_store.exists():
                 raise FileExistsError(f"{env.fixed_store} exists: the fixed decoder is calibrated once, in S1")
@@ -137,9 +138,9 @@ def run_session(entry, trials, env, attempt=0):
         for kind_d in decoders.HYPER:
             if kind_d == "GRU":
                 h = dict(decoders.HYPER["GRU"], seed=int(seeds["fit"] % 1000) + 1)
-                d = decoders.fit("GRU", X, y, pos, gru_train, gru_val, hyper=h)
+                d = decoders.fit("GRU", X, y, pos, gru_train, gru_val, hyper=h, clutched=cl)
             else:
-                d = decoders.fit(kind_d, X, y, pos, fit_mask)
+                d = decoders.fit(kind_d, X, y, pos, fit_mask, clutched=cl)
             pred = decoders.batch_predict(d, X)[held]
             off[f"y_pred_{kind_d}"] = pred
             rec.setdefault("decoder_fingerprints", {})[kind_d] = d.fingerprint()

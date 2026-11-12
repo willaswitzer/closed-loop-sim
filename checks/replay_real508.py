@@ -40,7 +40,7 @@ def main():
     _, _, test5 = data.splits(DAY)
     X0, X5 = data.smooth(Y0.astype(np.float32)), data.smooth(Y5.astype(np.float32))
     v0, v5 = s0["velocity"].astype(np.float32), s5["velocity"].astype(np.float32)
-    kal = decoders.fit("Kalman", X0, v0, s0["position"], train)
+    kal = decoders.fit("Kalman", X0, v0, s0["position"], train, clutched=np.zeros(len(X0), bool))   # real monkey data: no clutch
     enc5 = build_encoding.load_for_day(DAY)
     sim5 = enc5.simulate(s5["velocity"], seed=0, position=s5["position"], already_led=False)
     Xs5 = data.smooth(sim5.astype(np.float32))

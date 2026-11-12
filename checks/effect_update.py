@@ -116,7 +116,7 @@ def calibration(enc, seed, targets, P):
     A = b.arrays()
     T = len(A["tick"])
     X, y = A["smoothed"].astype(np.float32), A["hand_vel"].astype(np.float32)
-    dec = decoders.fit("Kalman", X, y, A["hand_pos"], np.ones(T, bool))
+    dec = decoders.fit("Kalman", X, y, A["hand_pos"], np.ones(T, bool), clutched=A["clutched"].astype(bool))
     return dec, (X, y, A["hand_pos"], T)
 
 

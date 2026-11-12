@@ -74,7 +74,7 @@ def main():
         time.sleep(3)
         for kind in ("Wiener", "Kalman", "GRU"):
             d = decoders.fit(kind, cal["smoothed"], cal["hand_vel"].astype(np.float32), cal["hand_pos"], fit,
-                             val if kind == "GRU" else None)
+                             val if kind == "GRU" else None, clutched=cal["clutched"].astype(bool))
             b = Block("decoder", m, 700_010, PollingUser(tracker, 700_011), targets, dict(P, timeout_s=10.0),
                       10_000, 700_012, decoder=d, clock=RealClock(), renderer=renderer, max_ticks=a.ticks).run()
             c = np.array(b.rows["compute_ms"])

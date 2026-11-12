@@ -80,7 +80,7 @@ class RealClock:
 class Block:
     def __init__(self, mode, encoding_model, enc_seed, hand_source, targets, task_params,
                  n_trials, task_seed, decoder=None, clock=None, renderer=None, max_ticks=None,
-                 meta=None, start_cursor=(0.0, 0.0)):
+                 meta=None, start_cursor=(0.0, 0.0), task_rule=None):
         if mode not in ("hand", "decoder", "oracle"):
             raise ValueError(mode)
         if mode == "decoder" and decoder is None:
@@ -93,7 +93,10 @@ class Block:
         if decoder is not None:
             decoder.reset()
         self.hand = hand_source
-        self.task = CenterOut(targets, task_params, n_trials, task_seed)
+        # Willa 2026-11-12: calibration (hand) blocks use the center-hold rule, decoder/oracle blocks the delay
+        # task_rule overrides it (tests only; every session, check and pilot uses the default)
+        self.task = CenterOut(targets, task_params, n_trials, task_seed,
+                              rule=task_rule or ("center_hold" if mode == "hand" else "delay"))
         self.clock = clock or FastClock()
         self.renderer = renderer
         self.half = task_params["workspace_half_cm"]

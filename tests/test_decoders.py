@@ -38,7 +38,7 @@ def test_smoother_streaming_equals_batch(calib):
 def test_online_equals_batch(calib, kind, hyper):
     counts, X, y, pos, fit = calib
     val = ~fit if kind == "GRU" else None
-    d = decoders.fit(kind, X, y, pos, fit, val, hyper=hyper)
+    d = decoders.fit(kind, X, y, pos, fit, val, hyper=hyper, clutched=np.zeros(len(X), bool))
     assert not d.keep[-1]
     batch = decoders.batch_predict(d, X)
     d.reset()
@@ -48,7 +48,7 @@ def test_online_equals_batch(calib, kind, hyper):
 
 def test_reset_restores_state(calib):
     counts, X, y, pos, fit = calib
-    d = decoders.fit("Kalman", X, y, pos, fit, hyper={"lag": 1, "q_scale": 1.0, "r_shrink": 0.5, "state": "pva"})
+    d = decoders.fit("Kalman", X, y, pos, fit, hyper={"lag": 1, "q_scale": 1.0, "r_shrink": 0.5, "state": "pva"}, clutched=np.zeros(len(X), bool))
     a = np.stack([d.step(x) for x in X[:200]])
     d.reset()                                         # per-block state only: the session's EMA carries on
     carried = np.stack([d.step(x) for x in X[:200]])
@@ -61,9 +61,9 @@ def test_reset_restores_state(calib):
 
 def test_fingerprint_stable_and_distinct(calib):
     counts, X, y, pos, fit = calib
-    d1 = decoders.fit("Wiener", X, y, pos, fit, hyper={"n_lags": 5, "alpha": 10.0})
-    d2 = decoders.fit("Wiener", X, y, pos, fit, hyper={"n_lags": 5, "alpha": 10.0})
-    d3 = decoders.fit("Wiener", X, y, pos, fit, hyper={"n_lags": 5, "alpha": 100.0})
+    d1 = decoders.fit("Wiener", X, y, pos, fit, hyper={"n_lags": 5, "alpha": 10.0}, clutched=np.zeros(len(X), bool))
+    d2 = decoders.fit("Wiener", X, y, pos, fit, hyper={"n_lags": 5, "alpha": 10.0}, clutched=np.zeros(len(X), bool))
+    d3 = decoders.fit("Wiener", X, y, pos, fit, hyper={"n_lags": 5, "alpha": 100.0}, clutched=np.zeros(len(X), bool))
     assert d1.fingerprint() == d2.fingerprint() != d3.fingerprint()
 
 
@@ -71,7 +71,7 @@ def test_fingerprint_stable_and_distinct(calib):
 
 def test_normalization_is_causal(calib):
     counts, X, y, pos, fit = calib
-    d = decoders.fit("Kalman", X, y, pos, fit, hyper={"lag": 0, "q_scale": 1.0, "r_shrink": 0.5, "state": "vel"})
+    d = decoders.fit("Kalman", X, y, pos, fit, hyper={"lag": 0, "q_scale": 1.0, "r_shrink": 0.5, "state": "vel"}, clutched=np.zeros(len(X), bool))
     X2 = X.copy()
     X2[1500:, :] += 5.0                               # change everything from bin 1500 on
     for f in (lambda Z: decoders.running_mean_normalize(Z[:, d.keep], d.cal_mean),
@@ -96,7 +96,7 @@ def test_normalization_identical_across_decoders_and_conditions(calib, kind, hyp
     the pilot do) runs exactly like the freshly fitted (adaptive) object in a new session."""
     counts, X, y, pos, fit = calib
     val = ~fit if kind == "GRU" else None
-    d = decoders.fit(kind, X, y, pos, fit, val, hyper=hyper)
+    d = decoders.fit(kind, X, y, pos, fit, val, hyper=hyper, clutched=np.zeros(len(X), bool))
     assert decoders.NORM_TAU_S == 60.0 and np.isclose(decoders.NORM_ALPHA, 1 - np.exp(-0.02 / 60))
     assert np.allclose(d.cal_mean, X[fit][:, d.keep].mean(0))
     seen = []
@@ -112,7 +112,7 @@ def test_normalization_identical_across_decoders_and_conditions(calib, kind, hyp
 
 def test_step_change_decays_with_60s_time_constant(calib):
     counts, X, y, pos, fit = calib
-    d = decoders.fit("Wiener", X, y, pos, fit, hyper={"n_lags": 5, "alpha": 10.0})
+    d = decoders.fit("Wiener", X, y, pos, fit, hyper={"n_lags": 5, "alpha": 10.0}, clutched=np.zeros(len(X), bool))
     T, t0, step = 9000, 100, 2.0
     Z = np.tile(d.cal_mean, (T, 1)).astype(np.float64)
     Z[t0:, 0] += step                                 # a rate step in channel 0

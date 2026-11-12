@@ -177,10 +177,19 @@ class OnlineGRU(Online):
 ONLINE = {"Wiener": OnlineWiener, "Kalman": OnlineKalman, "GRU": OnlineGRU}
 
 
-def fit(kind, X, y, position, fit_mask, val_mask=None, hyper=None):
+def fit(kind, X, y, position, fit_mask, val_mask=None, hyper=None, *, clutched):
     """Fit one decoder on calibration data and return its online wrapper.
     X [T, C] smoothed counts; y [T, 2] hand velocity (cm/s); position [T, 2] hand position
-    (cm; Kalman pva); fit_mask: training bins; val_mask: GRU early-stopping bins."""
+    (cm; Kalman pva); fit_mask: training bins; val_mask: GRU early-stopping bins.
+    clutched [T] (required; Willa 2026-11-12): clutched bins never enter a fit (training,
+    early-stopping or the calibration mean): the encoder sees zero velocity there while the
+    label is the clutch's repositioning speed."""
+    clutched = np.asarray(clutched, bool)
+    if clutched.shape != (len(X),):
+        raise ValueError("clutched must be one flag per bin")
+    fit_mask = np.asarray(fit_mask, bool) & ~clutched
+    if val_mask is not None:
+        val_mask = np.asarray(val_mask, bool) & ~clutched
     h = dict(HYPER[kind] if hyper is None else hyper)
     keep = active_units(X, fit_mask, config.BIN, config.MIN_RATE_HZ)
     Xk = X[:, keep]

@@ -62,7 +62,7 @@ def _run(seed_enc=0, perturb_at=None, n=600):
     rng = np.random.default_rng(0)
     X = np.abs(rng.normal(0.3, 0.1, (500, 8))).astype(np.float32)
     y = rng.normal(0, 3, (500, 2)).astype(np.float32)
-    dec = decoders.fit("Wiener", X, y, None, np.ones(500, bool), hyper={"n_lags": 3, "alpha": 10.0})
+    dec = decoders.fit("Wiener", X, y, None, np.ones(500, bool), hyper={"n_lags": 3, "alpha": 10.0}, clutched=np.zeros(500, bool))
     return Block("decoder", toy_model(), seed_enc, hands.RecordedTrace(v), data.target_layout(0)[0], P, 1, 0,
                  decoder=dec, max_ticks=n).run().arrays()
 
@@ -148,16 +148,17 @@ def day0_blocks():
     cal = Block("hand", enc, 1, hands.SimulatedUser(1, hand_range_cm=10.0), tg, P0, 60, 1).run()
     A = cal.arrays()
     dec = decoders.fit("Kalman", A["smoothed"], A["hand_vel"].astype(np.float32), A["hand_pos"],
-                       np.ones(len(A["tick"]), bool))
+                       np.ones(len(A["tick"]), bool), clutched=A["clutched"].astype(bool))
     d = Block("decoder", enc, 2, hands.SimulatedUser(2, hand_range_cm=10.0), tg, P0, 40, 2, decoder=dec).run()
     o = Block("oracle", enc, 1, hands.SimulatedUser(1, hand_range_cm=10.0), tg, P0, 60, 1).run()
-    return enc, cal, d, o
+    hd = Block("hand", enc, 1, hands.SimulatedUser(1, hand_range_cm=10.0), tg, P0, 60, 1, task_rule="delay").run()
+    return enc, cal, d, o, hd
 
 
 def test_intended_position_resets_at_every_recentre(day0_blocks):
     """At every reset tick the origin is re-anchored: the next tick's intended position is the
     hand's displacement over that one tick (decoder mode, with clutching)."""
-    _, _, d, _ = day0_blocks
+    _, _, d, _, _ = day0_blocks
     A = d.arrays()
     assert A["clutched"].any()
     j = np.flatnonzero(A["reset"][:-1])
@@ -166,14 +167,16 @@ def test_intended_position_resets_at_every_recentre(day0_blocks):
     assert np.allclose(A["intended_pos"][j + 1], A["hand_pos"][j + 1] - A["hand_pos"][j], atol=1e-9)
 
 
-def test_perfect_decoder_position_term_matches_hand_calibration(day0_blocks):
-    """A perfect decoder (oracle mode) gives the position term the same distribution of inputs
-    as hand-mode calibration: quantiles of clip(p)/POS_SCALE within 0.05 feature units."""
+def test_perfect_decoder_position_term_matches_hand_mode_same_rule(day0_blocks):
+    """Under the same task rule, a perfect decoder (oracle mode) gives the position term the same
+    distribution of inputs as hand mode: re-anchoring makes the modes equivalent. Quantiles of
+    clip(p)/POS_SCALE within 0.05 feature units. (Across the two rules, calibration's
+    center-hold blocks vs decoder blocks, they differ by design: Willa 2026-11-12.)"""
     from sim.encoding import POS_SCALE
-    enc, cal, _, o = day0_blocks
+    enc, _, _, o, hd = day0_blocks
     f = lambda b: np.clip(b.arrays()["intended_pos"], -enc.pos_clip, enc.pos_clip) / POS_SCALE
     q = [1, 5, 25, 50, 75, 95, 99]
-    assert np.abs(np.percentile(f(o), q, axis=0) - np.percentile(f(cal), q, axis=0)).max() < 0.05
+    assert np.abs(np.percentile(f(o), q, axis=0) - np.percentile(f(hd), q, axis=0)).max() < 0.05
 
 
 def test_position_input_stays_in_fit_range_in_failing_trials():
@@ -205,3 +208,63 @@ def test_position_input_stays_in_fit_range_in_failing_trials():
     assert np.abs(A["intended_pos"]).max() > enc.pos_clip                   # the raw position does leave the range
     assert np.all(ph >= lo - 1e-12) and np.all(ph <= hi + 1e-12)            # the term's input never does
     assert np.isclose(np.abs(ph).max(), enc.pos_clip / POS_SCALE)          # it saturates at the edge
+
+
+
+# ---- calibration rule vs decoder rule; clutched bins never fitted (Willa 2026-11-12)
+
+def test_calibration_blocks_have_return_trials_and_center_holds_decoder_blocks_do_not():
+    tg, dist = data.target_layout(0)
+    P0 = dict(config.TASK, target_distance_cm=dist)
+    hand = Block("hand", toy_model(), 0, hands.SimulatedUser(1, hand_range_cm=10.0), tg, P0, 6, 0)
+    assert hand.task.rule == "center_hold"
+    hand.run()
+    ev = [e[1] for e in hand.task.events]
+    A = hand.arrays()
+    hold = int(round(P0["center_hold_s"] / config.BIN))
+    for t in hand.trials():                                     # each reach began after a center hold
+        i = int(np.flatnonzero(A["tick"] == t["onset_tick"])[0])
+        c = A["cursor"][i - hold:i]
+        assert np.all(np.hypot(c[:, 0], c[:, 1]) <= P0["center_radius_cm"] + 1e-9)
+    ends = [t["end_tick"] for t in hand.trials()]
+    assert not any(A["reset"][np.isin(A["tick"], ends)])        # no recentre after an outward trial
+    assert "center_on" in ev and "delay_on" not in ev           # return trials
+    for mode, kw in (("decoder", {"decoder": _BrokenDecoder()}), ("oracle", {})):
+        b = Block(mode, toy_model(), 0, hands.SimulatedUser(1, hand_range_cm=10.0), tg, dict(P0, timeout_s=2.0), 4, 0, **kw)
+        assert b.task.rule == "delay"
+        b.run()
+        ev = [e[1] for e in b.task.events]
+        assert "center_on" not in ev and "delay_on" in ev and "center_timeout_reset" not in ev
+
+
+def test_clutched_bins_never_enter_a_fit(monkeypatch):
+    """Fail if a clutched bin reaches any fitted decoder's training, early-stopping or
+    calibration-mean bins, at every call path (decoders.fit requires the mask)."""
+    from sim import decoders
+    rng = np.random.default_rng(0)
+    T, C = 3000, 6
+    X = np.abs(rng.normal(0.4, 0.1, (T, C))).astype(np.float32)
+    y = rng.normal(0, 5, (T, 2)).astype(np.float32)
+    cl = np.zeros(T, bool)
+    cl[500:700] = cl[2500:2600] = True
+    X[cl] = 50.0                                                # poison: would move any mean it entered
+    with pytest.raises(TypeError):
+        decoders.fit("Kalman", X, y, np.cumsum(y, 0) * 0.02, np.ones(T, bool))      # no mask: refused
+    seen = {}
+    for kind, cls in (("Wiener", decoders.WienerDecoder), ("Kalman", decoders.KalmanDecoder), ("GRU", decoders.GRUDecoder)):
+        orig = cls.fit
+
+        def spy(self, Xk, yk, mask, *a, _k=kind, _o=orig, **kw):
+            seen[_k] = (np.asarray(mask, bool).copy(), a[0] if (a and _k == "GRU") else kw.get("val_mask"))
+            return _o(self, Xk, yk, mask, *a, **kw)
+        monkeypatch.setattr(cls, "fit", spy)
+    val = np.zeros(T, bool)
+    val[2400:] = True
+    for kind, h in (("Wiener", {"n_lags": 3, "alpha": 10.0}), ("Kalman", {"lag": 0, "q_scale": 1.0, "r_shrink": 0.5, "state": "vel"}),
+                    ("GRU", {"hidden": 8, "seed": 1, "max_epochs": 1})):
+        d = decoders.fit(kind, X, y, np.cumsum(y, 0) * 0.02, ~val, val if kind == "GRU" else None, hyper=h, clutched=cl)
+        m, v = seen[kind]
+        assert not (m & cl).any(), kind
+        if v is not None:
+            assert not (np.asarray(v, bool) & cl).any(), kind
+        assert d.cal_mean.max() < 5.0, kind                     # the poisoned bins never entered the mean
