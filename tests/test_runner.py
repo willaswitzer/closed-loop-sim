@@ -22,8 +22,8 @@ def test_calendar_gap_and_daily_cap():
     runner.check_calendar(two, now + timedelta(days=1, hours=-10))
 
 
-def test_session_refused_until_freeze():
-    assert config.FREEZE_COMMIT is None
+def test_session_refused_until_freeze(monkeypatch):
+    monkeypatch.setattr(config, "FREEZE_COMMIT", None)       # spec frozen 2026-11-13: test the refusal itself
     with pytest.raises(SystemExit, match="not frozen"):
         runner.check_git()
 
