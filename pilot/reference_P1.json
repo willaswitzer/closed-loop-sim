@@ -1,0 +1,39 @@
+{
+ "source": "P1 fist-check accept-open clip (accept-open-20261112-171414.mp4), whole-clip median (Willa 2026-11-12)",
+ "clip": "accept-open-20261112-171414.mp4",
+ "clip_sha256": "f2cb5847d1f70c453304503078af48e2a8cd978699abecce6481ab3a2c5233a5",
+ "fps": 31.24,
+ "frame_size": [
+  640,
+  480
+ ],
+ "aspect": 0.75,
+ "landmark": 5,
+ "position": [
+  0.475649356842041,
+  0.44991788268089294
+ ],
+ "hand_scale": 0.20590033720597206,
+ "tolerance": 0.05,
+ "parts": {
+  "whole_clip": {
+   "frames_with_hand": 599,
+   "frames": 599,
+   "position": [
+    0.475649356842041,
+    0.44991788268089294
+   ],
+   "hand_scale": 0.20590033720597206
+  },
+  "held_still": {
+   "frames_with_hand": 156,
+   "frames": 156,
+   "position": [
+    0.4761655926704407,
+    0.43115653097629547
+   ],
+   "hand_scale": 0.1767285311737089
+  }
+ },
+ "coordinates": "MediaPipe normalized, raw (unmirrored) camera image"
+}
