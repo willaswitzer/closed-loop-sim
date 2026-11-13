@@ -6,3 +6,4 @@ scratch/
 schedule/key-sealed.json
 *.pyc
 models/mediapipe/*.task
+sessions/*/decoder-identity-sealed.json

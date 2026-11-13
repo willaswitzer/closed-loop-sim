@@ -11,6 +11,7 @@
   blocks       closed-loop blocks in the schedule's code order, rest between blocks
 Logs carry the block CODE only, never the condition (J-15).
 """
+import hashlib
 import json
 import pickle
 import time
@@ -27,6 +28,9 @@ FIT_FRACTION = 0.75          # J-14
 GRU_VAL_FRACTION = 0.2       # of the fit part
 REST_S = 60
 RERUN_EXCLUDED_FRAC = 0.20
+# Amendment A1 (post-freeze, Willa 2026-11-13; decision log): decoder identities leave the logs
+IDENTITY_KEYS = ("decoder", "decoder_fingerprint")
+IDENTITY_SIDECAR = "decoder-identity-sealed.json"     # gitignored; its sha256 goes into session.json
 
 
 class SessionAborted(RuntimeError):
@@ -89,6 +93,10 @@ def run_session(entry, trials, env, attempt=0):
         rest_s[0] += time.monotonic() - r0
     head, dirty = logio.git_state()
     rec["git_head"], rec["git_dirty"] = head, dirty
+    identity = {"session": name, "note": "sealed until unblinding (amendment A1)", "blocks": {}}
+
+    def write_identity():
+        (out / IDENTITY_SIDECAR).write_text(json.dumps(identity, indent=1, sort_keys=True))
 
     def run_block(label, mode, n, enc_seed, task_seed, decoder=None, extra=None):
         if env.renderer is not None:
@@ -99,6 +107,8 @@ def run_session(entry, trials, env, attempt=0):
                   task_seed, decoder=decoder, clock=env.clock_factory(), renderer=env.renderer,
                   meta={"session": name, "day": day, "label": label})
         b.run()
+        identity["blocks"][label] = {k: b.meta.pop(k) for k in IDENTITY_KEYS if k in b.meta}
+        write_identity()                           # before the block log, so no block is saved without it
         logio.save_block(b, out, label, extra)
         rec["blocks"].append({"label": label, **(extra or {}), "completed": b.meta["completed"],
                               "n_ticks": b.meta["n_ticks"],
@@ -159,9 +169,10 @@ def run_session(entry, trials, env, attempt=0):
                 d = decoders.fit(kind_d, X, y, pos, fit_mask, clutched=cl)
             pred = decoders.batch_predict(d, X)[held]
             off[f"y_pred_{kind_d}"] = pred
-            rec.setdefault("decoder_fingerprints", {})[kind_d] = d.fingerprint()
+            identity.setdefault("decoder_fingerprints", {})[kind_d] = d.fingerprint()
             pool[kind_d] = d
         np.savez_compressed(out / "02_offline.npz", **off)
+        write_identity()
 
     n = trials["h11a_block"] if kind == "h11a" else trials["h11b_block"]
     reruns = []
@@ -187,5 +198,7 @@ def run_session(entry, trials, env, attempt=0):
     rec["block_minutes"] = sum(b["n_ticks"] for b in rec["blocks"]) * config.BIN / 60
     rec["rest_minutes"] = rest_s[0] / 60
     rec["over_planning_target"] = rec["wall_minutes"] > config.SESSION_PLANNING_TARGET_MIN
+    write_identity()
+    rec["decoder_identity_sha256"] = hashlib.sha256((out / IDENTITY_SIDECAR).read_bytes()).hexdigest()
     (out / "session.json").write_text(json.dumps(rec, indent=1))
     return rec

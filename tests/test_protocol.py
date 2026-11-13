@@ -42,7 +42,9 @@ def test_second_s1_refused(run, tmp_path):
 
 def test_block_sequence(run):
     path, _ = run
-    names = sorted(p.stem for p in (path / "sessions" / "S1").glob("*.json") if p.stem != "session")
+    from sim.protocol import IDENTITY_SIDECAR          # amendment A1: the sealed sidecar is not a block
+    names = sorted(p.stem for p in (path / "sessions" / "S1").glob("*.json")
+                   if p.stem != "session" and p.name != IDENTITY_SIDECAR)
     assert names[0] == "00_practice" and names[1] == "01_calibration" and len(names) == 6
 
 
