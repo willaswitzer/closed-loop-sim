@@ -78,13 +78,14 @@ def step_fist(a, d):
 
 def _block(a, d, mode, n, seed, label, decoder=None):
     from .display import Renderer
-    from .runner import latency_selftest, setup_camera
+    from .runner import latency_selftest, pre_block, setup_camera
     from .tracking import Tracker
     guards.check_day(0)
     enc = build_encoding.load_for_day(0)
     targets, dist = data.target_layout(0)
     P = dict(config.TASK, target_distance_cm=dist)
-    tracker = Tracker("camera", a.camera, fist_threshold=config.TRACKING["fist_ratio"]).start()
+    tracker = Tracker("camera", a.camera, fist_threshold=config.TRACKING["fist_ratio"], preview=True,
+                      preview_on=False).start()                 # Willa 2026-11-12: hand-position screens
     r = Renderer(P["workspace_half_cm"], fullscreen=not a.window)
     try:
         hand = setup_camera(r, tracker, config.TRACKING)
@@ -95,6 +96,7 @@ def _block(a, d, mode, n, seed, label, decoder=None):
             raise
         if r.message(f"Smoke test: {label} block ({n} trials)\nPress SPACE to start") == "quit":
             raise SystemExit("stopped")
+        pre_block(r, tracker, hand, label)                      # Willa 2026-11-12
         b = Block(mode, enc, seed, hand, targets, P, n, seed, decoder=decoder, clock=RealClock(), renderer=r,
                   meta={"smoke": True, "label": label}).run()
         logio.save_block(b, d, label, {"smoke": True})
@@ -102,7 +104,7 @@ def _block(a, d, mode, n, seed, label, decoder=None):
             raise SystemExit(f"smoke {label} block stopped: {b.meta['aborted']} (block log saved)")
         r.message("Block done. Thank you.", wait_key=False)
         time.sleep(1.0)
-        return {"step": label, "latency_selftest": lat, "aborted": b.meta.get("aborted"),
+        return {"step": label, "latency_selftest": lat, "setup": hand.setup, "aborted": b.meta.get("aborted"),
                 "completed": b.meta.get("completed"), "tracker": tracker.stats(), **safety_only(b, enc)}
     finally:
         tracker.stop()

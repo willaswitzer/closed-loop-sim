@@ -51,11 +51,12 @@ class Renderer:
         pygame.display.flip()
         return None
 
-    def preview(self, view, lines=(), scale=2):
+    def preview(self, view, lines=(), scale=2, marker=None, marker_radius=None):
         """Setup steps only (camera check, fist check; Willa 2026-11-12): the live camera frame
         with the hand landmarks, a HAND DETECTED / NO HAND indicator and instruction lines.
         view = Tracker.preview(). Returns 'quit' (Esc), 'space' (Space) or None. Never called
-        by Block (blocks show the cursor display only)."""
+        by Block (blocks show the cursor display only). marker (Willa 2026-11-12): the setup
+        reference in the preview's 0-1 coordinates, drawn as a ring of marker_radius image widths."""
         result = self.events()
         if result == "quit":
             return "quit"
@@ -65,6 +66,12 @@ class Renderer:
         x0, y0 = self.cx - w * scale // 2, 70
         self.screen.fill(BG)
         self.screen.blit(surf, (x0, y0))
+        if marker is not None:
+            mx, my = int(x0 + marker[0] * w * scale), int(y0 + marker[1] * h * scale)
+            rad = max(4, int((marker_radius or 0.02) * w * scale))
+            pygame.draw.circle(self.screen, (240, 200, 60), (mx, my), rad, 2)
+            pygame.draw.line(self.screen, (240, 200, 60), (mx - 6, my), (mx + 6, my), 2)
+            pygame.draw.line(self.screen, (240, 200, 60), (mx, my - 6), (mx, my + 6), 2)
         ok = lms is not None
         if ok:
             for lx, ly in lms:
@@ -95,6 +102,16 @@ class Renderer:
             if not wait_key or ev == "space":
                 return None
             pygame.time.wait(20)
+
+    def message_live(self, text):
+        """One frame of a full-screen message that the caller redraws (live setup status, Willa
+        2026-11-12). Returns 'quit', 'space' or None, so a polling loop can still take SPACE."""
+        self.screen.fill(BG)
+        for i, line in enumerate(text.split("\n")):
+            img = self.font.render(line, True, CURSOR)
+            self.screen.blit(img, (self.cx - img.get_width() // 2, self.cy - 60 + 34 * i))
+        pygame.display.flip()
+        return self.events()
 
     def close(self):
         pygame.quit()

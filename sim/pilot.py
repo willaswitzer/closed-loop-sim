@@ -94,15 +94,41 @@ def tuning_count(sdir):
     return len(list(sdir.glob("tune-*"))) if sdir.exists() else 0
 
 
+def speed_clip_fracs(hand_vel, clutched, speed_clip):
+    """Ticks whose hand speed exceeds the encoder's speed clip: over ticks driving the encoder (not
+    clutched; the target's definition since Willa 2026-11-12, decision log) and over all ticks (the
+    earlier definition, still reported). None where there are no such ticks."""
+    sp = np.hypot(*np.asarray(hand_vel, float).reshape(-1, 2).T)
+    over = sp > speed_clip
+    driving = ~np.asarray(clutched, bool)
+    out = {"speed_clipped_frac": None, "speed_clipped_frac_driving": None, "driving_ticks": int(driving.sum())}
+    if len(sp):
+        out["speed_clipped_frac"] = float(over.mean())
+    if driving.any():
+        out["speed_clipped_frac_driving"] = float(over[driving].mean())
+    return out
+
+
+def hand_scale_median(A):
+    """Median per-tick hand scale over tracked ticks (Willa 2026-11-12); None if none was logged."""
+    if "hand_scale" not in A:
+        return None
+    s = np.asarray(A["hand_scale"], float)[np.asarray(A["tracked"], bool)]
+    s = s[np.isfinite(s)]
+    if len(s) == 0:
+        return None
+    return float(np.median(s))
+
+
 def _safety(b, enc):
     A = b.arrays()
-    sp = np.hypot(*A["hand_vel"].T) if len(A["tick"]) else np.zeros(0)
     return {"tracking_lost_frac": float(1 - A["tracked"].mean()),
             "compute_ms_p999": float(np.percentile(A["compute_ms"], 99.9)),
             "late_ms_max": float(1e3 * A["late_s"].max()),
             "render_ms_p99": float(np.percentile(A["render_ms"], 99)),
             "cam_age_ms_median": float(1e3 * np.median(A["cam_age_s"])),
-            "speed_clipped_frac": float((sp > enc.speed_clip).mean()),
+            **speed_clip_fracs(A["hand_vel"], A["clutched"], enc.speed_clip),
+            "hand_scale_median": hand_scale_median(A),
             "encoder_guard": b.meta.get("encoder_guard")}   # Willa 2026-11-12 (decision log f77e6b3)
 
 
@@ -111,8 +137,12 @@ def _hand_block_usability(b, enc):
     s = _safety(b, enc)
     return {**s, "minutes": len(A["tick"]) * config.BIN / 60,
             "clutched_frac": float(A["clutched"].mean()),
-            # Willa 2026-11-12: pilot usability target, reported per hand block
-            "speed_clip_target": {"limit": config.SPEED_CLIP_TARGET, "met": s["speed_clipped_frac"] <= config.SPEED_CLIP_TARGET},
+            # Willa 2026-11-12: pilot usability target, reported per hand block; 2026-11-12: judged on
+            # the ticks driving the encoder (not clutched), the all-ticks fraction reported beside it
+            "speed_clip_target": {"limit": config.SPEED_CLIP_TARGET, "on": "ticks driving the encoder (not clutched)",
+                                  "met": (s["speed_clipped_frac_driving"] is not None
+                                          and s["speed_clipped_frac_driving"] <= config.SPEED_CLIP_TARGET),
+                                  "all_ticks_frac": s["speed_clipped_frac"]},
             "hand_control": hand_control_summary(b.mode, b.task.trials, b.task.p["timeout_s"])}
 
 
@@ -135,7 +165,7 @@ def params_from_args(a):
 def cmd_pilot(a):
     from .decoders import fit
     from .display import Renderer
-    from .runner import latency_selftest, rest, setup_camera
+    from .runner import latency_selftest, pre_block, rest, setup_camera
     from .tracking import Tracker
     guards.check_day(0)
     tr, P = params_from_args(a)
@@ -163,10 +193,12 @@ def cmd_pilot(a):
         last = sorted(sdir.glob("tune-*/usability.json"))[-1]
         prev = json.loads(last.read_text())
         rec["params_same_as_last_tune"] = prev["tracking"] == tr and prev["task"] == P
-    tracker = Tracker("camera", a.camera, fist_threshold=tr["fist_ratio"]).start()
+    # Willa 2026-11-12: preview tracker, switched on only on the hand-position screens
+    tracker = Tracker("camera", a.camera, fist_threshold=tr["fist_ratio"], preview=True, preview_on=False).start()
     r = Renderer(P["workspace_half_cm"], fullscreen=not a.window)
     try:
         hand = setup_camera(r, tracker, tr)
+        rec["setup"] = hand.setup                    # Willa 2026-11-12: origin and the reference check
         rec["latency_selftest"] = latency_selftest(enc, hand, targets, P, renderer=r)
         if not rec["latency_selftest"]["pass"]:
             raise SystemExit(f"latency self-test failed (stop criterion): {rec['latency_selftest']}")
@@ -175,6 +207,7 @@ def cmd_pilot(a):
             if r.message(f"Pilot {a.session}: {label} ({n} trials)\n\n" + "\n".join(config.INSTRUCTIONS)
                          + "\n\nPress SPACE") == "quit":
                 raise SystemExit("stopped at the pilot")
+            pre_block(r, tracker, hand, label)              # Willa 2026-11-12
             b = Block(mode, enc, seed, hand, targets, P, n, seed, decoder=decoder, clock=RealClock(), renderer=r,
                       meta={"pilot": True, "label": label}).run()
             logio.save_block(b, out, label, {"pilot_params": {"tracking": tr}})

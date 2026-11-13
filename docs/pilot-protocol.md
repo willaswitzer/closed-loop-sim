@@ -138,6 +138,7 @@ In the lab notebook, record:
 - tracking lost on ≤ 2% of ticks in every block, and no block has > 20% of its trials excluded;
 - hand control: success ≥ 95%, median acquisition time 0.8–1.3 s;
 - encoder speed-clip saturation ≤ 2% of ticks in every hand block (ticks whose hand speed exceeds the encoding model's speed clip; Willa 2026-11-12), reported per block;
+  - *Definition correction (Willa 2026-11-12, after P2 tuning block 1):* counted over the ticks driving the encoder (not clutched), the target's stated purpose (encoder saturation); clutched ticks give the encoder zero intended velocity. The all-ticks fraction is still reported beside it.
 - H11a-structure length (practice through the last block) ≤ 25 min, and an estimated C-session length ≤ 30 min (6 × 16 trials + the measured GRU fit time);
 - arm fatigue ≤ 5/10 at the end;
 - no accidental clutch noticed in the closed-loop blocks.
@@ -170,3 +171,9 @@ Once, after C2 and right before S1 (`python -m sim.runner practice`):
 - **Logs:** go to `sessions/_practice/`. The analysis lists the practice (blocks and stop reason) and never analyzes it.
 - **Enforced:** S1's preflight refuses until `practice.json` records the practice as done. It runs once; a stopped run is restarted from block 1, and its earlier logs are kept in `stopped-<time>/`.
 - **Why:** S1 (day 0) is always the first H11a session, so my practice gains are confounded with recording day in slope_A. Practising to a plateau beforehand shrinks that confound. The interaction removes the part common to both conditions.
+
+## 8. Pre-freeze usability changes (Willa 2026-11-12, after P2 tuning block 1)
+- **Setup reference.** P1's fist-check accept-open clip (`data/clips/accept-open-20261112-171414.mp4`, same sitting as P1's tuning blocks) gives the reference: the median image position of the tracked landmark (5) and the median hand scale over the whole clip, built by `python -m sim.reference build` into `pilot/reference_P1.json` (clip sha256 recorded). P1 tuning block 3's own image position cannot be rebuilt: blocks logged the hand only relative to the setup origin, which was not logged.
+- **Hand-position screen.** The camera check, every setup and the screen before every block (tuning, calibration, decoder blocks, practice, sessions) show the live camera preview with the reference marker and "hand at reference: yes/no". The hand is at the reference within 0.05 image widths (32 px of 640; 2.5 cm of hand movement at gain 50). On the setup and pre-block screens SPACE is accepted only at the reference. The preview is switched off before the block starts, and a block refuses to start while it is on.
+- **Logged in every block:** the setup origin (image units), the setup check against the reference and its hand scale; that block's pre-block check; and per tick the hand scale (wrist to index-finger knuckle, image-width units; NaN without a camera hand). Each hand block reports its median hand scale.
+

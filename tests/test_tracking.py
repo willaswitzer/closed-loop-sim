@@ -105,19 +105,29 @@ def test_block_trackers_have_no_preview():
 
 
 def test_only_setup_steps_create_preview_trackers():
-    """Source scan: preview=True appears only in the camera check and the fist recorder; every
-    block path (sessions, practice, pilot, smoke blocks, latency gate) starts a plain tracker."""
+    """Source scan. Willa 2026-11-12: the camera check and the fist recorder have an always-on
+    preview. Willa 2026-11-12: block paths (sessions, practice, pilot, smoke) start a preview tracker
+    with the preview switched OFF (preview_on=False), switched on only on the hand-position screen
+    (tests/test_reference.py checks it is off in every block); the latency gate keeps a plain tracker."""
     import re
     from sim import config
     hits = {}
     for f in list((config.ROOT / "sim").glob("*.py")) + list((config.ROOT / "checks").glob("*.py")):
         for m in re.finditer(r"Tracker\([^)]*\)", f.read_text()):
-            hits.setdefault(f.name, []).append("preview=True" in m.group(0))
-    with_preview = {f for f, v in hits.items() if any(v)}
-    assert with_preview == {"runner.py", "fist_check.py"}, with_preview
+            hits.setdefault(f.name, []).append(m.group(0))
+    always_on = set()
+    switched = set()
+    for f, calls in hits.items():
+        for call in calls:
+            if "preview=True" in call and "preview_on=False" in call:
+                switched.add(f)
+            elif "preview=True" in call:
+                always_on.add(f)
+    assert always_on == {"runner.py", "fist_check.py"}, always_on
+    assert switched == {"runner.py", "pilot.py", "smoke.py"}, switched
     src = (config.ROOT / "sim" / "runner.py").read_text()
     body = src[src.index("def camera_check("):src.index("def cmd_smoke(")]
-    assert src.count("preview=True") == body.count("preview=True") == 1
+    assert body.count("preview=True") == 1 and "preview_on" not in body
 
 
 def test_block_never_draws_the_preview():

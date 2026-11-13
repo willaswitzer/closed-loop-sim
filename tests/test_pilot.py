@@ -148,6 +148,9 @@ def test_pilot_flags_reach_filter_tracker_task_and_display(tmp_path, monkeypatch
         def latest(self):
             return (1, 0.0, (0.5, 0.5), True, False)
 
+        def alive(self):                       # Willa 2026-11-12: the hand-position screen checks it
+            return True
+
         def stop(self):
             seen["tracker_stopped"] = True
 
@@ -158,6 +161,9 @@ def test_pilot_flags_reach_filter_tracker_task_and_display(tmp_path, monkeypatch
         def message(self, text, wait_key=True):
             return None
 
+        def message_live(self, text):          # Willa 2026-11-12: the hand-position screen (no preview here)
+            return "space"
+
         def close(self):
             pass
 
@@ -166,7 +172,9 @@ def test_pilot_flags_reach_filter_tracker_task_and_display(tmp_path, monkeypatch
         raise _Captured
 
     import sim.quiet
+    import sim.reference
     monkeypatch.setattr(sim.quiet, "check", lambda: {"quiet": True})
+    monkeypatch.setattr(sim.reference, "load", lambda *a, **k: None)   # independent of the committed reference
     monkeypatch.setattr(sim.tracking, "Tracker", FakeTracker)
     monkeypatch.setattr(sim.display, "Renderer", FakeRenderer)
     monkeypatch.setattr(runner, "latency_selftest", fake_selftest)

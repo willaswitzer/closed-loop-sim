@@ -48,7 +48,7 @@ class Env:
     """What differs between a real session and a dry run."""
 
     def __init__(self, encoding_for_day, hand_factory, out_dir, fixed_store, resolve,
-                 targets, task_params, clock_factory, renderer=None, rest=None, log=print):
+                 targets, task_params, clock_factory, renderer=None, rest=None, log=print, pre_block=None):
         self.encoding_for_day = encoding_for_day      # day -> EncodingModel
         self.hand_factory = hand_factory              # (session, block_name) -> hand source
         self.out_dir = Path(out_dir)
@@ -59,6 +59,7 @@ class Env:
         self.renderer = renderer
         self.rest = rest or (lambda s: None)
         self.log = log
+        self.pre_block = pre_block                    # label -> None: the hand-position screen (Willa 2026-11-12)
 
 
 def _calibration_trial_labels(block):
@@ -85,6 +86,8 @@ def run_session(entry, trials, env, attempt=0):
     def run_block(label, mode, n, enc_seed, task_seed, decoder=None, extra=None):
         if env.renderer is not None:
             env.renderer.status = extra.get("code", "") if extra else label
+        if env.pre_block is not None:
+            env.pre_block(label)
         b = Block(mode, enc, enc_seed, env.hand_factory(name, label), env.targets, env.task_params, n,
                   task_seed, decoder=decoder, clock=env.clock_factory(), renderer=env.renderer,
                   meta={"session": name, "day": day, "label": label})

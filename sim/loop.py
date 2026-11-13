@@ -138,6 +138,8 @@ class Block:
                                      # per-tick timing (Willa 2026-11-12; recording only, no criterion):
                                      "t_hand_ms", "t_enc_ms", "t_decoder_ms", "t_task_ms", "t_overhead_ms",
                                      "gc_ms", "gc_n", "gc_gen", "t_since_start_s",
+                                     # hand scale per tick (Willa 2026-11-12; camera hand only, else NaN)
+                                     "hand_scale",
                                      # encoder guard per tick: input velocity clipped; channels at the ceiling
                                      "enc_vel_clipped", "enc_ceiling_hits")}
 
@@ -166,6 +168,16 @@ class Block:
         tracker = getattr(self.hand, "tracker", None)
         if tracker is not None and not hasattr(tracker, "alive"):
             tracker = None
+        # Willa 2026-11-12: the setup preview never runs during a block
+        active = getattr(tracker, "preview_active", None)
+        if active is not None and active():
+            raise RuntimeError("the camera preview is still on at block start (runner.reference_screen switches it off)")
+        # Willa 2026-11-12: every block logs the setup origin and hand scale, and its own pre-block check,
+        # so the reference can be rebuilt from session logs
+        self.meta["setup"] = getattr(self.hand, "setup", None)
+        self.meta["pre_block"] = getattr(self.hand, "pre_block", None)
+        if hasattr(self.hand, "pre_block"):
+            self.hand.pre_block = None
         while not self.task.done and tick < self.max_ticks:
             late = self.clock.wait_next(tick)
             if tracker is not None and not tracker.alive():
@@ -227,6 +239,7 @@ class Block:
             r["hand_pos"].append(pos); r["hand_vel"].append(vel); r["tracked"].append(tracked)
             r["cam_age_s"].append(age); r["clutched"].append(clutched); r["intended_pos"].append(p_int); r["counts"].append(counts); r["rate"].append(self.enc.last_rate)
             r["enc_vel_clipped"].append(self.enc.last_vel_clipped); r["enc_ceiling_hits"].append(self.enc.last_hits)
+            r["hand_scale"].append(getattr(self.hand, "last_scale", float("nan")))
             r["smoothed"].append(xs); r["decoded"].append(decoded); r["cursor"].append(self.cursor.copy())
             r["phase"].append(PHASE_CODE[phase]); r["target"].append((*target[0], target[1]))
             r["reset"].append(reset); r["compute_ms"].append(compute_ms); r["render_ms"].append(render_ms)

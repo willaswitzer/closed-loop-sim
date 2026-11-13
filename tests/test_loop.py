@@ -83,7 +83,7 @@ def test_determinism():
     a, b = _run(), _run()
     for k in a:
         if k not in ("compute_ms", "render_ms", "late_s") + TIMING:
-            assert np.array_equal(a[k], b[k]), k
+            assert np.array_equal(a[k], b[k], equal_nan=a[k].dtype.kind == "f"), k   # hand_scale is NaN without a camera
     c = _run(seed_enc=1)
     assert not np.array_equal(a["counts"], c["counts"])
 

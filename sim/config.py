@@ -53,5 +53,5 @@ LATENCY_GATE_MS = 20.0
 INSTRUCTIONS = ("Clutch when your hand nears the edge of your comfortable range or of the camera view;",
                 "otherwise keep steering. Acquisition time includes clutch time.",
                 "Make smooth, moderate-speed reaches; don't flick.")
-SPEED_CLIP_TARGET = 0.02          # pilot usability target: <= 2% of hand-block ticks above the encoder's speed clip
+SPEED_CLIP_TARGET = 0.02          # pilot usability target: <= 2% of a hand block's ticks driving the encoder (not clutched) above its speed clip (2026-11-12)
 TIMING_FLAG_MISSED_TICKS = 5      # Willa 2026-11-12: a block with more missed ticks (> 20 ms late) is flagged

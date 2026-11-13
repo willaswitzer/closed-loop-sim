@@ -136,6 +136,10 @@ class CameraHand:
         self.origin = None
         self.v_frame = np.zeros(2)  # velocity from the two latest frames, held between frames
         self._n_since_loss = 0      # frames received since the start or the last loss
+        self.last_scale = float("nan")  # hand scale of the latest frame (Willa 2026-11-12; NaN without a hand)
+        self.setup = None           # set by runner.setup_camera: origin and the reference check
+        self.reference = None       # the setup reference (sim/reference.py), for the pre-block screens
+        self.pre_block = None       # set by runner.pre_block; Block.run logs it and clears it
 
     def set_origin(self, xy_norm):
         self.origin = np.asarray(xy_norm, dtype=np.float64)
@@ -149,6 +153,10 @@ class CameraHand:
     def sample(self, tick, view):
         now = self.clock()
         seq, t_cap, xy, ok, fist = self.tracker.latest()
+        self.last_scale = float("nan")
+        scale_of = getattr(self.tracker, "hand_scale", None)
+        if ok and scale_of is not None:
+            self.last_scale = scale_of()
         if ok and seq != self.last_seq and self.origin is not None:
             self.last_seq = seq
             self.frames.append((t_cap, self.filter(t_cap, self._to_cm(xy))))
