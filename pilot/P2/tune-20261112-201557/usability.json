@@ -1,0 +1,106 @@
+{
+ "pilot_session": "P2",
+ "stage": "tune",
+ "start": "2026-11-12T20:15:57",
+ "tracking": {
+  "landmark": 5,
+  "gain_cm_per_unit": 50.0,
+  "one_euro_min_cutoff": 1.0,
+  "one_euro_beta": 0.05,
+  "loss_timeout_s": 0.2,
+  "fist_ratio": 1.284
+ },
+ "task": {
+  "n_targets": 8,
+  "target_distance_cm": 7.804670615571483,
+  "target_radius_cm": 1.5,
+  "center_radius_cm": 1.5,
+  "center_hold_s": 0.3,
+  "intertrial_delay_s": 0.5,
+  "target_hold_s": 0.5,
+  "timeout_s": 10.0,
+  "workspace_half_cm": 14.0
+ },
+ "git_head": "5e76ad3f6743801c9aa9afc6af97162043199658",
+ "quiet_check": {
+  "rule": "2026-11-12: no heavy (>20% over window; WindowServer exempt) or python/docker process outside own tree; idle >= 0.70 (WindowServer counted)",
+  "window_s": 10.0,
+  "ncpu": 8,
+  "idle_excl_own": 0.9297,
+  "min_idle": 0.7,
+  "heavy": [],
+  "python_or_docker": [],
+  "excluded_own_pids": [
+   2650,
+   35045,
+   35049
+  ],
+  "loadavg_recorded": [
+   2.20263671875,
+   2.9296875,
+   2.87841796875
+  ],
+  "quiet": true
+ },
+ "setup": {
+  "origin_xy": [
+   0.43295836448669434,
+   0.46229028701782227
+  ],
+  "hand_scale": 0.20105449685805948,
+  "reference": {
+   "source": "P1 fist-check accept-open clip (accept-open-20261112-171414.mp4), whole-clip median (Willa 2026-11-12)",
+   "position": [
+    0.475649356842041,
+    0.44991788268089294
+   ],
+   "hand_scale": 0.20590033720597206
+  },
+  "tolerance": 0.05,
+  "offset": [
+   -0.04269099235534668,
+   0.009279303252696991
+  ],
+  "distance": 0.04368782779150025,
+  "at_reference": true,
+  "hand_scale_ratio": 0.9764651169897549
+ },
+ "latency_selftest": {
+  "compute_ms_p999": 1.574645551678288,
+  "compute_ms_max": 2.0112909842282534,
+  "late_ms_max": 0.016290985513478518,
+  "cam_age_ms_median": 29.939291533082724,
+  "pass": true
+ },
+ "block": {
+  "tracking_lost_frac": 0.0,
+  "compute_ms_p999": 0.33132240176200867,
+  "late_ms_max": 0.009708048310130835,
+  "render_ms_p99": 1.5888019800186157,
+  "cam_age_ms_median": 29.175167083740234,
+  "speed_clipped_frac": 0.002774887270204648,
+  "speed_clipped_frac_driving": 0.002849002849002849,
+  "driving_ticks": 2808,
+  "hand_scale_median": 0.2087910771369934,
+  "encoder_guard": {
+   "vel_clipped_ticks": 8,
+   "ceiling_hit_ticks": 9,
+   "ceiling_hit_channel_ticks": 16,
+   "ceiling": true
+  },
+  "minutes": 0.9610000000000001,
+  "clutched_frac": 0.026014568158168574,
+  "speed_clip_target": {
+   "limit": 0.02,
+   "on": "ticks driving the encoder (not clutched)",
+   "met": true,
+   "all_ticks_frac": 0.002774887270204648
+  },
+  "hand_control": {
+   "n": 16,
+   "success_rate": 1.0,
+   "median_acq_time_s": 1.24
+  }
+ },
+ "end": "2026-11-12T20:18:01"
+}

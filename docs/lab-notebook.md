@@ -39,3 +39,31 @@ Commit at start: 10b6353. Quiet check before setup: idle 0.929, no heavy, python
 
 **Step 7, after the session:** arm fatigue 1/10, eye strain 0/10, perceived lag 1/10. Length: not assessable (stopped early). Instructions: no unclear instruction reported.
 - P2: tomorrow morning (Willa), on the guarded encoder.
+
+## 2026-11-12 — Pilot session P2 (simulated neural activity; I am the only participant)
+Guarded encoder (19ff86e, ceilings cfe7bcf); HYPER Wiener alpha 1e3 (c0b0cf5). Settings throughout: gain 50, radius 1.5, filter 1.0/0.05, fist 1.284, landmark 5 (`--gain 50`; every other value the default). Quiet check passed before each stage (idle 0.964, 0.930, 0.955). Camera check (step 1) for P2: not recorded.
+
+**Tuning (hand control):**
+- Block 1 (19:43, c0b0cf5): success 16/16, median acquisition 2.26 s ✗ (0.8–1.3), tracking lost 0.0%, clutch 10.8% of ticks (12 clutches, 11 of 16 trials; clutch-free trials median 1.34 s), speed clip 3.2% of all ticks; 0.7% of driving ticks (computed from the log afterwards; 89 of the 111 over-clip ticks were clutched repositioning). Comparison with P1 block 3 (same settings): larger range of motion in the image (5–95%: 0.38 vs 0.32 image widths horizontally, 0.28 vs 0.22 vertically), clutches on 7 of 8 targets. Posture/hand position, not a setting (Willa).
+- Pre-freeze usability changes between blocks 1 and 2 (c9b9c82, reference 5e76ad3; decision log): hand-position screen with the P1 reference marker before every block (SPACE only at the marker), per-tick hand scale, setup origin logged in every block; speed-clip target counted on driving ticks.
+- Block 2 (20:15, 5e76ad3): success 16/16, median 1.24 s ✓, tracking lost 0.0%, clutch 2.6%, speed clip 0.28% of driving ticks ✓ (0.28% all), hand scale median 0.209; setup at the reference (scale ratio 0.98 to the whole-clip reference).
+
+**Main stage** (20:20–20:34, 5e76ad3, `--gain 50`; params same as the last tuning block):
+- Setup at the reference (0.035 image widths off; hand scale 0.173, 0.84 of the whole-clip reference 0.206). Latency self-test pass (compute p99.9 1.91 ms).
+- Calibration, 60 trials: success 60/60, median 1.09 s ✓, tracking lost 0.0%, clutch 0.4%, speed clip 0.38% of driving ticks ✓ (0.58% all), hand scale median 0.211. Fit times: adaptive Kalman 0.03 s, H11b Wiener 0.03 s, Kalman 0.01 s, GRU 3.17 s. The fixed decoder is stored as `pilot/fixed_decoder.pkl` (P1's was archived unused).
+- Closed-loop rehearsal, 4 × 24 trials ABBA (codes XG, RM; key not printed): tracking lost 0.0–0.81% per block, 0–1 of 24 trials excluded per block, compute p99.9 ≤ 0.42 ms, late ≤ 0.03 ms. Pooled, without labels: blinded within-block SD of log acquisition time 0.598 (dof 91, 4 blocks), 4.40 s per trial, clutch 6.0%, rests 61.7 / 62.1 / 61.5 s.
+- **Observations, not failures (Willa):** in the decoder blocks the hand speed exceeds the encoder's speed clip on ~3% of driving ticks (2.8–3.4% per block; the 2% target applies to hand blocks); the encoder guard clipped 123–191 ticks per block. The hand scale drifted from 0.173 at setup to 0.229–0.240 in the decoder blocks (calibration 0.211), i.e. the hand came closer to the camera, or opened wider, over the session.
+
+**After the session:** arm fatigue 2/10, eye strain 0/10, perceived lag 3/10. Accidental clutches, length acceptability and unclear instructions: not recorded yet (to ask Willa).
+
+**Formal evaluation against "the pilot is done" (docs/pilot-protocol.md §4; simulator session, 2026-11-12, from `pilot/P2/` and the committed checks):**
+- Parameters unchanged throughout: ✓ for the PILOT parameters (gain 50, radius 1.5, filter 1.0/0.05, fist 1.284, landmark 5 in all three stages). The code changed between tuning block 1 (c0b0cf5) and block 2 (5e76ad3); these were usability screens and logging, not parameters (decision log).
+- Latency gate ✓ (`checks/latency_gate.json`, all_pass). Fist check ✓ (P1, `checks/fist_check.json`: 0.0% false, 0.0% missed).
+- Latency self-test ✓ in all three stages (compute p99.9 3.93, 1.57, 1.91 ms).
+- Tracking lost ≤ 2% in every block ✓ (max 0.81%). Trials excluded (> 10% tracking lost) ≤ 20% per block ✓ (0, 0, 0 and 1 of 24).
+- Hand control ✓ on the hand blocks at the final code: block 2 16/16, median 1.24 s; calibration 60/60, median 1.09 s. Tuning block 1: 16/16, but median 2.26 s ✗. This verdict reads the criterion as applying to the hand blocks after tuning, since tuning exists to reach it.
+- Speed clip ≤ 2% in every hand block ✓ on driving ticks (block 1 0.70%, block 2 0.28%, calibration 0.38%). On the earlier all-ticks definition, block 1 is 3.16% ✗. The definition changed after block 1 was seen; Willa to confirm (decision log).
+- H11a-structure length ≤ 25 min ✓: practice (tuning block 2, 0.96 min) + main stage 20:20:34–20:34:58 (14.4 min) = 15.4 min. C-session estimate ≤ 30 min ✓: 6 × 16 trials × 4.40 s + GRU fit 3.17 s = 7.1 min; with practice, calibration, H11b fits and 5 rests, 16.1 min.
+- Arm fatigue ≤ 5/10 at the end ✓ (2/10).
+- No accidental clutch noticed in the closed-loop blocks: **not recorded**.
+- **Verdict: not yet complete.** Every measured criterion passes. The pilot is done once Willa (a) records that she noticed no accidental clutch in the closed-loop blocks and (b) confirms the speed-clip definition correction. If an accidental clutch was noticed, P2 does not meet the criteria.
