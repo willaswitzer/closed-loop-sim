@@ -102,6 +102,25 @@ def check(window_s=WINDOW_S, sample=_sample, sleep=time.sleep, ncpu=None, root=N
             "quiet": idle >= MIN_IDLE and not heavy and not named}
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    """python -m sim.quiet [--exit-code] [--out FILE]. --exit-code: exit 0 if quiet, 1 if not, so a
+    watcher never pipes the JSON into a second Python process (which this check would flag as an
+    outside Python process: the 2026-11-12 watcher bug, decision log 175ae62)."""
+    import argparse
     import json
-    print(json.dumps(check(), indent=1))
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--exit-code", action="store_true")
+    ap.add_argument("--out")
+    a = ap.parse_args(argv)
+    r = check()
+    text = json.dumps(r, indent=1)
+    if a.out:
+        with open(a.out, "w") as f:
+            f.write(text)
+    else:
+        print(text)
+    return (0 if r["quiet"] else 1) if a.exit_code else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

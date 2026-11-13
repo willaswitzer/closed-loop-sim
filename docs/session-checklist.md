@@ -6,6 +6,7 @@ Follow in order before every pilot session (P1–P3) and every real session (C1,
 - [ ] Front light on; no window or lamp behind me (no backlight).
 - [ ] Camera at the top of the screen, **in the same position as last time** (note it in the lab notebook if it moved).
 - [ ] Seated, elbow resting on the desk support, sleeve up, hand 40–60 cm from the camera.
+- [ ] **Quit the Claude desktop app** and turn on **Do Not Disturb / Focus** (pre-registered 2026-11-12, decision log 175ae62: the app auto-updated and relaunched itself frontmost during gate run 3). The gate, session and practice print and record a warning if it is running.
 - [ ] Arm comfortable; no pain. Fatigue ≥ 8/10 or any pain means no session (§ 4).
 
 ## 2. Quiet machine (≈ 2 min) — § 0.4, `sim/quiet.py`

@@ -6,6 +6,9 @@
     python -m sim.runner abort --session S3 --reason "..."   # a leftover attempt (§5.5)
     python -m sim.runner practice                # once, after C3 and before S1 (sim/practice.py)
 
+Environment (decision log 175ae62): sessions and the practice declare an App Nap activity, run
+under caffeinate -dimsu and WARN if the Claude desktop app is running (sim/environment.py);
+recorded as "environment". Quit the Claude desktop app and turn on Focus first.
 Session preflight (refuses to start otherwise):
   - the spec is frozen (config.FREEZE_COMMIT) and HEAD descends from it; the tree is clean;
   - schedule/schedule.json is committed and the sealed key matches its hash;
@@ -392,6 +395,8 @@ def cmd_practice(a):
     entry = next_entry(sched, completed_sessions())
     if entry["session"] != "S1":
         raise SystemExit(f"the pre-S1 practice runs after C3, right before S1 (next session: {entry['session']})")
+    from . import environment
+    env_rec = environment.prepare("Experiment J practice")     # decision log 175ae62
     q = quiet.check()
     if not q["quiet"]:
         raise SystemExit(f"machine not quiet: {q}")
@@ -417,6 +422,7 @@ def cmd_practice(a):
             return b.mode, b.task.trials, P["timeout_s"]
         rec = practice.run(SESSIONS, make_block)
         rec["quiet_check"] = q
+        rec["environment"] = env_rec
         rec["setup"] = hand.setup                      # Willa 2026-11-12: origin and the reference check
         (out / "practice.json").write_text(json.dumps(rec, indent=1))
         print(f"practice done ({rec['reason']}); commit sessions/{practice.DIRNAME}")
@@ -447,7 +453,8 @@ def cmd_session(a):
         practice.check_done(SESSIONS)
     attempt = attempts.next_attempt(SESSIONS, entry["session"])
     guards.check_day(entry["day"])
-    from . import quiet
+    from . import environment, quiet
+    env_rec = environment.prepare(f"Experiment J session {entry['session']}")   # decision log 175ae62
     q = quiet.check()
     if not q["quiet"]:
         raise SystemExit(f"machine not quiet; close other heavy processes first: {q}")
@@ -485,6 +492,7 @@ def cmd_session(a):
             raise
         rec["latency_selftest"] = lat
         rec["quiet_check"] = q
+        rec["environment"] = env_rec
         rec["setup"] = hand.setup                      # Willa 2026-11-12: origin and the reference check
         (SESSIONS / entry["session"] / "session.json").write_text(json.dumps(rec, indent=1))
         print(f"session {entry['session']} done; commit sessions/{entry['session']} now")
