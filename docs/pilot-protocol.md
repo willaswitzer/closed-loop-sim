@@ -83,7 +83,7 @@ Steps 4–6 are one command, `python -m sim.runner pilot --session P<n> --stage 
 
 **Step 5. Fit (< 3 min)**
 - The Kalman is refit on the whole calibration block (the "adaptive" decoder).
-- Timing only: the three H11b decoders (Wiener, Kalman, GRU) are fit as in C1/C2, to measure the GRU's fit time.
+- Timing only: the three H11b decoders (Wiener, Kalman, GRU) are fit as in C1–C3, to measure the GRU's fit time.
   - Not deployed.
   - Their offline R² is not printed (it is a day-0 H11b quantity).
 
@@ -98,7 +98,7 @@ Steps 4–6 are one command, `python -m sim.runner pilot --session P<n> --stage 
 - Shown after each block: tracking loss and latency only (safety). Missed ticks (> 20 ms late) are recorded per block; a block with more than 5 is flagged (Willa 2026-11-12; in sessions the analysis adds a sensitivity line without flagged blocks).
 - Shown after all four blocks, pooled without condition labels: seconds per trial, clutch fraction and the blinded variance estimate (below).
   - Never shown, per block or per code: success, acquisition time, path efficiency or bits/s. Block durations and clutch fractions are pooled too, since per code they would be performance proxies.
-  - The H11b decoders are not run in closed loop at the pilot. Their day-0 closed-loop ranking is what C1/C2 test.
+  - The H11b decoders are not run in closed loop at the pilot. Their day-0 closed-loop ranking is what C1–C3 test (C3 added 2026-11-12, decision log 014641b).
 
 **Blinded variance estimate (Willa 2026-11-11).** The pilot computes the pooled within-block SD of log acquisition time over the four coded blocks: each block's log times minus that block's own mean, pooled as √(Σ squared deviations / (N − 4)). Failures count at the timeout, and trials with > 10% tracking loss are left out, as in the analysis. Block means drop out, so no condition difference enters, and no per-condition outcome is printed or saved. The SD is saved in `usability.json` with its degrees of freedom.
 - Before the spec freeze, the power check is rerun with this SD (`python checks/power.py --stability <the main stage's usability.json>`). It uses the SD from the pilot session that meets the "done" criteria; if more than one pilot session ran with the final parameters, their SDs are pooled by degrees of freedom.
@@ -164,7 +164,7 @@ The parameters are then committed (§3) and the spec freeze waits for Willa's OK
 
 ## 7. Pre-S1 practice (Willa 2026-11-11; not part of the pilot, recorded here with it)
 
-Once, after C2 and right before S1 (`python -m sim.runner practice`):
+Once, after C3 and right before S1 (`python -m sim.runner practice`):
 - **Blocks:** 16-trial hand-control blocks (cursor = hand) on day 0's encoding model. **No decoder blocks.**
 - **Stop rule:** stop when the median acquisition time (failures at the timeout) changes by less than 5% between the last two blocks, |m_k − m_k−1| / m_k−1 < 0.05, or after 6 blocks, whichever comes first.
 - **Shown after each block:** that block's hand-control median only.

@@ -1,11 +1,11 @@
-"""The analysis of the 10 real sessions (C1, C2, S1-S8), written and tested on synthetic session
+"""The analysis of the 11 real sessions (C1-C3, S1-S8; C3 added 2026-11-12), written and tested on synthetic session
 data before any real session exists (tests/test_final_analysis.py), then frozen with the spec.
 
 THE NEURAL ACTIVITY IN THESE SESSIONS IS SIMULATED (an encoding model of monkey M's recordings
 driven by my hand); the only participant is me (Willa). Both statements open the report.
 
     python -m analysis.final --blinded            # any time: per-code usability/exclusion summary
-    python -m analysis.final --unblind            # once, after all 10 sessions are committed
+    python -m analysis.final --unblind            # once, after all 11 sessions are committed
 
 Stages, in order:
   1. inventory   every directory under sessions/: complete (a scheduled session whose
@@ -22,7 +22,7 @@ Stages, in order:
                  the sealed key matches its committed sha256.
   3. blinded     per session and block CODE: trial counts, exclusions, reruns, completion. No
                  outcome is broken down by condition before stage 4.
-  4. unblinded   (--unblind; refused unless all 10 scheduled sessions are complete)
+  4. unblinded   (--unblind; refused unless all 11 scheduled sessions are complete)
                  H11a and H11b in the modes the pre-freeze power decisions chose
                  (checks/power_decisions.json: confirmatory = verdict, estimation = estimates
                  and CIs only; unblinding is refused without it). H11a's verdict has no
@@ -203,8 +203,8 @@ def load_modes(path=None):
 # Pre-freeze amendment (Willa 2026-11-12, decision log b18d37b): reported beside the registered
 # bootstrap intervals, never used by a verdict.
 H11B_DECODERS = ("Wiener", "Kalman", "GRU")          # as in analysis/report.py
-H11B_BOOT_SCOPE = ("bootstrap CIs are conditional on C1 and C2: within-session uncertainty only "
-                   "(two sessions are not a sample of sessions)")
+H11B_BOOT_SCOPE = ("bootstrap CIs are conditional on the C sessions (C1-C3): within-session uncertainty only "
+                   "(three sessions are not a sample of sessions)")
 
 
 def t_mean_interval(d, level=0.95):
@@ -374,7 +374,7 @@ def markdown(res):
          "percentile CIs. H11a's slopes and H11b's comparisons also resample sessions; the S8 − S1 "
          "learning check resamples trials only. H11b's bootstrap CIs are conditional on its two "
          "sessions (within-session uncertainty only). Beside them (pre-freeze amendment b18d37b), "
-         "small-sample t intervals on the session-level estimates, with their df: H11a df 5, H11b df 1. "
+         "small-sample t intervals on the session-level estimates, with their df: H11a df 5, H11b df 2. "
          "No interval generalizes beyond me.", ""]
     p = res["provenance"]
     L += [f"- git HEAD `{p['git_head'][:10]}`; tree {'clean' if not p['git_dirty'] else 'DIRTY'}; "
@@ -452,7 +452,7 @@ def markdown(res):
         L += [_timing_line(u, "H11a"), ""]
     b = u.get("H11b")
     if b:
-        L += ["## H11b: offline R² vs closed loop (C1 + C2)", "", _headline(b), "",
+        L += ["## H11b: offline R² vs closed loop (C1–C3)", "", _headline(b), "",
               "| decoder | offline R² | closed-loop −mean log T | rank offline | rank closed | bits/s | path eff. |",
               "|---|---|---|---|---|---|---|"]
         sec = u["secondary"]["H11b"]
@@ -463,8 +463,8 @@ def markdown(res):
               f"Bootstrap 95% CIs: {b['bootstrap_scope']}. t 95% CIs (pre-freeze amendment b18d37b; reported, "
               "no verdict uses them): mean of the per-session differences ± t · sd/√n, "
               f"df = {b['pairs'][0]['t_closed']['n_sessions']} sessions − 1 = {b['pairs'][0]['t_closed']['df']}.", "",
-              "| pair | offline diff | bootstrap 95% CI (conditional on C1, C2) | t 95% CI | closed diff | "
-              "bootstrap 95% CI (conditional on C1, C2) | t 95% CI | opposite order |",
+              "| pair | offline diff | bootstrap 95% CI (conditional on C1–C3) | t 95% CI | closed diff | "
+              "bootstrap 95% CI (conditional on C1–C3) | t 95% CI | opposite order |",
               "|---|---|---|---|---|---|---|---|"]
         for q in b["pairs"]:
             L += [f"| {q['pair'][0]} − {q['pair'][1]} | {_f(q['offline_diff'])} | {_ci(q['ci_offline'])} | "
@@ -480,7 +480,7 @@ def markdown(res):
           "| group | condition | success | path eff. | bits/s | clutches / trial | clutch s / trial |",
           "|---|---|---|---|---|---|---|"]
     for g, tab in (("S1–S7", u["secondary"]["H11a_sessions_1_7"]), ("S8", u["secondary"]["S8"] or {}),
-                   ("C1–C2", u["secondary"]["H11b"])):
+                   ("C1–C3", u["secondary"]["H11b"])):
         for c, v in tab.items():
             L += [f"| {g} | {c} | {_f(v['success_rate'])} | {_f(v['path_eff'])} | {_f(v['bps'])} | "
                   f"{_f(v['clutches_per_trial'])} | {_f(v['clutch_time_s'])} |"]

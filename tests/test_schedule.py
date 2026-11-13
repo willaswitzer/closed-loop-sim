@@ -9,21 +9,21 @@ from sim import schedule
 def test_structure(tmp_path):
     sch = schedule.write(tmp_path, seed=7)
     names = [s["session"] for s in sch["sessions"]]
-    assert names == ["C1", "C2"] + [f"S{i}" for i in range(1, 9)]
+    assert names == ["C1", "C2", "C3"] + [f"S{i}" for i in range(1, 9)]          # C3: Willa 2026-11-12
     days = [s["day"] for s in sch["sessions"]]
-    assert days[:3] == [0, 0, 0] and days[-1] == 0
-    assert sorted(days[3:9]) == sorted(schedule.ENDPOINT_DAYS) == [0, 0, 0] + [schedule.config.H11A_LATE_DAY] * 3   # endpoint design
-    assert days[2] == 0                                                 # S1 on day 0, first
+    assert days[:4] == [0, 0, 0, 0] and days[-1] == 0
+    assert sorted(days[4:10]) == sorted(schedule.ENDPOINT_DAYS) == [0, 0, 0] + [schedule.config.H11A_LATE_DAY] * 3   # endpoint design
+    assert days[3] == 0                                                 # S1 on day 0, first
     key = json.loads((tmp_path / "key-sealed.json").read_text())["key"]
     firsts = []
-    for s in sch["sessions"][:2]:
+    for s in sch["sessions"][:3]:
         b = s["blocks"]
         assert b == [b[0], b[1], b[2], b[2], b[1], b[0]]
         assert sorted(key[s["session"]].values()) == sorted(schedule.DECODERS)
         firsts.append(key[s["session"]][b[0]])
-    assert firsts[0] != firsts[1]
+    assert sorted(firsts) == sorted(schedule.DECODERS)               # each decoder first once (C1-C3)
     patterns = []
-    for s in sch["sessions"][2:]:
+    for s in sch["sessions"][3:]:
         b = s["blocks"]
         assert b[0] == b[3] and b[1] == b[2] and b[0] != b[1]
         assert sorted(key[s["session"]].values()) == ["adaptive", "fixed"]
@@ -34,7 +34,7 @@ def test_structure(tmp_path):
 
 def test_key_hash_checked(tmp_path):
     sch = schedule.write(tmp_path, seed=1)
-    code = sch["sessions"][2]["blocks"][0]
+    code = next(e for e in sch["sessions"] if e["session"] == "S1")["blocks"][0]
     assert schedule.condition_of("S1", code, tmp_path) in ("fixed", "adaptive")
     (tmp_path / "key-sealed.json").write_text("{}")
     with pytest.raises(RuntimeError):
@@ -66,8 +66,8 @@ def test_trial_counts_come_from_the_committed_config(tmp_path, monkeypatch):
 
 
 def test_h11b_sessions_use_day0_only():
-    """Willa 2026-11-12: H11b (C1, C2) must not use any late-day model."""
+    """Willa 2026-11-12: H11b (C1-C3) must not use any late-day model."""
     for seed in range(20):
         s, _ = schedule.make(seed)
         h11b = [e for e in s["sessions"] if e["kind"] == "h11b"]
-        assert [e["session"] for e in h11b] == ["C1", "C2"] and all(e["day"] == 0 for e in h11b)
+        assert [e["session"] for e in h11b] == ["C1", "C2", "C3"] and all(e["day"] == 0 for e in h11b)

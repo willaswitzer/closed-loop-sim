@@ -5,7 +5,8 @@ order as CODES, every RNG seed, and the sha256 of the sealed key.
 schedule/key-sealed.json (gitignored, never opened by analysis until unblinding): which code
 is which condition or decoder.
 
-Sessions: C1, C2 (H11b; day 0; Wiener/Kalman/GRU in ABCCBA with different first decoders),
+Sessions: C1, C2, C3 (H11b; day 0; Wiener/Kalman/GRU in ABCCBA, each decoder first in exactly one
+C session; C3 added pre-freeze, Willa 2026-11-12, decision log 014641b),
 then S1 (day 0, calibrates the fixed decoder), S2-S7 (endpoint design, Willa 2026-11-11: three
 on day 0 and three on config.H11A_LATE_DAY, in a random order), S8 (day 0 again). H11a sessions
 alternate ABBA / BAAB, starting at random. Trials per block: config.TRIALS_PER_BLOCK, the one committed
@@ -24,6 +25,7 @@ from . import config
 DIR = config.ROOT / "schedule"
 ENDPOINT_DAYS = [0, 0, 0, config.H11A_LATE_DAY, config.H11A_LATE_DAY, config.H11A_LATE_DAY]   # S2-S7
 DECODERS = ["Wiener", "Kalman", "GRU"]
+H11B_SESSIONS = ["C1", "C2", "C3"]       # Willa 2026-11-12: C3 added before the freeze (df 2)
 TRIALS = config.TRIALS_PER_BLOCK
 
 
@@ -40,8 +42,8 @@ def make(seed=None):
     rng = np.random.default_rng(seed)
     later = [int(d) for d in rng.permutation(ENDPOINT_DAYS)]
     sessions, key = [], {}
-    first_orders = rng.permutation(3)[:2]
-    for i, name in enumerate(["C1", "C2"]):
+    first_orders = rng.permutation(3)                 # each decoder first once across C1-C3
+    for i, name in enumerate(H11B_SESSIONS):
         first = DECODERS[first_orders[i]]
         rest = [d for d in DECODERS if d != first]
         rng.shuffle(rest)

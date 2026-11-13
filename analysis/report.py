@@ -97,7 +97,8 @@ def unblinded(sessions_dir, schedule_dir, n_boot=rules.N_BOOT, modes=None, exclu
         if s8 is not None:
             res["H11a"]["learning_check"] = {c: rules.learning_check(s1[c], s8[c], n_boot=n_boot)
                                              for c in ("fixed", "adaptive")}
-    if len(off.get("Wiener", [])) == 2:
+    # every scheduled C session complete (C1-C3 since 2026-11-12, decision log 014641b)
+    if off and len(off.get("Wiener", [])) == sum(e["kind"] == "h11b" for e in sched["sessions"]):
         res["H11b"] = rules.h11b(off, closed, n_boot=n_boot, mode=modes["H11b"])
         res["H11b_sensitivity_descriptive"] = {L: {"verdict": v["verdict"], "pairs": v["pairs"]}
                                                for L, v in rules.sensitivity(rules.h11b, off, closed, n_boot=n_boot, mode=modes["H11b"]).items()}

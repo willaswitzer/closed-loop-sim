@@ -1,6 +1,6 @@
 # Session checklist (pilot and real sessions)
 
-Follow in order before every pilot session (P1–P3) and every real session (C1, C2, practice, S1–S8). Section numbers refer to `docs/pilot-protocol.md` (§) and `docs/design-v0.md` (design §). The neural activity is simulated; I am the only participant.
+Follow in order before every pilot session (P1–P3) and every real session (C1, C2, C3, practice, S1–S8). Section numbers refer to `docs/pilot-protocol.md` (§) and `docs/design-v0.md` (design §). The neural activity is simulated; I am the only participant.
 
 ## 1. Room and body (≈ 3 min) — § 2 step 1
 - [ ] Front light on; no window or lamp behind me (no backlight).
@@ -21,8 +21,8 @@ Follow in order before every pilot session (P1–P3) and every real session (C1,
   - P1 only, fist check (§ 2 step 2): `.venv/bin/python checks/fist_check.py record --set tune --label open --seconds 20`, the same with `--label fist`, then `threshold`, then the `accept` set and `evaluate`
   - `.venv/bin/python -m sim.runner pilot --session P<n> --stage tune [--gain G --radius R --min-cutoff C --beta B --fist-ratio F]` (at most 4)
   - `.venv/bin/python -m sim.runner pilot --session P<n> --stage main [same flags as the last tuning block]`
-- Pre-S1 practice (§ 7, once, after C2): `.venv/bin/python -m sim.runner practice`
-- Real session: `.venv/bin/python -m sim.runner session --expect <C1|C2|S1…S8>`
+- Pre-S1 practice (§ 7, once, after C3): `.venv/bin/python -m sim.runner practice`
+- Real session: `.venv/bin/python -m sim.runner session --expect <C1|C2|C3|S1…S8>`
 
 ## 4. Preflight — what it checks, and what to do if it refuses (`sim/runner.py` docstring)
 | Refusal | Do |

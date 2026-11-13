@@ -251,9 +251,13 @@ def test_timing_flag_and_sensitivity(tmp_path):
     assert t["flagged_blocks"] == [f"S3/{blocks[0].stem}"] and "slope_fixed" in t["H11a"]
     for k in ("slope_fixed", "slope_adaptive"):                                          # primary includes it
         assert u["H11a"][k] == base["unblinded"]["H11a"][k]
-    # the flagged block (S3's first) is an adaptive block in this schedule: only that slope moves
-    assert t["H11a"]["slope_adaptive"] != u["H11a"]["slope_adaptive"]
-    assert t["H11a"]["slope_fixed"] == u["H11a"]["slope_fixed"]
+    # only the slope of the flagged block's condition (read from the sealed key) moves
+    from sim import schedule as _sch
+    code = json.loads((s2 / "S3" / f"{blocks[0].stem}.json").read_text())["meta"].get("code") or blocks[0].stem.split("_")[-1]
+    moved = _sch.condition_of("S3", code, sc2)
+    other = {"fixed": "adaptive", "adaptive": "fixed"}[moved]
+    assert t["H11a"][f"slope_{moved}"] != u["H11a"][f"slope_{moved}"]
+    assert t["H11a"][f"slope_{other}"] == u["H11a"][f"slope_{other}"]
     b = res["blinded"]["S3"][blocks[0].stem]
     assert b["missed_ticks"] == 6 and b["timing_flagged"] is True
     md = (tmp_path / "out_b" / "final_analysis.md").read_text() if (tmp_path / "out_b" / "final_analysis.md").exists() \
@@ -288,8 +292,9 @@ def test_t_helpers_known_answers():
 
 
 def test_t_intervals_reported_beside_the_bootstrap(tmp_path):
-    """H11a: t on the S1-S7 session-level slopes (df 5); H11b: t on the two per-session differences
-    (df 1), bootstrap labelled conditional on C1/C2. Recomputed here from the session-level values."""
+    """H11a: t on the S1-S7 session-level slopes (df 5); H11b: t on the three per-session differences
+    (df 2; C3 added 2026-11-12), bootstrap labelled conditional on C1-C3. Recomputed here from the
+    session-level values."""
     from scipy import stats
     res, out = run(tmp_path, modes={"H11a": "estimation", "H11b": "estimation"}, seed=23)
     u = res["unblinded"]
@@ -305,15 +310,16 @@ def test_t_intervals_reported_beside_the_bootstrap(tmp_path):
         t = a["t_interval"][key]
         assert t["df"] == 5 and np.isclose(t["estimate"], pt) and np.isclose(t["estimate"], lr.slope)
         assert np.isclose(t["se"], lr.stderr)
-    assert "conditional on C1 and C2" in b["bootstrap_scope"]
-    q1 = stats.t.ppf(0.975, 1)
+    assert "conditional on the C sessions (C1-C3)" in b["bootstrap_scope"]
+    q2 = stats.t.ppf(0.975, 2)
     for q in b["pairs"]:
         d0, d1 = q["pair"]
-        dc = [-ps[s][d0]["mean_log_t"] + ps[s][d1]["mean_log_t"] for s in ("C1", "C2")]
+        dc = [-ps[s][d0]["mean_log_t"] + ps[s][d1]["mean_log_t"] for s in ("C1", "C2", "C3")]
         tc = q["t_closed"]
-        assert tc["df"] == 1 and np.isclose(tc["estimate"], q["closed_diff"]) and np.isclose(tc["estimate"], np.mean(dc))
-        assert np.allclose(tc["ci95"], [np.mean(dc) - q1 * abs(dc[0] - dc[1]) / 2, np.mean(dc) + q1 * abs(dc[0] - dc[1]) / 2])
-        assert q["t_offline"]["df"] == 1 and np.isclose(q["t_offline"]["estimate"], q["offline_diff"])
+        assert tc["df"] == 2 and np.isclose(tc["estimate"], q["closed_diff"]) and np.isclose(tc["estimate"], np.mean(dc))
+        se = np.std(dc, ddof=1) / np.sqrt(3)
+        assert np.allclose(tc["ci95"], [np.mean(dc) - q2 * se, np.mean(dc) + q2 * se])
+        assert q["t_offline"]["df"] == 2 and np.isclose(q["t_offline"]["estimate"], q["offline_diff"])
     md = (out / "report.md").read_text()
-    assert "conditional on C1 and C2" in md and "df = 2 sessions − 1 = 1" in md and "df = 7 sessions − 2 = 5" in md
-    assert "t 95% CI" in md and "bootstrap 95% CI (conditional on C1, C2)" in md
+    assert "conditional on the C sessions (C1-C3)" in md and "df = 3 sessions − 1 = 2" in md and "df = 7 sessions − 2 = 5" in md
+    assert "t 95% CI" in md and "bootstrap 95% CI (conditional on C1–C3)" in md

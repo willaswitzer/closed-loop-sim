@@ -4,7 +4,7 @@
     python -m sim.runner pilot --session P1 --stage tune|main [...]   # sim/pilot.py
     python -m sim.runner session                 # the next scheduled session
     python -m sim.runner abort --session S3 --reason "..."   # a leftover attempt (§5.5)
-    python -m sim.runner practice                # once, after C2 and before S1 (sim/practice.py)
+    python -m sim.runner practice                # once, after C3 and before S1 (sim/practice.py)
 
 Session preflight (refuses to start otherwise):
   - the spec is frozen (config.FREEZE_COMMIT) and HEAD descends from it; the tree is clean;
@@ -391,7 +391,7 @@ def cmd_practice(a):
     sched = schedule.load()
     entry = next_entry(sched, completed_sessions())
     if entry["session"] != "S1":
-        raise SystemExit(f"the pre-S1 practice runs after C2, right before S1 (next session: {entry['session']})")
+        raise SystemExit(f"the pre-S1 practice runs after C3, right before S1 (next session: {entry['session']})")
     q = quiet.check()
     if not q["quiet"]:
         raise SystemExit(f"machine not quiet: {q}")

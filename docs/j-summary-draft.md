@@ -45,15 +45,15 @@ Pilot 2 met every pre-registered "pilot done" criterion.
 Decided before any real session; logged in an append-only decision log.
 - **H11a (drift): does refitting help beyond standard online normalization?** A decoder fixed after S1 versus one refit every session, both normalized online, on acquisition time across recording days. **Estimation only** (effects and intervals, no verdict): no late-day model passed every gate (508 missed G5; 463 missed G2 and G3). Day 508, 24 trials per block.
 - **H11b (offline vs closed loop):** does the offline R² ranking of the Wiener, Kalman and GRU decoders differ from their closed-loop ranking? **Estimation only:** at the pilot's variability no feasible trial count reached 80% power (best 0.48). 32 trials per block, to narrow the intervals.
-- **Intervals:** a block bootstrap (runs of 4 trials, sessions resampled). Small-sample t intervals on the session-level estimates are reported beside it: H11a df 5, H11b df 1. H11b's bootstrap intervals are explicitly **conditional on its two sessions** (within-session uncertainty only).
+- **Intervals:** a block bootstrap (runs of 4 trials, sessions resampled). Small-sample t intervals on the session-level estimates are reported beside it: H11a df 5, H11b df 2. H11b's bootstrap intervals are explicitly **conditional on its three sessions** (within-session uncertainty only).
 - **Also fixed in advance:**
   - Analysis code: tested on synthetic sessions before the freeze.
   - Blinding: conditions behind random codes, with a sealed key checked by its hash.
   - Sessions: always complete all scheduled trials; 30 minutes is a planning target, not a stop rule.
 
 ## Session plan
-Ten sessions, at most two a day and at least 2 h apart:
-- **C1 and C2 (H11b):** day 0; the three decoders in counterbalanced order.
+Eleven sessions, at most two a day and at least 2 h apart:
+- **C1–C3 (H11b):** day 0; the three decoders in counterbalanced order, each first in one session (C3 was added before the freeze so the t interval has df 2).
 - **One-time practice:** hand control only, right before S1.
 - **S1–S8 (H11a):** S1 calibrates the fixed decoder on day 0. S2–S7 are three day-0 and three day-508 sessions in random order. S8 returns to day 0 as a learning check.
 - **Each session:** a practice block, a 60-trial calibration, then the coded decoder blocks with 60 s rests; about 15–25 minutes.

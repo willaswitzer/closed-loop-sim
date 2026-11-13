@@ -37,7 +37,7 @@ def test_second_s1_refused(run, tmp_path):
     env, sched = dryrun.make_env(tmp_path / "again", "simulated-user", 11)
     env.fixed_store = path / "fixed_decoder.pkl"
     with pytest.raises(FileExistsError):
-        run_session(sched["sessions"][2], sched["trials"], env)
+        run_session(next(e for e in sched["sessions"] if e["session"] == "S1"), sched["trials"], env)
 
 
 def test_block_sequence(run):

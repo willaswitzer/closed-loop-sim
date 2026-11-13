@@ -1,4 +1,4 @@
-"""Pre-S1 practice (Willa 2026-11-11; docs/pilot-protocol.md §7): once, after C2 and before S1.
+"""Pre-S1 practice (Willa 2026-11-11; docs/pilot-protocol.md §7): once, after C3 and before S1.
 
 16-trial HAND-CONTROL blocks (cursor = hand; no decoder block) on day 0's encoding model, until
 the median acquisition time changes by less than 5% between the last two blocks (|m_k - m_k-1| /

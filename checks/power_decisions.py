@@ -15,9 +15,13 @@ after E reports).
   H11b: the smallest count (multiples of 8 from 16) within the C session's 30-min cap with
         power >= 0.80 (registered reversal effect, session SD 0.05, pilot SD). Otherwise
         estimation only, at 16.
+        NOTE (2026-11-12, decision log 014641b): the committed decision (checks/power_decisions.json,
+        a9c5111) was computed with 2 C sessions (design_power.h11b_rep simulates C1, C2). C3 was added
+        afterwards, before the freeze. Not rerun (Willa): H11b stays estimation only, at 32 per
+        block (config.TRIALS_PER_BLOCK); with 3 sessions the power could only be higher.
   C-session cap: practice block + calibration + the three decoders' fit times + 5 rests (the
   pilot's mean rest) + 6 blocks x trials x seconds per trial <= 30 min.
-Output: checks/power_decisions.json (used by the schedule's trial counts and by the analysis).
+Output: checks/power_decisions.json (the analysis reads its modes; trial counts come from config.TRIALS_PER_BLOCK since 2026-11-12).
 
     python checks/power_decisions.py --pilot pilot/P2/main-*/usability.json
 """

@@ -34,7 +34,7 @@ This repo only reads `~/motor-decoding` (its NWB files and frozen specs). It nev
   - J-19 option (c), one round: rebuild with position/acceleration terms and re-check all gates once (after motor-decoding's E run); then J-5 selection and the J-16 power check on the final model;
   - the latency gate, right before the pilot on a quiet machine;
 - Pilot protocol (step 3): `docs/pilot-protocol.md`; the pilot command implements it (`sim/pilot.py`). Aborted-session redos: `sim/attempts.py`.
-- Analysis of the 10 sessions written and tested on synthetic sessions only (`analysis/final.py`, `tests/test_final_analysis.py`); frozen with the spec.
+- Analysis of the 11 sessions (C1–C3, S1–S8) written and tested on synthetic sessions only (`analysis/final.py`, `tests/test_final_analysis.py`); frozen with the spec.
 - Later recording days stay blind until E's monkey-M verdicts are committed (J-0).
 
 ## Layout
@@ -42,7 +42,7 @@ This repo only reads `~/motor-decoding` (its NWB files and frozen specs). It nev
 ```
 sim/          simulator: data (read-only loader), encoding, decoders, task, loop, hands, tracking,
               display, schedule, protocol, dryrun, runner, build_encoding, guards, config
-analysis/     outcomes, decision rules, report; final.py = the analysis of the 10 sessions
+analysis/     outcomes, decision rules, report; final.py = the analysis of the 11 sessions
 checks/       known-answer checks and pre-freeze runs, each writing a committed JSON
 models/       encoding/day<d>.npz + manifest (committed); mediapipe/ (downloaded, hash-checked)
 vendor/       motor-decoding code, byte-identical to a pinned commit (PROVENANCE.md)
@@ -59,4 +59,4 @@ curl -L -o models/mediapipe/hand_landmarker.task <URL in sim/tracking.py>   # sh
 .venv/bin/python -m sim.dryrun --driver simulated-user
 ```
 
-Analysis of the real sessions (after all 10 are committed): `python -m analysis.final --blinded`, then `--unblind`. Output: `results/analysis.json`, `results/report.md`.
+Analysis of the real sessions (after all 11 are committed): `python -m analysis.final --blinded`, then `--unblind`. Output: `results/analysis.json`, `results/report.md`.
