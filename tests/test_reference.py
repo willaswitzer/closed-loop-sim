@@ -270,3 +270,40 @@ def test_real_tracker_preview_switches_off_and_logs_scale():
         assert math.isnan(t.hand_scale())                    # noise frames: no hand
     finally:
         t.stop()
+
+
+# ---------------------------------------------------------------- distance check (Willa 2026-11-12, after P2)
+def test_distance_check_says_closer_or_farther_and_uses_the_held_still_scale():
+    ref = dict(REF, hand_scale=0.20, parts={"held_still": {"hand_scale": 0.10}})
+    assert reference.screen_scale(ref) == 0.10
+    assert reference.distance_ok(0.0851, ref) and reference.distance_ok(0.1149, ref)
+    assert not reference.distance_ok(0.084, ref) and not reference.distance_ok(0.116, ref)
+    assert not reference.distance_ok(float("nan"), ref)
+    assert "move closer" in reference.status_line((0.40, 0.55), ref, scale=0.08)     # hand too small: too far away
+    assert "move farther" in reference.status_line((0.40, 0.55), ref, scale=0.12)
+    assert reference.status_line((0.40, 0.55), ref, scale=0.10).startswith("hand at reference: yes")
+    assert reference.status_line((0.40, 0.55), ref, scale=0.08).startswith("hand at reference: no (position ok")
+    rec = reference.setup_record((0.40, 0.55), 0.08, ref)
+    assert rec["position_ok"] and not rec["distance_ok"] and not rec["at_reference"]
+    assert math.isclose(rec["hand_scale_ratio"], 0.8) and math.isclose(rec["hand_scale_ratio_whole_clip"], 0.4)
+
+
+def test_space_is_refused_at_the_right_position_but_the_wrong_distance():
+    from sim import runner
+
+    class Scaled(FakeTracker):
+        def __init__(self, positions, scales):
+            super().__init__(positions)
+            self.scales = list(scales)
+            self.j = 0
+
+        def hand_scale(self):
+            s = self.scales[min(self.j, len(self.scales) - 1)]
+            self.j += 1
+            return s
+    near = (0.41, 0.55)
+    tr = Scaled([near] * 4, [0.07, 0.13, 0.10, 0.10])          # too far, too close, then right
+    r = FakeRenderer()
+    xy, rec = runner.reference_screen(r, tr, REF, ["hold"])
+    assert r.preview_calls == 3 and rec["at_reference"] and rec["distance_ok"]
+    assert not tr.preview_active()

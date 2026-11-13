@@ -193,13 +193,16 @@ def reference_screen(renderer, tracker, ref, lines):
             if not tracker.alive():
                 raise SystemExit(f"the tracker process stopped: {tracker.error() or 'exited'}")
             seq, t, xy, ok, fist = tracker.latest()
+            scale = _scale_of(tracker)
             here = None
             at = False
             if ok:
                 here = xy
-                at = ref is None or reference.at_reference(xy, ref["position"], reference.TOLERANCE,
-                                                           ref.get("aspect", reference.ASPECT))
-            shown = list(lines) + [reference.status_line(here, ref)]
+                # position AND (Willa 2026-11-12, after P2) distance: hand scale within reference.SCALE_RANGE
+                at = ref is None or (reference.at_reference(xy, ref["position"], reference.TOLERANCE,
+                                                            ref.get("aspect", reference.ASPECT))
+                                     and reference.distance_ok(scale, ref))
+            shown = list(lines) + [reference.status_line(here, ref, scale=scale)]
             if not ok:
                 shown.append("No hand detected - check lighting and framing")
             elif not at:

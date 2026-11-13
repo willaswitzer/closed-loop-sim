@@ -17,7 +17,10 @@ image-width units: dy is scaled by the frame's height/width (480/640), so a dist
 number of pixels in either direction.
   hand scale        wrist (landmark 0) to index-finger knuckle (landmark 5, index MCP)
   at the reference  the tracked landmark (5) within TOLERANCE = 0.05 image widths of the reference
-                    (32 px of 640; 2.5 cm of hand movement at gain 50 cm per unit)
+                    (32 px of 640; 2.5 cm of hand movement at gain 50 cm per unit), AND (Willa 2026-11-12,
+                    after P2) the hand scale within SCALE_RANGE = 0.85-1.15 of the reference's, a distance
+                    check shown as "closer" / "farther". The screens ask for a still hand, so the ratio is
+                    to the clip's held-still hand scale (SCREEN_SCALE_PART); the whole-clip ratio is logged too.
 """
 import argparse
 import hashlib
@@ -32,6 +35,8 @@ REFERENCE_CLIP = config.ROOT / "data" / "clips" / "accept-open-20261112-171414.m
 TOLERANCE = 0.05
 ASPECT = 480 / 640                 # frame height / width (the tracker asks the camera for 640 x 480)
 HOLD_S = 5.0                       # the clips' held-still part (docs/pilot-protocol.md, step 2)
+SCALE_RANGE = (0.85, 1.15)         # hand scale / reference hand scale (distance check)
+SCREEN_SCALE_PART = "held_still"   # the screens compare a still hand with the clip's held-still part
 
 
 def width_units(dx, dy, aspect=ASPECT):
@@ -63,7 +68,28 @@ def load(path=REFERENCE_JSON):
     return json.loads(path.read_text())
 
 
-def status_line(xy, ref, tol=TOLERANCE):
+def screen_scale(ref):
+    """The reference hand scale the setup and pre-block screens compare with (held-still part;
+    the whole-clip value if the record has no parts)."""
+    part = ref.get("parts", {}).get(SCREEN_SCALE_PART)
+    if part is not None and part.get("hand_scale"):
+        return part["hand_scale"]
+    return ref["hand_scale"]
+
+
+def scale_ratio(scale, ref):
+    """hand scale / the screens' reference hand scale, or None without a scale."""
+    if ref is None or scale is None or math.isnan(scale):
+        return None
+    return scale / screen_scale(ref)
+
+
+def distance_ok(scale, ref, scale_range=SCALE_RANGE):
+    ratio = scale_ratio(scale, ref)
+    return ratio is not None and scale_range[0] <= ratio <= scale_range[1]
+
+
+def status_line(xy, ref, tol=TOLERANCE, scale=None):
     """The setup screen's line: 'hand at reference: yes' or 'no' with which way to move, in the
     mirrored (selfie) view the participant sees: raw image x grows to the participant's left."""
     if ref is None:
@@ -71,8 +97,23 @@ def status_line(xy, ref, tol=TOLERANCE):
     if xy is None:
         return "hand at reference: no hand"
     dx, dy, dist = offset(xy, ref["position"], ref.get("aspect", ASPECT))
+    ratio = scale_ratio(scale, ref)
+    size = ""
+    size_ok = True
+    if scale is not None:
+        size_ok = distance_ok(scale, ref)
+        if ratio is None:
+            size = "; hand size unknown"
+        elif ratio < SCALE_RANGE[0]:
+            size = f"; hand size {ratio:.2f}x: move closer"
+        elif ratio > SCALE_RANGE[1]:
+            size = f"; hand size {ratio:.2f}x: move farther"
+        else:
+            size = f"; hand size {ratio:.2f}x ok"
+    if dist <= tol and size_ok:
+        return f"hand at reference: yes ({dist:.3f} of {tol:.2f}{size})"
     if dist <= tol:
-        return f"hand at reference: yes ({dist:.3f} of {tol:.2f})"
+        return f"hand at reference: no (position ok{size})"
     moves = []
     if abs(dx) > tol / 2:
         if dx > 0:
@@ -84,7 +125,7 @@ def status_line(xy, ref, tol=TOLERANCE):
             moves.append("up")         # image y points down
         else:
             moves.append("down")
-    return f"hand at reference: no ({dist:.3f} > {tol:.2f}; move {' and '.join(moves) or 'closer'})"
+    return f"hand at reference: no ({dist:.3f} > {tol:.2f}; move {' and '.join(moves) or 'a little'}{size})"
 
 
 def setup_record(xy, scale, ref, tol=TOLERANCE):
@@ -96,9 +137,14 @@ def setup_record(xy, scale, ref, tol=TOLERANCE):
         rec["reference"] = {"source": ref["source"], "position": ref["position"], "hand_scale": ref["hand_scale"]}
         rec["offset"] = [dx, dy]
         rec["distance"] = dist
-        rec["at_reference"] = dist <= tol
+        rec["position_ok"] = dist <= tol
+        rec["hand_scale_reference"] = screen_scale(ref)
+        rec["hand_scale_ratio"] = scale_ratio(rec["hand_scale"], ref)       # to the held-still scale
+        rec["scale_range"] = list(SCALE_RANGE)
+        rec["distance_ok"] = distance_ok(rec["hand_scale"], ref)
+        rec["at_reference"] = rec["position_ok"] and rec["distance_ok"]
         if rec["hand_scale"] is not None and ref["hand_scale"]:
-            rec["hand_scale_ratio"] = rec["hand_scale"] / ref["hand_scale"]
+            rec["hand_scale_ratio_whole_clip"] = rec["hand_scale"] / ref["hand_scale"]
     return rec
 
 
