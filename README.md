@@ -29,6 +29,7 @@ This repo only reads `~/motor-decoding` (its NWB files and frozen specs). It nev
 
 ## Status
 
+- **2026-11-13: spec frozen** at `c980ef2862` (`docs/specs/experiment-j-v1.md`), after latency gate run 4 passed on the final code. Schedule generated once and committed (`schedule/schedule.json`; the sealed key is gitignored). 11 sessions: C1–C3, the practice, S1–S8. The neural activity is simulated; I am the only participant.
 - 2026-11-11: design v0 drafted and choices made (`docs/design-v0.md`; amendments in its §11; decisions in `docs/decision-log.md`). No pilot or session has been run.
 - Step 2 (build and dry-run tests) in progress. Open before the pilot:
   - J-19 option (c), one round: rebuild with position/acceleration terms and re-check all gates once (after motor-decoding's E run); then J-5 selection and the J-16 power check on the final model;

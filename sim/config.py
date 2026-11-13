@@ -26,7 +26,7 @@ E_REPORTED_COMMIT = "3276336c30a711f9cb367ef85b74b2576890de1a"
 H11A_LATE_DAY = 508          # amendment 2026-11-12 (Willa): no late day qualified; H11a estimation only, on 508 (fails G5 only)
 
 # Spec freeze (step 4). None: real sessions refuse to start.
-FREEZE_COMMIT = None
+FREEZE_COMMIT = "c980ef28622e110058d0a0265323e6ea3cb8bfcd"   # spec frozen 2026-11-13 (docs/specs/experiment-j-v1.md; Willa's OK)
 
 # Task (J-10). Values marked "set at pilot, 2026-11-12 (P2)" were set at the pilot (decision log).
 TASK = {
