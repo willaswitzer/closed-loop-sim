@@ -185,8 +185,10 @@ def secondary(per_session, sched, kind, conditions, sessions=None):
 POWER_DECISIONS = config.ROOT / "checks" / "power_decisions.json"
 
 
-def load_modes(path=POWER_DECISIONS):
-    """The pre-freeze power decisions' modes; refuses when missing or still pending."""
+def load_modes(path=None):
+    """The pre-freeze power decisions' modes; refuses when missing or still pending. The path is
+    resolved at call time (default POWER_DECISIONS), so it can be redirected in tests."""
+    path = POWER_DECISIONS if path is None else path
     if not Path(path).exists():
         raise SystemExit(f"unblinding refused: {path} (the pre-freeze power decisions) is missing")
     d = json.loads(Path(path).read_text())
