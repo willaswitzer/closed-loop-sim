@@ -44,3 +44,20 @@ def test_block_sequence(run):
     path, _ = run
     names = sorted(p.stem for p in (path / "sessions" / "S1").glob("*.json") if p.stem != "session")
     assert names[0] == "00_practice" and names[1] == "01_calibration" and len(names) == 6
+
+
+def test_session_length_recorded_and_all_scheduled_trials_run(run):
+    """Willa 2026-11-12: sessions always complete all scheduled trials (30 min is a planning target);
+    session.json records the actual length."""
+    from sim import config
+    path, recs = run
+    for name, r in recs.items():
+        rec = json.loads((path / "sessions" / name / "session.json").read_text())
+        assert rec["wall_minutes"] > 0 and rec["rest_minutes"] >= 0
+        assert abs(rec["block_minutes"] - sum(b["n_ticks"] for b in rec["blocks"]) * config.BIN / 60) < 1e-9
+        assert rec["over_planning_target"] == (rec["wall_minutes"] > config.SESSION_PLANNING_TARGET_MIN)
+        for b in rec["blocks"]:
+            assert b["completed"]
+            if "code" in b:
+                trials = json.loads((path / "sessions" / name / f"{b['label']}.json").read_text())["trials"]
+                assert len(trials) == config.TRIALS_PER_BLOCK["h11a_block"]

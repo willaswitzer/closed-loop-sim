@@ -49,6 +49,12 @@ TRACKING = {
     "fist_ratio": 1.284,          # set at pilot, 2026-11-12 (P2); J-20 clutch threshold (sim/tracking.py fist_ratio); P1 tuning set 2026-11-12 (checks/fist_threshold.json), was 1.3
 }
 LATENCY_GATE_MS = 20.0
+# Trials per block in every scheduled session (sim/schedule.py reads only this; Willa 2026-11-12, decision
+# log a05c028 / 14f3911): H11b 32 per block (estimation only; C session est. 23-25 min), H11a 24.
+TRIALS_PER_BLOCK = {"practice": 16, "calibration": 60, "h11a_block": 24, "h11b_block": 32}
+# Planning target only (Willa 2026-11-12): sessions always run all scheduled trials; the actual length
+# is recorded in session.json and flagged (information) when it exceeds this. Never a stop rule.
+SESSION_PLANNING_TARGET_MIN = 30.0
 # Read identically at every session, practice and pilot block (frozen with the spec; Willa 2026-11-11/12)
 INSTRUCTIONS = ("Clutch when your hand nears the edge of your comfortable range or of the camera view;",
                 "otherwise keep steering. Acquisition time includes clutch time.",

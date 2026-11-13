@@ -235,8 +235,13 @@ def run(sessions_dir=SESSIONS_DIR, schedule_dir=SCHEDULE_DIR, out=RESULTS_DIR, u
     """modes: tests pass them; otherwise they come from checks/power_decisions.json."""
     out = Path(out)
     prov = provenance()
-    if out.resolve() == RESULTS_DIR.resolve() and prov["git_dirty"]:
-        raise SystemExit("results/ is written from a clean tree only; commit first")
+    if out.resolve() == RESULTS_DIR.resolve():
+        if prov["git_dirty"]:
+            raise SystemExit("results/ is written from a clean tree only; commit first")
+        # Willa 2026-11-12: dry-run / synthetic sessions never become real results
+        if Path(sessions_dir).resolve() != SESSIONS_DIR.resolve() or Path(schedule_dir).resolve() != SCHEDULE_DIR.resolve():
+            raise SystemExit(f"results/ is written only from {SESSIONS_DIR} and {SCHEDULE_DIR}; "
+                             f"analyse {sessions_dir} into a scratch --out")
     sched = schedule.load(schedule_dir)
     inv = inventory(sessions_dir, sched)
     res = {"provenance": prov, "statement": STATEMENT, "inventory": inv,

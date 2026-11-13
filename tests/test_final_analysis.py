@@ -259,3 +259,14 @@ def test_timing_flag_and_sensitivity(tmp_path):
     md = (tmp_path / "out_b" / "final_analysis.md").read_text() if (tmp_path / "out_b" / "final_analysis.md").exists() \
         else "\n".join(p.read_text() for p in (tmp_path / "out_b").glob("*.md"))
     assert f"S3/{blocks[0].stem}" in md and "Timing sensitivity" in md
+
+
+def test_results_dir_refused_for_non_repo_sessions(tmp_path, monkeypatch):
+    """Willa 2026-11-12: dry-run or synthetic sessions can be analysed only into a scratch output;
+    results/ is written only from the repo's own sessions/ and schedule/."""
+    s, sc = ss.make(tmp_path / "syn", seed=21)
+    monkeypatch.setattr(logio, "git_state", lambda: ("abc", []))           # clean tree
+    for sess, sch in ((s, sc), (s, final.SCHEDULE_DIR), (final.SESSIONS_DIR, sc)):
+        with pytest.raises(SystemExit, match="results/ is written only from"):
+            final.run(sess, sch, final.RESULTS_DIR, unblind_now=False)
+    final.run(s, sc, tmp_path / "out", unblind_now=False)                  # a scratch output is fine

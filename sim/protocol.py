@@ -80,6 +80,13 @@ def run_session(entry, trials, env, attempt=0):
     enc = env.encoding_for_day(day)
     rec = {"session": name, "day": day, "kind": kind, "start": datetime.now().isoformat(timespec="seconds"),
            "attempt": int(attempt), "seeds": seeds, "encoding_fingerprint": enc.fingerprint(), "blocks": []}
+    t0 = time.monotonic()                          # Willa 2026-11-12: actual session length recorded
+    rest_s = [0.0]
+
+    def timed_rest():
+        r0 = time.monotonic()
+        env.rest(REST_S)
+        rest_s[0] += time.monotonic() - r0
     head, dirty = logio.git_state()
     rec["git_head"], rec["git_dirty"] = head, dirty
 
@@ -160,7 +167,7 @@ def run_session(entry, trials, env, attempt=0):
     reruns = []
     for i, code in enumerate(entry["blocks"]):
         if i:
-            env.rest(REST_S)
+            timed_rest()
         cond = env.resolve(name, code)
         env.log(f"[{name}] block {i + 1}/{len(entry['blocks'])}: {code}")
         label = f"{i + 3:02d}_block_{code}"
@@ -170,10 +177,15 @@ def run_session(entry, trials, env, attempt=0):
             reruns.append((i, code, label, cond))
     # design §5.5: a block with > 20% of its trials excluded is rerun once, at the end
     for i, code, label, cond in reruns:
-        env.rest(REST_S)
+        timed_rest()
         env.log(f"[{name}] rerun of block {i + 1}: {code}")
         run_block(f"{label}_rerun", "decoder", n, seeds["blocks"][i] + 1, seeds["tasks"][2 + i] + 1,
                   decoder=pool[cond], extra={"code": code, "block_index": i, "rerun_of": label})
     rec["end"] = datetime.now().isoformat(timespec="seconds")
+    # Willa 2026-11-12: sessions always complete; the length is recorded, > 30 min is information only
+    rec["wall_minutes"] = (time.monotonic() - t0) / 60
+    rec["block_minutes"] = sum(b["n_ticks"] for b in rec["blocks"]) * config.BIN / 60
+    rec["rest_minutes"] = rest_s[0] / 60
+    rec["over_planning_target"] = rec["wall_minutes"] > config.SESSION_PLANNING_TARGET_MIN
     (out / "session.json").write_text(json.dumps(rec, indent=1))
     return rec

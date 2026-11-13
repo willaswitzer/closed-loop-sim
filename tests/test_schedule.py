@@ -53,10 +53,16 @@ def test_seeded_reproducible():
     assert a == b and ka == kb
 
 
-def test_trial_counts_from_power_decisions(tmp_path):
-    sch = schedule.write(tmp_path, seed=3, trials={"h11a_block": 32, "h11b_block": 24})
-    assert sch["trials"]["h11a_block"] == 32 and sch["trials"]["h11b_block"] == 24
-    assert sch["trials"]["practice"] == 16 and sch["trials"]["calibration"] == 60
+def test_trial_counts_come_from_the_committed_config(tmp_path, monkeypatch):
+    """Willa 2026-11-12: config.TRIALS_PER_BLOCK is the one source (H11a 24, H11b 32); no override."""
+    import inspect
+    assert schedule.config.TRIALS_PER_BLOCK == {"practice": 16, "calibration": 60, "h11a_block": 24, "h11b_block": 32}
+    sch = schedule.write(tmp_path, seed=3)
+    assert sch["trials"] == schedule.config.TRIALS_PER_BLOCK
+    assert "trials" not in inspect.signature(schedule.make).parameters
+    assert "trials" not in inspect.signature(schedule.write).parameters
+    monkeypatch.setitem(schedule.config.TRIALS_PER_BLOCK, "h11b_block", 40)   # follows the config value
+    assert schedule.make(3)[0]["trials"]["h11b_block"] == 40
 
 
 def test_h11b_sessions_use_day0_only():
