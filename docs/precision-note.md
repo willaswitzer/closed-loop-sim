@@ -1,0 +1,35 @@
+# Precision note (PLANNING, not results)
+
+**This is a planning calculation, made before any real session. It contains no outcome.** It uses only blinded pilot information: P2's pooled within-block SD of log acquisition time, with block means removed, so no condition difference enters. It also uses the final trial counts. The neural activity in Experiment J is simulated, and I am the only participant. Written 2026-11-12 at 53d2c86, analytically (no simulation).
+
+## Inputs and assumptions
+- **Within-block trial SD** σ_w = 0.598 log units (P2 blinded pooled SD, dof 91; `pilot/P2/main-20261112-202034/usability.json`). It includes failures at the 10 s timeout, as the analysis does.
+- **Session SD** σ_s = 0.05 log units (the registered assumption, as in the power decisions). It is a level drawn independently per session × condition (H11a) or per session × decoder (H11b). This is conservative: a session effect shared by all conditions would cancel in the differences below.
+- **Trials:** independent and normal around their cell level. Block-to-block variation within a session × condition beyond σ_w is folded into σ_s.
+- **Final counts** (`config.TRIALS_PER_BLOCK`): H11a 24 per block, 2 blocks per condition per session, so 48 trials per cell. H11b 32 per block, 2 blocks per decoder per session, so 64 trials per cell.
+- **Design:** H11a slopes use S1–S7 (S8 is the learning check). S1 plus three of S2–S7 are on day 0, and three are on day 508, so x = log10(1 + day) takes the value 0 four times and L = log10 509 = 2.707 three times. H11b uses C1 and C2, both on day 0.
+- **Intervals:** normal-approximation 95% half-widths, 1.96 × SE. The registered analysis uses a percentile block bootstrap (runs of 4, sessions resampled); see the caveats.
+
+## H11a: interaction slope difference (slope_fixed − slope_adaptive, log T per log10 day)
+Each cell mean has Var(y) = σ_s² + σ_w²/48 = 0.0025 + 0.00745 = 0.00995. With Sxx = Σ(x − x̄)² = (4·3/7)·L² = 12.56,
+
+- Var(slope_c) = Var(y)/Sxx, so a single slope has SE 0.028 and **half-width 0.055**;
+- Var(difference) = 2·Var(y)/Sxx, so the difference has SE 0.040 and **half-width ≈ 0.078 log T per log10 day**.
+
+In day-0-to-day-508 terms (× L), that is ±0.21 log units, a factor of about 1.24 in the ratio of the two conditions' T changes. For scale, the registered margin δ = ln(1.15)/L is 0.052 per log10 day, so the interaction's expected half-width is about 1.5 δ. With a t multiplier on 5 df (7 sessions, 2 slope parameters), the half-width is 0.102.
+
+## H11b: pairwise decoder differences in closed-loop log T (mean over C1 and C2)
+Each session × decoder mean has Var = σ_s² + σ_w²/64 = 0.0025 + 0.00559 = 0.00809. One pair's difference, averaged over 2 sessions, has Var = 2·0.00809/2, so SE is 0.090 and the **half-width is ≈ 0.18 log units** (about ×1.19 in T).
+
+| per block | 16 | 24 | **32** | 40 | ∞ (session SD only) |
+|---|---|---|---|---|---|
+| half-width (log T) | 0.229 | 0.196 | **0.176** | 0.164 | 0.098 |
+
+Going from 16 to 32 trials per block narrows the half-width by about 23%. The session-level term sets a floor of 0.098 that no trial count removes.
+
+## Caveats (read before quoting these numbers)
+- **Few sessions.** H11b's interval rests on 2 sessions and H11a's on 7. A percentile bootstrap that resamples 2 sessions with replacement is crude: half of its resamples draw the same session twice. It is expected to give *narrower* intervals than an honest small-sample interval; a t interval on 1 df would multiply the SE by 12.7. The normal-approximation figures above are therefore optimistic about how precisely session-to-session variation is known, and they lean on the assumed σ_s = 0.05.
+- **Autocorrelation.** Trials within a block may be positively correlated (fatigue, adaptation). The registered runs-of-4 bootstrap partly absorbs this; the i.i.d. formula does not, so real intervals may be wider.
+- **σ_s is assumed, not measured.** The pilot gives no estimate of it. At σ_s = 0.10, the H11b half-width at 32 is 0.24 and the H11a difference half-width is 0.10.
+- **σ_w comes from one pilot session's Kalman blocks.** The Wiener, GRU and day-508 blocks may vary more or less.
+- These are expected widths for planning the write-up's precision claims. They are not results and will be replaced by the registered analysis's intervals.
