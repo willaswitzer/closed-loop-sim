@@ -6,7 +6,7 @@ import json
 import pytest
 
 from analysis import figures, final
-from sim import dryrun
+from sim import dryrun, schedule
 from tests import synthetic_sessions as ss
 
 OFF = {"Wiener": 0.55, "Kalman": 0.45, "GRU": 0.70}
@@ -19,7 +19,7 @@ def synthetic(tmp_path_factory):
     s, sc = ss.make(root / "syn", seed=3, trial_sd=0.2, slope={"fixed": 0.4, "adaptive": 0.0}, offline=OFF,
                     closed={"Wiener": 0.0, "Kalman": -0.3, "GRU": 0.3})
     final.run(s, sc, root / "analysis", unblind_now=True, n_boot=200, modes=MODES)
-    r = figures.run(root / "analysis", root / "figures")
+    r = figures.run(root / "analysis", root / "figures", s, sc)
     a = json.loads((root / "analysis" / "analysis.json").read_text())
     f = json.loads((root / "figures" / "figures.json").read_text())
     return root, r, a, f
@@ -77,7 +77,7 @@ def test_usability_from_the_blinded_stage(synthetic):
 def test_blinded_analysis_gives_no_outcome_figure(tmp_path):
     s, sc = ss.make(tmp_path / "syn", seed=4)
     final.run(s, sc, tmp_path / "analysis", unblind_now=False)
-    r = figures.run(tmp_path / "analysis", tmp_path / "figures")
+    r = figures.run(tmp_path / "analysis", tmp_path / "figures", s, sc)
     assert r["files"] == ["fig_usability.png", "figures.md", "figures.json"]
     assert not (tmp_path / "figures" / "fig_h11a.png").exists() and not (tmp_path / "figures" / "fig_h11b.png").exists()
     f = json.loads((tmp_path / "figures" / "figures.json").read_text())
@@ -93,17 +93,78 @@ def test_results_dir_refused_for_a_non_results_analysis(synthetic):
     assert not target.exists()
 
 
-def test_end_to_end_on_a_full_dry_run(tmp_path):
-    """The whole chain on dry-run sessions (simulated user, synthetic drift, all 11 sessions):
-    dry run -> final.py --unblind (the frozen modes) -> figures. Output in tmp only."""
-    path, recs = dryrun.run(tmp_path / "dr", seed=7)
+@pytest.fixture(scope="module")
+def dry(tmp_path_factory):
+    """One full dry run (simulated user, synthetic drift, all 11 sessions), analysed blinded and unblinded
+    (the frozen modes), with figures for each. Output in tmp only."""
+    root = tmp_path_factory.mktemp("dry")
+    path, recs = dryrun.run(root / "dr", seed=7)
+    sd, sc = path / "sessions", path / "schedule"
+    final.run(sd, sc, root / "blind", unblind_now=False)
+    res = final.run(sd, sc, root / "unblind", unblind_now=True, n_boot=200, modes=final.load_modes())
+    rb = figures.run(root / "blind", root / "fig_blind", sd, sc)
+    ru = figures.run(root / "unblind", root / "fig_unblind", sd, sc)
+    return root, sd, sc, recs, res, rb, ru
+
+
+def _guard_totals(sd, s, pick):
+    rec = json.loads((sd / s / "session.json").read_text())
+    bl = [b for b in rec["blocks"] if pick(b)]
+    return sum(b["n_ticks"] for b in bl), sum(b["encoder_guard"]["vel_clipped_ticks"] for b in bl)
+
+
+def test_end_to_end_on_a_full_dry_run(dry):
+    root, sd, sc, recs, res, rb, ru = dry
     assert [r["session"] for r in recs] == ["C1", "C2", "C3"] + [f"S{i}" for i in range(1, 9)]
-    res = final.run(path / "sessions", path / "schedule", tmp_path / "analysis", unblind_now=True, n_boot=200,
-                    modes=final.load_modes())
-    assert res["integrity"]["sealed_key_matches"] is True
-    r = figures.run(tmp_path / "analysis", tmp_path / "figures")
-    assert r["files"] == ["fig_h11a.png", "fig_h11b.png", "fig_usability.png", "figures.md", "figures.json"]
-    f = json.loads((tmp_path / "figures" / "figures.json").read_text())
+    assert res["integrity"]["sealed_key_matches"] is True     # (dirty-tree notes depend on where tests run)
+    assert ru["files"] == ["fig_h11a.png", "fig_h11b.png", "fig_usability.png", "fig_guard_by_condition.png",
+                           "figures.md", "figures.json"]
+    f = json.loads((root / "fig_unblind" / "figures.json").read_text())
     assert len(f["h11a"]["sessions"]) == 7 and f["h11a"]["s8"] is not None
     assert f["h11b"]["sessions"] == ["C1", "C2", "C3"] and len(f["h11b"]["pairs"]) == 3
     assert len(f["usability"]) == 11
+
+
+def test_blinded_guard_is_per_session_only(dry):
+    root, sd, sc, *_ , rb, _ru = dry
+    assert rb["files"] == ["fig_usability.png", "figures.md", "figures.json"]
+    assert not (root / "fig_blind" / "fig_guard_by_condition.png").exists()
+    f = json.loads((root / "fig_blind" / "figures.json").read_text())
+    assert f["guard_by_code_post_hoc"] is None and f["h11a"] is None and f["h11b"] is None
+    assert [g["session"] for g in f["guard_by_session"]] == ["C1", "C2", "C3"] + [f"S{i}" for i in range(1, 9)]
+    for g in f["guard_by_session"]:
+        assert set(g) == {"session", "closed_loop", "hand"} and g["closed_loop"]["guard_logged"]
+        n, v = _guard_totals(sd, g["session"], lambda b: "code" in b)
+        assert (g["closed_loop"]["n_ticks"], g["closed_loop"]["vel_clipped_ticks"]) == (n, v)
+        n, v = _guard_totals(sd, g["session"], lambda b: b["label"] in figures.HAND_BLOCKS)
+        assert (g["hand"]["n_ticks"], g["hand"]["vel_clipped_ticks"]) == (n, v)
+    # no block code appears anywhere in the blinded figure outputs
+    text = (root / "fig_blind" / "figures.json").read_text() + (root / "fig_blind" / "figures.md").read_text()
+    codes = {c for e in schedule.load(sc)["sessions"] for c in e["blocks"]}
+    assert not [c for c in codes if f'"{c}"' in text or f"| {c} |" in text or f"_{c}" in text]
+    for cond in ("Wiener", "Kalman", "GRU", "fixed", "adaptive"):
+        assert cond not in (root / "fig_blind" / "figures.md").read_text().split("## (c)")[1]
+
+
+def test_unblinded_guard_by_code_is_post_hoc_and_matches_the_key(dry):
+    root, sd, sc, *_ = dry
+    f = json.loads((root / "fig_unblind" / "figures.json").read_text())
+    g = f["guard_by_code_post_hoc"]
+    assert g["label"].startswith("POST HOC")
+    sched = schedule.load(sc)
+    assert len(g["rows"]) == sum(len(set(e["blocks"])) for e in sched["sessions"])
+    for r in g["rows"]:
+        assert r["condition"] == schedule.condition_of(r["session"], r["code"], sc)
+    for s in ("C1", "S2"):
+        n, v = _guard_totals(sd, s, lambda b: "code" in b)
+        rows = [r for r in g["rows"] if r["session"] == s]
+        assert sum(r["n_ticks"] for r in rows) == n and sum(r["vel_clipped_ticks"] for r in rows) == v
+    assert set(g["by_condition"]) == {"Wiener", "Kalman", "GRU", "fixed", "adaptive"}
+    assert "POST HOC" in (root / "fig_unblind" / "figures.md").read_text()
+
+
+def test_guard_refuses_a_different_sessions_directory(dry, tmp_path):
+    root, sd, sc, *_ = dry
+    s2, sc2 = ss.make(tmp_path / "other", seed=5)
+    with pytest.raises(SystemExit, match="not the directory this analysis read"):
+        figures.run(root / "blind", tmp_path / "f", s2, sc2)

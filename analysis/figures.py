@@ -1,9 +1,11 @@
 """Figures and a figure report for Experiment J, drawn from analysis/final.py's output only.
 
-POST-FREEZE ADDITION (Willa 2026-11-13; decision log): reporting only. This file is not one of the
-frozen ANALYSIS_FILES and computes no new statistic. Its only input is `analysis.json` (written by
-`python -m analysis.final`), recorded by sha256. Every interval drawn is copied from it. The only
-derived quantities are plotting conveniences:
+POST-FREEZE ADDITION (Willa 2026-11-13; decision log f893aa8, 769194c): reporting only. This file is
+not one of the frozen ANALYSIS_FILES and computes no new statistic. Its main input is `analysis.json`
+(written by `python -m analysis.final`), recorded by sha256. Every interval drawn is copied from it.
+Its one other input (Willa, option 1): each complete session's session.json, read only for the
+per-block encoder-guard counts, n_ticks, label and code (blinded data; see (c)). The only derived
+quantities are plotting conveniences and sums:
   - the OLS intercept that places each H11a slope line through the session means (the slope is
     final.py's);
   - H11b closed-loop values in log-T units: final.py's closed-loop score is -mean log T, so the
@@ -22,9 +24,13 @@ fig_usability.png, figures.md and figures.json (the plotted numbers).
   (b) H11b: per decoder, closed-loop mean log T against offline R2, for each C session and the mean;
       pairwise differences with bootstrap 95% CIs (conditional on C1-C3) and t intervals (df 2).
   (c) Usability per session (blinded stage): block attempts, trials, exclusions, reruns and replaced
-      attempts, missed ticks, timing flags, integrity problems. final.py's outputs do not include the
-      encoder-guard counts, so this file cannot show them (decision log).
-Writing under results/ requires a clean tree and results/analysis.json as the input.
+      attempts, missed ticks, timing flags, integrity problems; encoder-guard counts summed PER SESSION
+      ONLY (closed-loop blocks over every attempt; hand blocks separately), never per code.
+  (d) Only when analysis.json is unblinded and its sealed key matched: encoder-guard counts per code
+      and condition (read with schedule.condition_of, as analysis/report.py does at unblinding). The
+      planned post hoc breakdown (decision log c1ef821): POST HOC, descriptive.
+Writing under results/ requires a clean tree, results/analysis.json as the input, and the real
+sessions/ and schedule/ directories.
 """
 import argparse
 import hashlib
@@ -37,9 +43,15 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from sim import config, logio  # noqa: E402
+from sim import config, logio, schedule  # noqa: E402
 
 RESULTS_DIR = config.ROOT / "results"
+SESSIONS_DIR = config.ROOT / "sessions"
+SCHEDULE_DIR = config.ROOT / "schedule"
+HAND_BLOCKS = ("00_practice", "01_calibration")
+GUARD_KEYS = ("vel_clipped_ticks", "ceiling_hit_ticks", "ceiling_hit_channel_ticks")
+SESSION_ORDER = ["C1", "C2", "C3"] + [f"S{i}" for i in range(1, 9)]
+POST_HOC = "POST HOC (planned 2026-11-13, decision log c1ef821; descriptive, decides nothing)"
 SIMULATED = ("The neural activity in Experiment J is simulated (an encoding model of monkey M driven by "
              "my tracked hand); I am the only participant.")
 # validated categorical slots 1-3 (dataviz default palette, light surface); markers add a second cue
@@ -128,6 +140,65 @@ def usability_rows(res):
                      "integrity_problems": [p for p in problems if s in str(p)]})
     order = {s: i for i, s in enumerate(["C1", "C2", "C3"] + [f"S{i}" for i in range(1, 9)])}
     return sorted(rows, key=lambda r: order.get(r["session"], 99))
+
+
+def _session_blocks(sessions_dir, name):
+    """Only label, code, n_ticks and encoder_guard of each block in session.json (nothing else is kept)."""
+    rec = json.loads((Path(sessions_dir) / name / "session.json").read_text())
+    return [{"label": b["label"], "code": b.get("code"), "n_ticks": int(b.get("n_ticks") or 0),
+             "guard": {k: int((b.get("encoder_guard") or {}).get(k, 0)) for k in GUARD_KEYS},
+             "has_guard": b.get("encoder_guard") is not None} for b in rec["blocks"]]
+
+
+def _guard_sum(blocks):
+    n = sum(b["n_ticks"] for b in blocks)
+    tot = {k: sum(b["guard"][k] for b in blocks) for k in GUARD_KEYS}
+    return {"blocks": len(blocks), "n_ticks": n, **tot,
+            "vel_clipped_frac": tot["vel_clipped_ticks"] / n if n else None,
+            "ceiling_hit_frac": tot["ceiling_hit_ticks"] / n if n else None,
+            "ceiling_channels_per_tick": tot["ceiling_hit_channel_ticks"] / n if n else None,
+            "guard_logged": all(b["has_guard"] for b in blocks)}
+
+
+def _complete(res):
+    done = set(res.get("inventory", {}).get("complete", []))
+    return [s for s in SESSION_ORDER if s in done]
+
+
+def _check_same_blocks(res, s, bl):
+    """session.json's closed-loop block labels must be analysis.json's (same sessions directory)."""
+    mine = sorted(b["label"] for b in bl if b["code"])
+    theirs = sorted(res.get("blinded", {}).get(s, {}))
+    if mine != theirs:
+        raise SystemExit(f"{s}: session.json blocks {mine} differ from analysis.json's {theirs}: "
+                         "--sessions is not the directory this analysis read")
+
+
+def guard_by_session(res, sessions_dir):
+    """Blinded: per session totals only (closed-loop blocks pooled over every attempt; hand blocks)."""
+    out = []
+    for s in _complete(res):
+        bl = _session_blocks(sessions_dir, s)
+        _check_same_blocks(res, s, bl)
+        out.append({"session": s, "closed_loop": _guard_sum([b for b in bl if b["code"]]),
+                    "hand": _guard_sum([b for b in bl if b["label"] in HAND_BLOCKS])})
+    return out
+
+
+def guard_by_code(res, sessions_dir, schedule_dir):
+    """Unblinded only (POST HOC): per session, code and condition; plus totals per condition."""
+    if "unblinded" not in res or res.get("integrity", {}).get("sealed_key_matches") is not True:
+        return None
+    rows, pooled = [], {}
+    for s in _complete(res):
+        bl = [b for b in _session_blocks(sessions_dir, s) if b["code"]]
+        for code in dict.fromkeys(b["code"] for b in bl):
+            cond = schedule.condition_of(s, code, schedule_dir)
+            mine = [b for b in bl if b["code"] == code]
+            rows.append({"session": s, "code": code, "condition": cond, **_guard_sum(mine)})
+            pooled.setdefault(cond, []).extend(mine)
+    return {"label": POST_HOC, "rows": rows,
+            "by_condition": {c: _guard_sum(v) for c, v in pooled.items()}}
 
 
 # ------------------------------------------------------------------ drawing
@@ -242,8 +313,8 @@ def plot_h11b(d, path):
     plt.close(fig)
 
 
-def plot_usability(rows, path):
-    fig, (ax, ax2) = _fig(2, "Usability per session (blinded stage)")
+def plot_usability(rows, guard, path):
+    fig, (ax, ax2, ax3) = _fig(3, "Usability per session (blinded stage)")
     names = [r["session"] for r in rows]
     _style(ax)
     vals = [100 * (r["excluded_frac"] or 0) for r in rows]
@@ -260,7 +331,45 @@ def plot_usability(rows, path):
     ax2.bar(names, missed, color="#2a78d6", width=0.6)
     ax2.set_ylim(0, max(missed + [1]) * 1.25)
     ax2.set_ylabel("missed ticks (> 20 ms late), all attempts", color=MUTED, fontsize=8)
-    ax2.set_title("timing; encoder-guard counts are not in analysis.json", color=INK, fontsize=9, loc="left")
+    ax2.set_title("timing", color=INK, fontsize=9, loc="left")
+    _style(ax3)
+    g = {r["session"]: r for r in guard}
+    xs = np.arange(len(names))
+    for off, part, col, lab in ((-0.18, "closed_loop", "#2a78d6", "closed-loop blocks (all attempts)"),
+                                (0.18, "hand", "#eb6834", "hand blocks")):
+        v = [100 * (g[n][part]["vel_clipped_frac"] or 0) if n in g else 0 for n in names]
+        ax3.bar(xs + off, v, width=0.34, color=col, label=lab)
+    ax3.set_xticks(xs, names)
+    ax3.set_ylim(0, max([100 * (r[p]["vel_clipped_frac"] or 0) for r in guard for p in ("closed_loop", "hand")]
+                        + [1.0]) * 1.25)
+    ax3.set_ylabel("ticks with the encoder's velocity clipped (%)", color=MUTED, fontsize=8)
+    ax3.set_title("encoder guard, per session (never per code)", color=INK, fontsize=9, loc="left")
+    ax3.legend(fontsize=7, frameon=False, loc="upper left")
+    fig.tight_layout(rect=(0, 0.03, 1, 0.95))
+    fig.savefig(path, dpi=150, facecolor=SURFACE)
+    plt.close(fig)
+
+
+def plot_guard_by_condition(gc, path):
+    fig, axes = _fig(2, "Encoder guard by condition, per session: " + POST_HOC)
+    for ax, kind, style in ((axes[0], "C", H11B_STYLE), (axes[1], "S", H11A_STYLE)):
+        _style(ax)
+        rows = [r for r in gc["rows"] if r["session"].startswith(kind)]
+        sess = [s for s in SESSION_ORDER if s.startswith(kind) and any(r["session"] == s for r in rows)]
+        xi = {s: i for i, s in enumerate(sess)}
+        conds = list(style)
+        for j, c in enumerate(conds):
+            col, mk = style[c]
+            pts = [(xi[r["session"]] + 0.12 * (j - (len(conds) - 1) / 2), 100 * (r["vel_clipped_frac"] or 0))
+                   for r in rows if r["condition"] == c]
+            if pts:
+                ax.plot(*zip(*pts), mk, color=col, markersize=7, markeredgecolor=SURFACE, label=c, linestyle="none")
+        ax.set_xticks(range(len(sess)), sess)
+        ax.set_ylim(bottom=0)
+        ax.set_ylabel("ticks with the encoder's velocity clipped (%)", color=MUTED, fontsize=8)
+        ax.set_title("H11b decoders (C sessions)" if kind == "C" else "H11a conditions (S sessions)",
+                     color=INK, fontsize=9, loc="left")
+        ax.legend(fontsize=7, frameon=False, loc="best")
     fig.tight_layout(rect=(0, 0.03, 1, 0.95))
     fig.savefig(path, dpi=150, facecolor=SURFACE)
     plt.close(fig)
@@ -271,7 +380,11 @@ def _ci(c, nd=3):
     return "–" if c is None else f"[{c[0]:.{nd}f}, {c[1]:.{nd}f}]"
 
 
-def markdown(res, sha, h11a, h11b, urows):
+def _pct(x):
+    return "–" if x is None else f"{100 * x:.1f}%"
+
+
+def markdown(res, sha, h11a, h11b, urows, guard=None, gcode=None):
     prov = res.get("provenance", {})
     L = ["# Experiment J: figures", "", f"**{SIMULATED}**", "",
          f"Source: `analysis.json` sha256 `{sha}`; analysis git HEAD `{prov.get('git_head')}`; "
@@ -312,18 +425,40 @@ def markdown(res, sha, h11a, h11b, urows):
         L += [f"| {r['session']} | {r['block_attempts']} | {r['analyzed_blocks']} | {r['reruns']} | {r['trials']} | "
               f"{r['excluded']} | {mx} | {r['replaced_excluded']} | {r['missed_ticks']} | {r['timing_flagged_blocks']} | "
               f"{r['all_completed']} | {len(r['integrity_problems'])} |"]
-    L += ["", "Encoder-guard counts are not part of final.py's outputs, so they are not shown here "
-          "(see the decision log for the planned post hoc guard breakdown at unblinding).", ""]
+    if guard is not None:
+        L += ["", "**Encoder guard, per session only (blinded; from session.json).** Fractions of ticks; "
+              "closed-loop blocks pooled over every attempt (reruns and replaced first attempts included).", "",
+              "| session | closed-loop ticks | velocity clipped | any channel at ceiling | channels at ceiling per tick "
+              "| hand ticks | hand velocity clipped | hand ceiling |", "|---|---|---|---|---|---|---|---|"]
+        for r in guard:
+            c, h = r["closed_loop"], r["hand"]
+            cpt = "–" if c["ceiling_channels_per_tick"] is None else f"{c['ceiling_channels_per_tick']:.3f}"
+            L += [f"| {r['session']} | {c['n_ticks']} | {_pct(c['vel_clipped_frac'])} | {_pct(c['ceiling_hit_frac'])} | "
+                  f"{cpt} | {h['n_ticks']} | {_pct(h['vel_clipped_frac'])} | {_pct(h['ceiling_hit_frac'])} |"]
+    if gcode is not None:
+        L += ["", f"## (d) Encoder guard by condition ({gcode['label']})", "", "![guard by condition](fig_guard_by_condition.png)",
+              "", "| session | code | condition | blocks (attempts) | ticks | velocity clipped | any channel at ceiling |",
+              "|---|---|---|---|---|---|---|"]
+        L += [f"| {r['session']} | {r['code']} | {r['condition']} | {r['blocks']} | {r['n_ticks']} | "
+              f"{_pct(r['vel_clipped_frac'])} | {_pct(r['ceiling_hit_frac'])} |" for r in gcode["rows"]]
+        L += ["", "| condition (pooled over sessions) | blocks | ticks | velocity clipped | any channel at ceiling |",
+              "|---|---|---|---|---|"]
+        L += [f"| {c} | {v['blocks']} | {v['n_ticks']} | {_pct(v['vel_clipped_frac'])} | {_pct(v['ceiling_hit_frac'])} |"
+              for c, v in gcode["by_condition"].items()]
+        L += ["", "Limitation (decision log c1ef821): a decoder that controls poorly can drive faster corrective hand "
+              "movement, which saturates the simulated encoder and may degrade that decoder further.", ""]
+    L += [""]
     return "\n".join(L)
 
 
-def run(in_dir=RESULTS_DIR, out=None):
+def run(in_dir=RESULTS_DIR, out=None, sessions_dir=SESSIONS_DIR, schedule_dir=SCHEDULE_DIR):
     in_dir = Path(in_dir)
     out = Path(out) if out is not None else in_dir / "figures"
     if RESULTS_DIR.resolve() in (out.resolve(), *out.resolve().parents):
-        if in_dir.resolve() != RESULTS_DIR.resolve():
-            raise SystemExit(f"results/ figures are drawn only from {RESULTS_DIR}/analysis.json; "
-                             f"write {in_dir} figures to a scratch --out")
+        if (in_dir.resolve() != RESULTS_DIR.resolve() or Path(sessions_dir).resolve() != SESSIONS_DIR.resolve()
+                or Path(schedule_dir).resolve() != SCHEDULE_DIR.resolve()):
+            raise SystemExit(f"results/ figures are drawn only from {RESULTS_DIR}/analysis.json, {SESSIONS_DIR} "
+                             f"and {SCHEDULE_DIR}; write {in_dir} figures to a scratch --out")
         if logio.git_state()[1]:
             raise SystemExit("results/ is written from a clean tree only; commit first")
     res, sha = load(in_dir)
@@ -331,6 +466,8 @@ def run(in_dir=RESULTS_DIR, out=None):
     h11a = h11a_data(u) if u and "H11a" in u else None
     h11b = h11b_data(u) if u and "H11b" in u else None
     urows = usability_rows(res)
+    guard = guard_by_session(res, sessions_dir)
+    gcode = guard_by_code(res, sessions_dir, schedule_dir)
     out.mkdir(parents=True, exist_ok=True)
     files = ["fig_usability.png", "figures.md", "figures.json"]
     if h11a:
@@ -339,10 +476,14 @@ def run(in_dir=RESULTS_DIR, out=None):
     if h11b:
         plot_h11b(h11b, out / "fig_h11b.png")
         files.insert(1 if h11a else 0, "fig_h11b.png")
-    plot_usability(urows, out / "fig_usability.png")
-    data = {"statement": SIMULATED, "source_sha256": sha, "h11a": h11a, "h11b": h11b, "usability": urows}
+    plot_usability(urows, guard, out / "fig_usability.png")
+    if gcode is not None:
+        plot_guard_by_condition(gcode, out / "fig_guard_by_condition.png")
+        files.insert(files.index("fig_usability.png") + 1, "fig_guard_by_condition.png")
+    data = {"statement": SIMULATED, "source_sha256": sha, "h11a": h11a, "h11b": h11b, "usability": urows,
+            "guard_by_session": guard, "guard_by_code_post_hoc": gcode}
     (out / "figures.json").write_text(json.dumps(data, indent=1))
-    (out / "figures.md").write_text(markdown(res, sha, h11a, h11b, urows))
+    (out / "figures.md").write_text(markdown(res, sha, h11a, h11b, urows, guard, gcode))
     return {"out": str(out), "files": files, "source_sha256": sha}
 
 
@@ -350,8 +491,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--in", dest="in_dir", default=str(RESULTS_DIR), help="directory holding analysis.json")
     ap.add_argument("--out", default=None, help="output directory (default: <in>/figures)")
+    ap.add_argument("--sessions", default=str(SESSIONS_DIR), help="sessions directory (guard counts)")
+    ap.add_argument("--schedule", default=str(SCHEDULE_DIR), help="schedule directory (unblinded guard breakdown)")
     a = ap.parse_args(argv)
-    r = run(a.in_dir, a.out)
+    r = run(a.in_dir, a.out, a.sessions, a.schedule)
     print(f"{SIMULATED}\nfigures -> {r['out']}: {', '.join(r['files'])}")
 
 
