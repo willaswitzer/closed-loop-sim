@@ -1,0 +1,34 @@
+{
+ "git_head": "f7420f3046b2c253cfda53699e55cfb58603d856",
+ "git_dirty": [],
+ "pilot": {
+  "sd": 0.5978093563014403,
+  "dof": 91,
+  "seconds_per_trial": 4.40375,
+  "fixed_minutes": 6.9465,
+  "n_pilot_sessions": 1
+ },
+ "pilot_files": [
+  "pilot/P2/main-20261112-202034/usability.json"
+ ],
+ "reps": 1000,
+ "H11b": {
+  "mode": "estimation",
+  "per_block": 16,
+  "cap_per_block": 40,
+  "power": {
+   "16": 0.306,
+   "24": 0.366,
+   "32": 0.426,
+   "40": 0.478
+  },
+  "pilot_sd": 0.5978093563014403,
+  "session_sd": 0.05,
+  "c_session_fixed_minutes": 9.05838888888889
+ },
+ "H11a": {
+  "mode": "estimation",
+  "per_block": 24,
+  "reason": "no late-day model qualified (sim/endpoint.py, ed1ee22); estimation only on day 508, decided 2026-11-12 by Willa before any human session; not decided by power"
+ }
+}
