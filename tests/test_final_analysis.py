@@ -270,3 +270,50 @@ def test_results_dir_refused_for_non_repo_sessions(tmp_path, monkeypatch):
         with pytest.raises(SystemExit, match="results/ is written only from"):
             final.run(sess, sch, final.RESULTS_DIR, unblind_now=False)
     final.run(s, sc, tmp_path / "out", unblind_now=False)                  # a scratch output is fine
+
+
+# ---------------------------------------------------------------- pre-freeze amendment b18d37b: t intervals
+def test_t_helpers_known_answers():
+    from scipy import stats
+    r = final.t_mean_interval([1.0, 3.0])                 # mean 2, sd sqrt(2), se 1, df 1
+    q = stats.t.ppf(0.975, 1)
+    assert r["df"] == 1 and np.isclose(r["se"], 1.0) and np.allclose(r["ci95"], [2 - q, 2 + q])
+    x = np.array([0, 0, 0, 0, 2.7, 2.7, 2.7])
+    y = np.array([0.1, 0.3, 0.2, 0.25, 0.9, 1.1, 0.95])
+    lr = stats.linregress(x, y)
+    s = final.t_slope_interval(x, y)
+    q5 = stats.t.ppf(0.975, 5)
+    assert s["df"] == 5 and np.isclose(s["estimate"], lr.slope) and np.isclose(s["se"], lr.stderr)
+    assert np.allclose(s["ci95"], [lr.slope - q5 * lr.stderr, lr.slope + q5 * lr.stderr])
+
+
+def test_t_intervals_reported_beside_the_bootstrap(tmp_path):
+    """H11a: t on the S1-S7 session-level slopes (df 5); H11b: t on the two per-session differences
+    (df 1), bootstrap labelled conditional on C1/C2. Recomputed here from the session-level values."""
+    from scipy import stats
+    res, out = run(tmp_path, modes={"H11a": "estimation", "H11b": "estimation"}, seed=23)
+    u = res["unblinded"]
+    a, b, ps = u["H11a"], u["H11b"], u["per_session"]
+    S = [f"S{i}" for i in range(1, 8)]
+    x = np.log10(1 + np.array([ps[s]["day"] for s in S], float))
+    yf = np.array([ps[s]["fixed"]["mean_log_t"] for s in S])
+    ya = np.array([ps[s]["adaptive"]["mean_log_t"] for s in S])
+    assert np.allclose(yf, a["cell_means_fixed"]) and np.allclose(ya, a["cell_means_adaptive"])
+    for key, y, pt in (("fixed", yf, a["slope_fixed"]), ("adaptive", ya, a["slope_adaptive"]),
+                       ("diff", yf - ya, a["slope_diff"])):
+        lr = stats.linregress(x, y)
+        t = a["t_interval"][key]
+        assert t["df"] == 5 and np.isclose(t["estimate"], pt) and np.isclose(t["estimate"], lr.slope)
+        assert np.isclose(t["se"], lr.stderr)
+    assert "conditional on C1 and C2" in b["bootstrap_scope"]
+    q1 = stats.t.ppf(0.975, 1)
+    for q in b["pairs"]:
+        d0, d1 = q["pair"]
+        dc = [-ps[s][d0]["mean_log_t"] + ps[s][d1]["mean_log_t"] for s in ("C1", "C2")]
+        tc = q["t_closed"]
+        assert tc["df"] == 1 and np.isclose(tc["estimate"], q["closed_diff"]) and np.isclose(tc["estimate"], np.mean(dc))
+        assert np.allclose(tc["ci95"], [np.mean(dc) - q1 * abs(dc[0] - dc[1]) / 2, np.mean(dc) + q1 * abs(dc[0] - dc[1]) / 2])
+        assert q["t_offline"]["df"] == 1 and np.isclose(q["t_offline"]["estimate"], q["offline_diff"])
+    md = (out / "report.md").read_text()
+    assert "conditional on C1 and C2" in md and "df = 2 sessions − 1 = 1" in md and "df = 7 sessions − 2 = 5" in md
+    assert "t 95% CI" in md and "bootstrap 95% CI (conditional on C1, C2)" in md

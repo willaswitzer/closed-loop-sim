@@ -44,6 +44,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
+from scipy import stats as _stats
 
 from analysis import outcomes, report, rules
 from sim import attempts, config, guards, logio, schedule
@@ -198,6 +199,78 @@ def load_modes(path=None):
     return modes
 
 
+# ------------------------------------------------------------------ small-sample t intervals
+# Pre-freeze amendment (Willa 2026-11-12, decision log b18d37b): reported beside the registered
+# bootstrap intervals, never used by a verdict.
+H11B_DECODERS = ("Wiener", "Kalman", "GRU")          # as in analysis/report.py
+H11B_BOOT_SCOPE = ("bootstrap CIs are conditional on C1 and C2: within-session uncertainty only "
+                   "(two sessions are not a sample of sessions)")
+
+
+def t_mean_interval(d, level=0.95):
+    """t interval for the mean of session-level values d: mean +- t_{df} sd/sqrt(n), df = n - 1."""
+    d = np.asarray(d, float)
+    n, m = len(d), float(np.mean(d))
+    out = {"method": "t on session-level differences", "estimate": m, "n_sessions": n, "df": n - 1}
+    if n < 2:
+        return {**out, "se": None, "t_crit": None, "ci95": [float("nan"), float("nan")]}
+    se = float(d.std(ddof=1) / np.sqrt(n))
+    q = float(_stats.t.ppf(0.5 + level / 2, n - 1))
+    return {**out, "se": se, "t_crit": q, "ci95": [m - q * se, m + q * se]}
+
+
+def t_slope_interval(x, y, level=0.95):
+    """OLS slope of y on x with a t interval from the residual variance, df = n - 2."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    n = len(x)
+    xc = x - x.mean()
+    sxx = float((xc ** 2).sum())
+    b = float((xc * (y - y.mean())).sum() / sxx)
+    resid = y - y.mean() - b * xc
+    df = n - 2
+    se = float(np.sqrt((resid ** 2).sum() / df / sxx))
+    q = float(_stats.t.ppf(0.5 + level / 2, df))
+    return {"method": "t on session-level slopes (OLS)", "estimate": b, "n_sessions": n, "df": df,
+            "se": se, "t_crit": q, "ci95": [b - q * se, b + q * se]}
+
+
+def h11a_t(sched, a):
+    """Session-level t intervals for H11a: S1-S7 cell means (the same values the bootstrap's point
+    estimates use) on x = log10(1 + day)."""
+    days = [e["day"] for e in sched["sessions"] if e["kind"] == "h11a" and e["session"] != "S8"]
+    x = np.log10(1 + np.asarray(days, float))
+    yf, ya = np.asarray(a["cell_means_fixed"]), np.asarray(a["cell_means_adaptive"])
+    if len(x) != len(yf):
+        raise ValueError("H11a: schedule days and cell means differ in length")
+    return {"fixed": t_slope_interval(x, yf), "adaptive": t_slope_interval(x, ya),
+            "diff": t_slope_interval(x, yf - ya)}
+
+
+def h11b_session_scores(sessions_dir, sched, per_session):
+    """Per C session: offline R2 (held-out calibration bins, the registered statistic) and the
+    closed-loop score (-mean log T) per decoder."""
+    out = {}
+    for e in sched["sessions"]:
+        if e["kind"] != "h11b":
+            continue
+        z = np.load(Path(sessions_dir) / e["session"] / "02_offline.npz")
+        out[e["session"]] = {
+            "offline": {d: float(rules._r2_from(rules.offline_runs(z["y_true"], z[f"y_pred_{d}"], z["trial_of_bin"],
+                                                                   rules.RUN_LEN).sum(0))) for d in H11B_DECODERS},
+            "closed": {d: -per_session[e["session"]][d]["mean_log_t"] for d in H11B_DECODERS}}
+    return out
+
+
+def add_h11b_t(b, scores):
+    b["bootstrap_scope"] = H11B_BOOT_SCOPE
+    sess = sorted(scores)
+    for q in b["pairs"]:
+        x, y = q["pair"]
+        q["t_offline"] = t_mean_interval([scores[s]["offline"][x] - scores[s]["offline"][y] for s in sess])
+        q["t_closed"] = t_mean_interval([scores[s]["closed"][x] - scores[s]["closed"][y] for s in sess])
+    b["session_scores"] = scores
+
+
 def unblind(sessions_dir, schedule_dir, sched, n_boot=rules.N_BOOT, modes=None):
     res = report.unblinded(sessions_dir, schedule_dir, n_boot=n_boot, modes=modes)
     res["modes"] = modes
@@ -213,6 +286,9 @@ def unblind(sessions_dir, schedule_dir, sched, n_boot=rules.N_BOOT, modes=None):
         res["H11a"]["fold_change_day0_to_late"] = {
             "fixed": float(np.exp(res["H11a"]["slope_fixed"] * span)),
             "adaptive": float(np.exp(res["H11a"]["slope_adaptive"] * span))}
+        res["H11a"]["t_interval"] = h11a_t(sched, res["H11a"])          # amendment b18d37b
+    if "H11b" in res:
+        add_h11b_t(res["H11b"], h11b_session_scores(sessions_dir, sched, ps))   # amendment b18d37b
     return res
 
 
@@ -296,7 +372,10 @@ def markdown(res):
     L = ["# Experiment J: results", "", res["statement"], "",
          "Intervals: block bootstrap (runs of 4 consecutive outward trials, sessions resampled), "
          "percentile CIs. H11a's slopes and H11b's comparisons also resample sessions; the S8 − S1 "
-         "learning check resamples trials only. No interval generalizes beyond me.", ""]
+         "learning check resamples trials only. H11b's bootstrap CIs are conditional on its two "
+         "sessions (within-session uncertainty only). Beside them (pre-freeze amendment b18d37b), "
+         "small-sample t intervals on the session-level estimates, with their df: H11a df 5, H11b df 1. "
+         "No interval generalizes beyond me.", ""]
     p = res["provenance"]
     L += [f"- git HEAD `{p['git_head'][:10]}`; tree {'clean' if not p['git_dirty'] else 'DIRTY'}; "
           f"freeze commit `{(p['freeze_commit'] or 'not set')[:10]}`; analysis changed since freeze: "
@@ -341,10 +420,14 @@ def markdown(res):
     a = u.get("H11a")
     if a:
         L += ["## H11a: drift (sessions 1–7)", "", _headline(a), "",
-              f"| | slope (log T per log10(1+day)) | CI | T ratio day 0 → {a['late_day']} |", "|---|---|---|---|",
-              f"| fixed | {_f(a['slope_fixed'])} | 95% {_ci(a['ci95_fixed'])} | {_f(a['fold_change_day0_to_late']['fixed'], 2)} |",
-              f"| adaptive | {_f(a['slope_adaptive'])} | 90% {_ci(a['ci90_adaptive'])} | {_f(a['fold_change_day0_to_late']['adaptive'], 2)} |",
-              f"| fixed − adaptive | {_f(a['slope_diff'])} | 95% {_ci(a['ci95_diff'])} | |", "",
+              f"| | slope (log T per log10(1+day)) | bootstrap CI | t 95% CI (df {a['t_interval']['diff']['df']}) | T ratio day 0 → {a['late_day']} |",
+              "|---|---|---|---|---|",
+              f"| fixed | {_f(a['slope_fixed'])} | 95% {_ci(a['ci95_fixed'])} | {_ci(a['t_interval']['fixed']['ci95'])} | {_f(a['fold_change_day0_to_late']['fixed'], 2)} |",
+              f"| adaptive | {_f(a['slope_adaptive'])} | 90% {_ci(a['ci90_adaptive'])} | {_ci(a['t_interval']['adaptive']['ci95'])} | {_f(a['fold_change_day0_to_late']['adaptive'], 2)} |",
+              f"| fixed − adaptive | {_f(a['slope_diff'])} | 95% {_ci(a['ci95_diff'])} | {_ci(a['t_interval']['diff']['ci95'])} | |", "",
+              "t intervals (pre-freeze amendment b18d37b; reported, no verdict uses them): OLS of the S1–S7 "
+              "session-level cell means on log10(1 + day), SE from the residual variance, "
+              f"df = {a['t_interval']['diff']['n_sessions']} sessions − 2 = {a['t_interval']['diff']['df']}.", "",
               "Contrast (across sessions, not paired): slope over S1–S7 of each session's mean log T in a "
               "condition on log10(1 + recording day), OLS; CIs resample sessions, then runs of 4 trials.", "",
               f"Margin δ = {_f(a['delta'], 4)}. Fixed rises (95% CI > 0): {a['fixed_rises']}; interaction "
@@ -377,10 +460,16 @@ def markdown(res):
             L += [f"| {d} | {_f(b['offline_r2'][d])} | {_f(b['closed_score'][d])} | {b['rank_offline'][d] + 1} | "
                   f"{b['rank_closed'][d] + 1} | {_f(sec[d]['bps'])} | {_f(sec[d]['path_eff'])} |"]
         L += ["", f"Spearman correlation of the ranks: {_f(b['spearman'], 2)}", "",
-              "| pair | offline diff | 95% CI | closed diff | 95% CI | opposite order |", "|---|---|---|---|---|---|"]
+              f"Bootstrap 95% CIs: {b['bootstrap_scope']}. t 95% CIs (pre-freeze amendment b18d37b; reported, "
+              "no verdict uses them): mean of the per-session differences ± t · sd/√n, "
+              f"df = {b['pairs'][0]['t_closed']['n_sessions']} sessions − 1 = {b['pairs'][0]['t_closed']['df']}.", "",
+              "| pair | offline diff | bootstrap 95% CI (conditional on C1, C2) | t 95% CI | closed diff | "
+              "bootstrap 95% CI (conditional on C1, C2) | t 95% CI | opposite order |",
+              "|---|---|---|---|---|---|---|---|"]
         for q in b["pairs"]:
             L += [f"| {q['pair'][0]} − {q['pair'][1]} | {_f(q['offline_diff'])} | {_ci(q['ci_offline'])} | "
-                  f"{_f(q['closed_diff'])} | {_ci(q['ci_closed'])} | {q['opposite']} |"]
+                  f"{_ci(q['t_offline']['ci95'])} | {_f(q['closed_diff'])} | {_ci(q['ci_closed'])} | "
+                  f"{_ci(q['t_closed']['ci95'])} | {q['opposite']} |"]
         if b.get("mode") != "estimation":
             L += ["", "Sensitivity (descriptive): " + "; ".join(f"runs of {k}: {v['verdict']}"
                                                                  for k, v in u["H11b_sensitivity_descriptive"].items()), ""]
