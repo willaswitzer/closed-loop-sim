@@ -365,7 +365,8 @@ def plot_guard_by_condition(gc, path):
             if pts:
                 ax.plot(*zip(*pts), mk, color=col, markersize=7, markeredgecolor=SURFACE, label=c, linestyle="none")
         ax.set_xticks(range(len(sess)), sess)
-        ax.set_ylim(bottom=0)
+        top = max([100 * (r["vel_clipped_frac"] or 0) for r in rows] + [1.0])
+        ax.set_ylim(0, top * 1.2)
         ax.set_ylabel("ticks with the encoder's velocity clipped (%)", color=MUTED, fontsize=8)
         ax.set_title("H11b decoders (C sessions)" if kind == "C" else "H11a conditions (S sessions)",
                      color=INK, fontsize=9, loc="left")
