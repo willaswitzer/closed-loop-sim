@@ -54,7 +54,7 @@ The same text is shown on the start screen of every session, practice block and 
 
 ## 7. Afterwards (≈ 5 min)
 - [ ] Lab notebook (`docs/lab-notebook.md`; § 2 step 7): arm fatigue, eye strain and perceived lag (0–10); tracking glitches; accidental or missed clutches; whether the length was OK; any unclear instruction; room and camera notes.
-- [ ] Commit: the session (`sessions/<S>/`, or `pilot/P<n>/`) plus the notebook entry, in one commit.
+- [ ] Commit: the session (`sessions/<S>/`, or `pilot/P<n>/`) plus the notebook entry, in one commit. **After S1, also `sessions/fixed_decoder.pkl`** (S2–S8 load it; the runner prints the exact paths).
 - [ ] Tell the motor-decoding session it may resume.
 - [ ] Paste to Willa's reviewer (blinded; **no outcomes**):
   - session name, attempt index, commit hash;

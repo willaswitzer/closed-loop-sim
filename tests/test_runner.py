@@ -101,3 +101,10 @@ def test_selftest_abort_key_during_the_wait_aborts_at_once():
             runner.latency_selftest(enc, Hand(v), tg, P, n_ticks=500, renderer=r)
     finally:
         r.close()
+
+
+def test_paths_to_commit_include_s1_fixed_decoder():
+    """Decision log 769194c: S1's fixed decoder is committed with S1, or the tree stays dirty and S2 is refused."""
+    assert runner.paths_to_commit("S1") == ["sessions/S1", "sessions/fixed_decoder.pkl"]
+    assert runner.paths_to_commit("S2") == ["sessions/S2"] and runner.paths_to_commit("C2") == ["sessions/C2"]
+    assert runner.SESSIONS / "fixed_decoder.pkl" == config.ROOT / runner.paths_to_commit("S1")[1]

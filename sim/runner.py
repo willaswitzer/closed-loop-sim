@@ -378,6 +378,15 @@ def cmd_pilot(a):
     run_pilot(a)
 
 
+def paths_to_commit(session):
+    """What to commit after a session (decision log 769194c): its directory, plus S1's fixed decoder,
+    which S2-S8 load; left untracked, it would make the tree dirty and the runner would refuse S2."""
+    paths = [f"sessions/{session}"]
+    if session == "S1":
+        paths.append("sessions/fixed_decoder.pkl")
+    return paths
+
+
 def check_no_leftover(sessions_dir, name):
     d = Path(sessions_dir) / name
     if d.exists():
@@ -495,7 +504,7 @@ def cmd_session(a):
         rec["environment"] = env_rec
         rec["setup"] = hand.setup                      # Willa 2026-11-12: origin and the reference check
         (SESSIONS / entry["session"] / "session.json").write_text(json.dumps(rec, indent=1))
-        print(f"session {entry['session']} done; commit sessions/{entry['session']} now")
+        print(f"session {entry['session']} done; commit now: {' '.join(paths_to_commit(entry['session']))}")
     finally:
         tracker.stop()
         r.close()
