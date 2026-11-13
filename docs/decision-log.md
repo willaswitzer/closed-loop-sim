@@ -624,3 +624,4 @@ All from committed code on a clean tree; old-vs-new tables are in each commit me
   - docs: the protocol, the checklist, the README, a design §11 amendment line, the power_decisions note, the precision note (new expected half-widths) and the summary draft;
   - tests.
 - Pre-freeze; no session has run.
+- **Follow-up (Willa):** the stale "C1 and C2" text is updated in place, replacing the reading note: design §5.3, §5.4 (the C-session length line and the 11-session calendar target), §7 (H11b) and the status line's session count; and `checks/power.py`'s docstring (its H11b arm follows the schedule, so it already runs C1–C3). Amendment 26 stays as the record of when the change was made. Dated decision records (§11 item 20, which says "after C2" as decided on 11-11) are left as written.
