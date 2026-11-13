@@ -67,3 +67,28 @@ Guarded encoder (19ff86e, ceilings cfe7bcf); HYPER Wiener alpha 1e3 (c0b0cf5). S
 - Arm fatigue ≤ 5/10 at the end ✓ (2/10).
 - No accidental clutch noticed in the closed-loop blocks ✓ (Willa: none noticed).
 - **Verdict (updated after Willa's answers): P2 meets every "done" criterion, so the pilot is done.** The spec freeze waits for Willa's OK, after the power rerun, `power_decisions.py` and the latency-gate rerun on the pre-freeze code (decision log).
+
+## 2026-11-13 — Session C1 (H11b, day 0; simulated neural activity; I am the only participant)
+Frozen code: HEAD b2766c6 (freeze c980ef2), clean tree at start. 16:49:47–17:19:12. Quiet check passed (idle 0.975). Environment: App Nap activity held, caffeinate running, Claude desktop app not running, no warnings. Setup at the reference (0.027 image widths off; hand scale ratio 1.14, range 0.85–1.15). Latency self-test pass (compute p99.9 1.08 ms).
+
+**Blocks** (codes only; 32 trials per decoder block; blinded usability, no outcomes). Columns: trials excluded (tracking lost on > 10% of a trial's ticks) / tracking lost (% of ticks) / missed ticks, timing flag / speed clip (% of driving ticks) / encoder guard (velocity-clipped ticks, ceiling-hit ticks) / clutch (% of ticks) / in-block hand scale median (ratio to the setup reference 0.177; pre-block check ratio) / minutes.
+- Practice (16): 0 / 0.00% / 0, no / 0.35% / 9, 6 / 2.7% / 0.230 (1.30; 1.11) / 0.9
+- Calibration (60): 0 / 0.00% / 0, no / 0.00% / 0, 4 / 0.4% / 0.246 (1.39; 1.11) / 2.9
+- Block 1 OJ: 0 / 0.72% / 0, no / 4.2% / 239, 85 / 3.7% / 0.251 (1.42; 1.04) / 2.0
+- Block 2 HP: 1 / 1.26% / 0, no / 2.3% / 140, 49 / 3.3% / 0.277 (1.57; 1.08) / 2.1
+- Block 3 NE: 3 / 3.58% / 0, no / 16.4% / 1217, 600 / 9.8% / 0.274 (1.55; 1.03) / 2.7
+- Block 4 NE: **7 of 32 (21.9%)** / 6.71% / 0, no / 21.1% / 1589, 679 / 10.1% / 0.262 (1.49; 1.07) / 2.8
+- Block 5 HP: 0 / 0.00% / 0, no / 2.5% / 181, 22 / 3.4% / 0.220 (1.25; 0.91) / 2.5
+- Block 6 OJ: 0 / 0.02% / 0, no / 3.5% / 214, 156 / 4.9% / 0.229 (1.30; 0.93) / 2.2
+- Block 4 rerun NE: 4 of 32 (12.5%) / 4.22% / 0, no / 19.7% / 1756, 810 / 14.3% / 0.222 (1.25; 0.95) / 3.5
+- Compute p99.9 0.33–0.59 ms in every block; late ≤ 0.02 ms.
+
+**Rerun (design §5.5, spec "Block" rule):** block 4 had 7 of 32 trials excluded (> 20%), so it was rerun once at the end (seeds + 1). The first attempt is kept (`06_block_NE.*`); the rerun replaces it in the analysis, and the blinded summary reports both.
+
+**Length:** 29.4 min wall clock (blocks 21.5, rests 6.7); within the 30-min planning target.
+
+**Observations (information only; no criterion):**
+- Speed clip on driving ticks was 16–21% in the three NE attempts, against 2.3–4.2% in the other blocks and 2.8–3.4% in P2's decoder blocks. NE also had the most tracking loss, clutching and encoder-guard events. Tracking loss was above P2's ≤ 2% pilot criterion in blocks 3, 4 and the rerun (that criterion was for the pilot; sessions have only the exclusion/rerun rule).
+- The in-block hand scale (0.22–0.28) was above the setup reference, as in P2 (0.23–0.24). Every pre-block check passed (0.91–1.11).
+
+**After the session (Willa):** arm fatigue 5/10, eye strain 0/10, perceived lag 5/10. Anything odd noticed: none.
