@@ -3,7 +3,7 @@
 - **Status:** step 1 of 5 (scope and design). Nothing is built. No data loaded. Choices for Willa are marked **CHOICE J-n**, each with a recommended default (★).
 - **Willa's decisions (2026-11-11):** defaults (★) for J-0 to J-19, with three changes, applied below and marked *(Willa 11-11)*:
   1. "Days" in H11 are simulated recording days (the encoding models' sessions), not calendar days. H11 goes into this repo's README, dated, with this definition and the H11a/H11b split, before any real session.
-  2. Up to two sessions per calendar day, ≥ 2 h apart (§5.4). Target: all 10 sessions done by 2026-11-21.
+  2. Up to two sessions per calendar day, ≥ 2 h apart (§5.4). Target: all 11 sessions done by 2026-11-21 (11 since C3 was added, §11.26).
   3. J-3 limit: velocity- and speed-driven synthetic activity lacks hold and planning structure, so the simulator favours velocity-based decoders relative to real data (§10).
   - J-0 agreed: no session after day 0 is read until E's monkey-M verdicts are committed. Vendored copies with recorded hashes and a read-only loader with a bit-identity test: agreed.
 - **What this is:** a simulated BCI. A webcam tracks my hand. An encoding model fit to monkey M's recordings (DANDI 000688 `0.250122.1735`) turns my hand velocity into **synthetic** neural activity every 20 ms. A decoder reads that activity and moves a cursor. I steer through the decoder and correct its errors. **The neural activity is simulated.** Every write-up says so in its first paragraph.
@@ -145,14 +145,14 @@ If simulator sessions run in recording-day order, my own practice gains (times f
 
 ### 5.3 Before the H11a sessions: the decoder-comparison sessions (H11b)
 
-- **C1 and C2**, two sessions on day-0 encoding, run **before** session 1.
+- **C1, C2 and C3**, three sessions on day-0 encoding, run **before** session 1 (and before the pre-S1 practice).
   - They test H11b. They also saturate task learning before H11a starts, so H11a's sessions sit on a flatter learning curve.
   - In each: one calibration block, then Wiener, Kalman and GRU are all fit on it.
-- **Block order:** ABCCBA, with a Latin-square assignment of the letters across C1 and C2.
+- **Block order:** ABCCBA, with a Latin-square assignment of the letters across C1–C3: each decoder is first in exactly one C session.
 - **Offline R²:** each decoder is trained on the first 75% of the calibration block (time order), and its R² on the last 25% is the offline R². **The deployed decoder is that same model**, so the offline score is of the exact model in the loop.
   - Secondary, reported: the motor-decoding repo's E-prep day-0 R² for the same types (real monkey data; Wiener 0.540, Kalman 0.406, GRU 0.754).
 
-**CHOICE J-14:** ★ C1–C2 before session 1, as above. Alternatives: after session 8, or interleaved.
+**CHOICE J-14:** ★ C1–C3 before session 1, as above. Alternatives: after session 8, or interleaved.
 
 ### 5.4 Session structure and length (H11a sessions)
 
@@ -161,13 +161,13 @@ If simulator sessions run in recording-day order, my own practice gains (times f
 | Setup | camera, lighting, posture check (scripted), tracking self-test | 2 min |
 | Practice | 16 outward trials, hand control (cursor = hand), not analyzed | 1.5 min |
 | Calibration | 3 min observation block on day d's encoding model, cursor = hand (~60 outward + return trials) | 3 min |
-| Fit | adaptive decoder refit (Kalman < 1 s; the GRU in C1–C2 ≈ 1–3 min) | < 1 min |
+| Fit | adaptive decoder refit (Kalman < 1 s; the GRU in C1–C3 ≈ 1–3 min) | < 1 min |
 | Test | ABBA or BAAB, 4 blocks × 24 outward trials (48 per condition), 1 min rest between blocks | 8–14 min |
-| **Total** | | **≈ 16–22 min** (C1–C2 ≈ 25 min: 6 blocks × 16 trials, plus GRU fit) |
+| **Total** | | **≈ 16–22 min** (C1–C3 ≈ 23–25 min: 6 blocks × 32 trials, plus GRU fit; estimate from P2, decision log a05c028) |
 
 - **Counterbalancing:** ABBA / BAAB alternate across sessions 1–8, in an order fixed by the committed seed.
 - **Blinding (CHOICE J-15):** ★ conditions are shown to me only as random codes. The code→condition key is written at schedule time. Its sha256 is committed, and the file itself is sealed (gitignored) until all sessions are done. It is imperfect, since a drifting fixed decoder may feel different, but it stops me from trying harder in one condition. Alternative: unblinded.
-- **Calendar** *(Willa 11-11)*: at most two sessions per calendar day, at least 2 h apart (end of one to start of the next); the runner enforces the gap from the session logs and records the calendar date and time of every session. The drift comes from recording days, and J-13's randomized order handles practice. Target: all 10 sessions (C1, C2, 1–8) finished by 2026-11-21. Missing the target delays the sessions; it does not shorten them.
+- **Calendar** *(Willa 11-11)*: at most two sessions per calendar day, at least 2 h apart (end of one to start of the next); the runner enforces the gap from the session logs and records the calendar date and time of every session. The drift comes from recording days, and J-13's randomized order handles practice. Target: all 11 sessions (C1–C3, 1–8) finished by 2026-11-21. Missing the target delays the sessions; it does not shorten them.
 - **Trials per condition (CHOICE J-16):** ★ 48 outward per condition per session.
   - Sizing rationale, to be confirmed by dry-run before the freeze: if log-T has an SD of about 0.4 within a cell, the SE per cell is about 0.06, which resolves about a 15% change in T.
   - The dry-run power check uses the simulated user on day-0 encoding with synthetic drift only, never the real later days (J-0).
@@ -205,8 +205,8 @@ If simulator sessions run in recording-day order, my own practice gains (times f
   - **Inconclusive:** anything else.
   - **Gate:** if session 8 differs from session 1 by > δ-equivalent in both conditions, learning is large; this is reported with the verdict and does not change it.
 
-**H11b (C1 + C2 pooled):**
-- Offline rank: by offline R² (mean of C1 and C2). Closed-loop rank: by mean log T.
+**H11b (C1–C3 pooled):**
+- Offline rank: by offline R² (mean of C1–C3). Closed-loop rank: by mean log T.
 - **Supported:** at least one pair of decoders is in opposite order on the two measures, with both of that pair's differences resolved (95% CI excluding 0).
 - **Not supported:** all three pairs are in the same order, with every closed-loop difference resolved.
 - **Inconclusive:** anything else.
@@ -321,4 +321,4 @@ Recorded in `docs/decision-log.md`. Items marked *(Willa)* are decided; the rest
 23. **Estimation-only modes** *(Willa)*, for H11a (power at 0.5·Δ) and H11b (smallest feasible trial count reaching 80%). Chosen before the freeze by `checks/power_decisions.py`; the analysis refuses to unblind without the decision.
 24. **Reset after an outward timeout** *(Willa, 2026-11-12)*. A timed-out outward trial resets the cursor to the center at once (untimed), in all conditions and sessions, pilot included; the center hold then starts the next trial. `sim/task.py`.
 25. **Online input normalization** *(Willa, 2026-11-12)*. Every decoder, in every condition, receives causal per-channel running-mean-subtracted inputs: an EMA with a 60 s time constant, initialized from its calibration block, updated every tick from its own inputs (x − m_t + m_cal). H11a asks whether refitting helps beyond standard online normalization. `sim/decoders.py`.
-26. **Third H11b session, C3** *(Willa, 2026-11-12, pre-freeze; decision log 014641b)*. Same design as C1/C2 (day 0, ABCCBA, 32 trials per block); each decoder is first in exactly one C session. It runs after C2 and before the pre-S1 practice and S1, so there are 11 sessions. H11b's small-sample t interval has df 2. Where §5.3 and §7 say "C1 and C2" or "C1 + C2", read C1–C3.
+26. **Third H11b session, C3** *(Willa, 2026-11-12, pre-freeze; decision log 014641b)*. Same design as C1/C2 (day 0, ABCCBA, 32 trials per block); each decoder is first in exactly one C session. It runs after C2 and before the pre-S1 practice and S1, so there are 11 sessions. H11b's small-sample t interval has df 2. §5.3, §5.4 and §7 were updated to C1–C3 in place the same night.

@@ -5,7 +5,8 @@ reports, J-0). No real session or later-day recording is involved.
 H11a: repeat sessions S1-S8 under drift scales (x the test-only DRIFT of sim/dryrun.py; 0 =
 no drift, the false-positive case) and trials per block (24 = the design; 36 = the most that
 fits a 30-min session), and record how often each H11a verdict comes out (n_boot 2000 per
-rep). H11b: repeat C1-C2 and record the verdicts. Indicative only: the simulated user is not
+rep). H11b: repeat the schedule's C sessions (C1-C3 since 2026-11-12, decision log 014641b; runs
+before that date used C1-C2) and record the verdicts. Indicative only: the simulated user is not
 me, and the synthetic drift is invented.
 Output: checks/power.json.
 
