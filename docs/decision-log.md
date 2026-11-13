@@ -613,3 +613,14 @@ All from committed code on a clean tree; old-vs-new tables are in each commit me
 
 ## 2026-11-12 (night, pre-freeze) — Correction to design §10's G5 sentence (Willa)
 - design-v0.md §10 ("Late-day model") said day 508's G5 Wiener was "trained on real day-0 data". The code (`checks/encoding_known_answer.py`, revision 2: "the same gates on that day's own split and model, G5 training on that day's training block") trains it on **day 508's own real training block**. It then scores it on day 508's held-out test block fed real counts (R² 0.415) and simulated counts (0.325). The numbers, the ratio (0.78), the gate (≥ 0.8) and the consequence (H11a estimation only) are unchanged; only the description was wrong. Found while checking the summary draft against the code.
+
+## 2026-11-12 (night, pre-freeze) — Design change: a third H11b session, C3 (Willa; no data exist)
+- **What:** H11b gets a third session, **C3**: the same design as C1/C2 (day 0, three decoders in ABCCBA, 32 trials per block, the same calibration and fits). It runs after C2 and **before the one-time practice and S1**. Order: C1, C2, C3, practice, S1–S8: **11 sessions** (Willa schedules them; the calendar rule is unchanged).
+- **Counterbalancing (continuing the scheme):** each of the three decoders is the first decoder in exactly one C session (a permutation of the three, at random). The other two follow in a random order, then the mirror: ABCCBA.
+- **Why:** H11b's small-sample t interval (amendment b18d37b) gets **df 2** instead of 1. The bootstrap intervals stay labelled as conditional on the C sessions (now C1–C3).
+- **Mode unchanged:** H11b stays **estimation only**, 32 per block. The power decision (a9c5111) was computed with 2 C sessions (`checks/design_power.h11b_rep`). It is not rerun (Willa, no power reruns tonight), and a note says so. With 3 sessions the power could only be higher, and it decides nothing now.
+- **Changes:**
+  - code: `sim/schedule.py` (C3 and the counterbalancing), `sim/runner.py` and `sim/practice.py` (practice after C3), `analysis/report.py` (H11b runs when every scheduled C session is complete, not "2"), `analysis/final.py` (labels; counts from the schedule);
+  - docs: the protocol, the checklist, the README, a design §11 amendment line, the power_decisions note, the precision note (new expected half-widths) and the summary draft;
+  - tests.
+- Pre-freeze; no session has run.
