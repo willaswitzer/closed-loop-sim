@@ -654,3 +654,11 @@ All from committed code on a clean tree; old-vs-new tables are in each commit me
 - Wiener, Kalman and GRU: **pass, 0 missed ticks each**, compute p99.9 0.29 / 0.29 / 0.45 ms (max 0.94 / 0.88 / 1.32 ms), latest tick 7.7 ms; no stalls; GC ≤ 1.11 ms per tick.
 - Sampler (`checks/latency_gate_sampler.log`, 1,749 samples at 1 s): Terminal was frontmost the whole time (no focus change). Brief background daemon spikes (PerfPowerServices, siriinferenced, photoanalysisd, UsageTrackingAgent; ≤ 9 s each) caused no missed tick.
 - This is the gate result on the final code. Run 3 (02f23b6) stays recorded as failed under a disclosed deviation. The freeze waits for Willa's OK.
+
+## 2026-11-13 (00:00) — SPEC FREEZE (Willa's OK)
+- Willa: "OK to freeze", after latency gate run 4 passed on the final code (6bdea9a).
+- **The freeze commit** is the commit that adds `docs/specs/experiment-j-v1.md`: a header, then design-v0.md verbatim. The header gives the base code commit, frozen config values, trial counts, modes, the sha256 of the analysis files, the known limits and the **full latency-gate history** (Willa: run 1 fail, Mac in use; run 2 pass; run 3 fail under the disclosed deviation; run 4 pass on the final code with the App Nap/caffeinate fixes). This decision log, up to and including that commit, is part of the spec by reference.
+- **Then, in one commit:** `config.FREEZE_COMMIT` = that commit; the README status; the session schedule generated once (`sim/schedule.write`, random seed) with `schedule/schedule.json` committed and `schedule/key-sealed.json` gitignored.
+- **Sealed-key backup (Willa):** a copy outside the repo, in `~/Documents/j-sealed-key-backup/`. It is not opened and not committed. Both copies are verified against the committed `key_sha256`.
+- `tests/test_runner.py::test_session_refused_until_freeze` now sets `FREEZE_COMMIT = None` itself (it asserted the real value was None). It tests the same refusal.
+- Changes after the freeze are dated amendments and are reported (design §6). C1 is 2026-11-13 at 08:00.
