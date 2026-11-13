@@ -1,4 +1,4 @@
-"""Fixed constants of Experiment J. Values marked PILOT are set at the pilot, then frozen."""
+"""Fixed constants of Experiment J. Values marked "set at pilot, 2026-11-12 (P2)" were set at the pilot (docs/pilot-protocol.md §3), then frozen."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,12 +28,12 @@ H11A_LATE_DAY = 508          # amendment 2026-11-12 (Willa): no late day qualifi
 # Spec freeze (step 4). None: real sessions refuse to start.
 FREEZE_COMMIT = None
 
-# Task (J-10). PILOT values are placeholders until the pilot sets them.
+# Task (J-10). Values marked "set at pilot, 2026-11-12 (P2)" were set at the pilot (decision log).
 TASK = {
     "n_targets": 8,
     "target_distance_cm": None,   # read from day 0's trials table (sim.data.target_layout)
-    "target_radius_cm": 1.5,      # PILOT
-    "center_radius_cm": 1.5,      # PILOT
+    "target_radius_cm": 1.5,      # set at pilot, 2026-11-12 (P2)
+    "center_radius_cm": 1.5,      # set at pilot, 2026-11-12 (P2)
     "center_hold_s": 0.3,         # unused by the task since 2026-11-12 (fixed delay); kept
     "intertrial_delay_s": 0.5,    # Willa 2026-11-12: fixed delay after every outward trial, no hold
     "target_hold_s": 0.5,
@@ -42,11 +42,11 @@ TASK = {
 }
 TRACKING = {
     "landmark": 5,                # J-2: index-finger MCP
-    "gain_cm_per_unit": 30.0,     # PILOT: normalized image units -> cm
-    "one_euro_min_cutoff": 1.0,   # PILOT
-    "one_euro_beta": 0.05,        # PILOT
+    "gain_cm_per_unit": 50.0,     # set at pilot, 2026-11-12 (P2); was 30.0 (P1 tuning block 3, gain only): normalized image units -> cm
+    "one_euro_min_cutoff": 1.0,   # set at pilot, 2026-11-12 (P2)
+    "one_euro_beta": 0.05,        # set at pilot, 2026-11-12 (P2)
     "loss_timeout_s": 0.2,        # no landmark for > 200 ms = tracking loss
-    "fist_ratio": 1.284,          # PILOT; J-20 clutch threshold (sim/tracking.py fist_ratio); P1 tuning set 2026-11-12 (checks/fist_threshold.json), was 1.3
+    "fist_ratio": 1.284,          # set at pilot, 2026-11-12 (P2); J-20 clutch threshold (sim/tracking.py fist_ratio); P1 tuning set 2026-11-12 (checks/fist_threshold.json), was 1.3
 }
 LATENCY_GATE_MS = 20.0
 # Read identically at every session, practice and pilot block (frozen with the spec; Willa 2026-11-11/12)
