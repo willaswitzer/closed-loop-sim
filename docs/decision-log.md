@@ -625,3 +625,12 @@ All from committed code on a clean tree; old-vs-new tables are in each commit me
   - tests.
 - Pre-freeze; no session has run.
 - **Follow-up (Willa):** the stale "C1 and C2" text is updated in place, replacing the reading note: design §5.3, §5.4 (the C-session length line and the 11-session calendar target), §7 (H11b) and the status line's session count; and `checks/power.py`'s docstring (its H11b arm follows the schedule, so it already runs C1–C3). Amendment 26 stays as the record of when the change was made. Dated decision records (§11 item 20, which says "after C2" as decided on 11-11) are left as written.
+
+## 2026-11-12 (night) — Latency gate run 3 on the final pre-freeze code (b2da3f8): FAILED (GRU); no freeze
+- **Watcher bug (simulator session):** the watcher meant to start the gate when the machine was quiet (21:46–22:22) piped `sim.quiet` into a second Python process. `sim.quiet`'s own tree covers only itself, its parent and its descendants, so that sibling process was always flagged and all 32 polls failed. The gate never started. It was stopped by its PID file. A clean check (output to a file) passed at 22:23. Willa chose to run the gate at once ("gate now").
+- **Run 3** (`checks/latency_gate.py`, unchanged, at b2da3f8, clean tree, 22:24–22:54). The machine was quiet before (idle 0.950) and after (0.985); Willa did not touch the Mac.
+  - Wiener: pass, 0 missed ticks, compute p99.9 0.30 ms.
+  - Kalman: pass, 0 missed ticks, p99.9 0.25 ms.
+  - **GRU: FAIL, 11 missed ticks** (max late 84.9 ms, max compute 91.3 ms; p99.9 2.02 ms, which passes).
+- **The stalls:** all in one burst about 5 s long, 188–193 s into the GRU run. They are spread across every stage of the tick (one tick spent 86.9 ms reading the hand sample from shared memory; others in the encoder, task and decoder), with no GC (≤ 0.73 ms per tick over the run). The power log shows no sleep or display-sleep event (sleep and display sleep are off). The pattern is the whole process being descheduled, not the GRU's compute. **The cause is unproven**, as with run 1 (5228c37).
+- **Status:** the freeze requires a gate pass on the final code, so **no freeze**. The criterion is unchanged. Whether to rerun, investigate, or treat this as a known limit is Willa's call (a change to a gate after seeing its result needs her OK). C1 cannot run until the freeze.
