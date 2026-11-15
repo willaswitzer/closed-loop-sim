@@ -4,6 +4,7 @@
     python -m sim.runner pilot --session P1 --stage tune|main [...]   # sim/pilot.py
     python -m sim.runner session                 # the next scheduled session
     python -m sim.runner abort --session S3 --reason "..."   # a leftover attempt (§5.5)
+    python -m sim.runner abort-a2 --session C2   # amendment A2 on a completed session
     python -m sim.runner practice                # once, after C3 and before S1 (sim/practice.py)
 
 Environment (decision log 175ae62): sessions and the practice declare an App Nap activity, run
@@ -20,6 +21,8 @@ Session preflight (refuses to start otherwise):
     simulator's tree above 20% CPU (WindowServer exempt), no python or docker process outside it,
     and system idle >= 70% (load averages recorded only); recorded in session.json (the pilot runs
     the same check and records it in usability.json);
+  - camera check (amendment A3, decision log 1522338): 10 s with the hand at the marker,
+    >= 25 fps and < 1% tracking lost, recorded as "camera_preflight";
   - latency self-test: 500 real-time ticks with the camera running; p99.9 compute <= 20 ms and
     no tick late by more than 20 ms.
 Aborted attempts (§5.5, Willa 11-11; sim/attempts.py): an attempt that raises (quit key,
@@ -446,6 +449,77 @@ def cmd_abort(a):
     print(f"attempt {n} of {a.session} aborted ({a.reason}); moved to {dest}. Commit it.")
 
 
+def abort_completed_under_a2(sessions_dir, sched, name):
+    """Amendment A2 applied to a session that completed before A2 existed (decision log 1522338).
+    Reads only the calibration trial spans and per-tick tracking. Refuses if the session passes A2,
+    or if a later scheduled session is complete (nothing that depends on it is moved)."""
+    from .protocol import a2_reason, calibration_quality_from_log
+    sessions_dir = Path(sessions_dir)
+    names = [e["session"] for e in sched["sessions"]]
+    if name not in names:
+        raise SystemExit(f"{name} is not a scheduled session")
+    rec_path = sessions_dir / name / "session.json"
+    if not rec_path.exists() or "end" not in json.loads(rec_path.read_text()):
+        raise SystemExit(f"{name} is not a completed session; use the abort command")
+    later = [n for n in names[names.index(name) + 1:]
+             if (sessions_dir / n / "session.json").exists() and "end" in json.loads((sessions_dir / n / "session.json").read_text())]
+    if later:
+        raise SystemExit(f"{name}: later sessions are complete ({', '.join(later)}); A2 is not applied after the fact here")
+    q = calibration_quality_from_log(sessions_dir / name)
+    if q["pass"]:
+        raise SystemExit(f"{name} passes A2 ({q['excluded']} of {q['n_trials']} calibration trials excluded); not aborted")
+    attempt = json.loads(rec_path.read_text()).get("attempt", 0)
+    if attempt != attempts.next_attempt(sessions_dir, name):
+        raise SystemExit(f"{name}: session.json attempt {attempt} does not match the abort records")
+    reason = a2_reason(q) + " (applied after the session completed; amendment logged after its blinded usability, no outcome seen)"
+    return attempts.record_abort(sessions_dir, name, attempt, reason, sessions_dir / "fixed_decoder.pkl",
+                                 completed_under="A2", extra={"calibration_quality": q})
+
+
+def cmd_abort_a2(a):
+    dest = abort_completed_under_a2(SESSIONS, schedule.load(), a.session)
+    print(f"{a.session} aborted under A2; moved to {dest}. Commit sessions/{attempts.ABORTED}/{dest.name}.")
+
+
+CAMERA_PREFLIGHT_S = 10.0
+CAMERA_MIN_FPS = 25.0
+CAMERA_MAX_LOST = 0.01
+
+
+def camera_preflight_result(polls_ok, frames, seconds):
+    """Amendment A3: frame rate (new frames / s) >= 25 and tracking lost on < 1% of 20 ms polls."""
+    n = len(polls_ok)
+    lost = 1 - float(np.mean(polls_ok)) if n else 1.0
+    fps = frames / seconds if seconds > 0 else 0.0
+    return {"rule": "A3 (decision log 1522338): >= 25 fps and < 1% tracking lost over 10 s, hand at the marker",
+            "seconds": float(seconds), "polls": n, "frames": int(frames), "fps": fps, "tracking_lost_frac": lost,
+            "min_fps": CAMERA_MIN_FPS, "max_lost": CAMERA_MAX_LOST,
+            "pass": fps >= CAMERA_MIN_FPS and lost < CAMERA_MAX_LOST}
+
+
+def camera_preflight(renderer, tracker, seconds=CAMERA_PREFLIGHT_S, clock=time.monotonic, sleep=time.sleep):
+    """Amendment A3, every session's preflight: hold the hand at the marker for 10 s. Refuses
+    (SystemExit, nothing written to the session directory) unless camera_preflight_result passes."""
+    if renderer is not None and renderer.message(
+            f"Camera check, {seconds:.0f} s.\nHold your hand still on the marker.\nPress SPACE to start") == "quit":
+        raise SystemExit("stopped at the camera check")
+    seq0 = tracker.latest()[0]
+    oks = []
+    t0 = clock()
+    while clock() - t0 < seconds:
+        if not tracker.alive():
+            raise SystemExit(f"the tracker process stopped: {tracker.error() or 'exited'}")
+        oks.append(tracker.latest()[3])
+        if renderer is not None and renderer.message_live(f"Camera check: {seconds - (clock() - t0):.0f} s") == "quit":
+            raise SystemExit("stopped at the camera check")
+        sleep(config.BIN)
+    res = camera_preflight_result(oks, tracker.latest()[0] - seq0, clock() - t0)
+    if not res["pass"]:
+        raise SystemExit(f"camera check failed (amendment A3): {res['fps']:.1f} fps, "
+                         f"{100 * res['tracking_lost_frac']:.2f}% tracking lost; check lighting and framing. {res}")
+    return res
+
+
 def cmd_session(a):
     from .display import Renderer
     from .tracking import Tracker
@@ -474,6 +548,7 @@ def cmd_session(a):
     r = Renderer(P["workspace_half_cm"])
     try:
         hand = setup_camera(r, tracker)
+        cam = camera_preflight(r, tracker)             # amendment A3 (decision log 1522338)
         lat = latency_selftest(build_encoding.load_for_day(entry["day"]), hand, targets, P, renderer=r)
         if not lat["pass"]:
             raise SystemExit(f"latency self-test failed: {lat}")
@@ -499,6 +574,7 @@ def cmd_session(a):
                                              f"automatic: {type(e).__name__}: {e}", SESSIONS / "fixed_decoder.pkl")
                 print(f"attempt {attempt} aborted and moved to {dest}; commit it")
             raise
+        rec["camera_preflight"] = cam
         rec["latency_selftest"] = lat
         rec["quiet_check"] = q
         rec["environment"] = env_rec
@@ -537,8 +613,10 @@ def main():
     ab = sub.add_parser("abort")
     ab.add_argument("--session", required=True)
     ab.add_argument("--reason", required=True)
+    a2 = sub.add_parser("abort-a2", help="amendment A2 applied to a completed session")
+    a2.add_argument("--session", required=True)
     a = ap.parse_args()
-    {"camera-check": cmd_camera_check, "pilot": cmd_pilot, "session": cmd_session, "abort": cmd_abort,
+    {"camera-check": cmd_camera_check, "pilot": cmd_pilot, "session": cmd_session, "abort": cmd_abort, "abort-a2": cmd_abort_a2,
      "practice": cmd_practice, "smoke": cmd_smoke}[a.cmd](a)
 
 

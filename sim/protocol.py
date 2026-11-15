@@ -28,6 +28,8 @@ FIT_FRACTION = 0.75          # J-14
 GRU_VAL_FRACTION = 0.2       # of the fit part
 REST_S = 60
 RERUN_EXCLUDED_FRAC = 0.20
+# Amendment A2 (post-freeze, Willa 2026-11-14; decision log 1522338): calibration-quality rule
+CAL_EXCLUDED_FRAC = 0.10
 # Amendment A1 (post-freeze, Willa 2026-11-13; decision log): decoder identities leave the logs
 IDENTITY_KEYS = ("decoder", "decoder_fingerprint")
 IDENTITY_SIDECAR = "decoder-identity-sealed.json"     # gitignored; its sha256 goes into session.json
@@ -37,6 +39,10 @@ class SessionAborted(RuntimeError):
     """A block ended without finishing (quit key): the session attempt is aborted (§5.5)."""
 
 
+class CalibrationQualityAbort(SessionAborted):
+    """Amendment A2: more than CAL_EXCLUDED_FRAC of the calibration trials excluded."""
+
+
 def excluded_fraction(block):
     """Fraction of the block's outward trials with tracking lost on > 10% of their ticks
     (the exclusion rule only; no outcome is computed)."""
@@ -44,8 +50,38 @@ def excluded_fraction(block):
     trials = block.task.trials
     if not trials:
         return 0.0
-    bad = sum(1 - tracked[t.onset_tick:t.end_tick + 1].mean() > 0.10 for t in trials)
-    return bad / len(trials)
+    return _excluded(tracked, [(t.onset_tick, t.end_tick) for t in trials])[1]
+
+
+def _excluded(tracked, spans):
+    """(excluded count, fraction) of trials (onset_tick, end_tick) with tracking lost on > 10% of their ticks."""
+    if not spans:
+        return 0, 0.0
+    bad = int(sum(1 - tracked[a:b + 1].mean() > 0.10 for a, b in spans))
+    return bad, bad / len(spans)
+
+
+def calibration_quality(tracked, spans):
+    """Amendment A2: the calibration block's exclusion count against CAL_EXCLUDED_FRAC (tracking only)."""
+    bad, frac = _excluded(np.asarray(tracked, bool), spans)
+    return {"rule": "A2 (decision log 1522338): session aborted if > 10% of calibration trials are excluded "
+                    "(tracking lost on > 10% of a trial's ticks)",
+            "excluded": bad, "n_trials": len(spans), "excluded_frac": frac,
+            "threshold": CAL_EXCLUDED_FRAC, "pass": frac <= CAL_EXCLUDED_FRAC}
+
+
+def calibration_quality_from_log(session_dir):
+    """A2 from a saved session: reads only 01_calibration's trial spans and per-tick `tracked`."""
+    d = Path(session_dir)
+    trials = json.loads((d / "01_calibration.json").read_text())["trials"]
+    with np.load(d / "01_calibration.npz") as z:
+        tracked = z["tracked"].astype(bool)
+    return calibration_quality(tracked, [(t["onset_tick"], t["end_tick"]) for t in trials])
+
+
+def a2_reason(q):
+    return (f"A2 calibration-quality rule: {q['excluded']} of {q['n_trials']} calibration trials excluded "
+            f"({100 * q['excluded_frac']:.1f}% > {100 * q['threshold']:.0f}%)")
 
 
 class Env:
@@ -128,6 +164,11 @@ def run_session(entry, trials, env, attempt=0):
     run_block("00_practice", "hand", trials["practice"], seeds["practice"], seeds["tasks"][0])
     env.log(f"[{name}] calibration")
     cal = run_block("01_calibration", "hand", trials["calibration"], seeds["calibration"], seeds["tasks"][1])
+    q = calibration_quality(cal.rows["tracked"], [(t.onset_tick, t.end_tick) for t in cal.task.trials])
+    if not q["pass"]:                              # A2: before any decoder is fit
+        env.log(f"[{name}] {a2_reason(q)}: attempt aborted")
+        raise CalibrationQualityAbort(a2_reason(q))
+    rec["calibration_quality"] = q
     A = cal.arrays()
     X, y, pos = A["smoothed"].astype(np.float32), A["hand_vel"].astype(np.float32), A["hand_pos"]
     cl = A["clutched"].astype(bool)

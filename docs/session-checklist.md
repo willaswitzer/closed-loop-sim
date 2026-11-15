@@ -35,6 +35,7 @@ Follow in order before every pilot session (P1–P3) and every real session (C1,
 | Blind guard / encoding model not in the manifest | Stop and report. |
 | Machine not quiet | Read the printed `heavy` / `python_or_docker` list; quit those apps (§ 2 above); rerun. |
 | Tracker failed to start | Check macOS camera permission for Terminal and that no other app holds the camera; rerun. |
+| Camera check failed (amendment A3: 10 s with the hand on the marker; needs ≥ 25 fps and tracking lost < 1%) | Fix lighting and framing (lamp on, hand 40–60 cm away, nothing bright behind it); rerun. Nothing was recorded, so it is not an attempt. |
 | Latency self-test failed (shows "Timing self-test, about 15 s"; Esc stops) | Stop (§ 4); report the numbers. |
 | Leftover attempt directory | `.venv/bin/python -m sim.runner abort --session <S> --reason "<typed reason>"`, commit, then rerun. |
 
@@ -48,6 +49,7 @@ The same text is shown on the start screen of every session, practice block and 
 - Rests: 60 s enforced between blocks (design § 5.4; § 2 step 6), then "Press SPACE to start the next block". At the pilot I may wait up to 3 min before pressing SPACE when arm fatigue ≥ 6/10; rest lengths are logged (§ 6.1).
 - **Abort for discomfort (pain, fatigue ≥ 8/10) or any stop criterion (§ 4): press Esc** (or close the window). It works on every screen, including the timing self-test.
   - Real session: the attempt is aborted automatically. Its reason goes to `abort.json` and it moves to `sessions/_aborted/`. Commit it. At most 2 redos per session, run on a later slot (calendar rule).
+  - **Amendment A2:** if more than 10% of the calibration trials are excluded (tracking lost on > 10% of a trial's ticks), the attempt aborts by itself right after calibration, with the reason in `abort.json`. Commit it; the redo is the next session.
   - Pilot: the session stops with the reason; the block log is saved.
   - If the tracker dies mid-block, the block aborts by itself with "tracker process died: …" (never a decoder failure).
 - No outcome is shown, and I don't look for one (no logs, no plots).
