@@ -5,7 +5,7 @@
     python -m sim.runner session                 # the next scheduled session
     python -m sim.runner abort --session S3 --reason "..."   # a leftover attempt (§5.5)
     python -m sim.runner abort-a2 --session C2   # amendment A2 on a completed session
-    python -m sim.runner practice                # once, after C3 and before S1 (sim/practice.py)
+    python -m sim.runner practice                # once, after C3 and before S1 (sim/practice.py); A3 camera check first
 
 Environment (decision log 175ae62): sessions and the practice declare an App Nap activity, run
 under caffeinate -dimsu and WARN if the Claude desktop app is running (sim/environment.py);
@@ -420,6 +420,7 @@ def cmd_practice(a):
     r = Renderer(P["workspace_half_cm"])
     try:
         hand = setup_camera(r, tracker)
+        cam = camera_preflight(r, tracker)             # amendment A3, practice too (decision log, 2026-11-15)
 
         def make_block(i):
             if r.message(f"Practice block {i + 1} (hand control, {practice.TRIALS} trials)\n\n"
@@ -435,6 +436,7 @@ def cmd_practice(a):
         rec = practice.run(SESSIONS, make_block)
         rec["quiet_check"] = q
         rec["environment"] = env_rec
+        rec["camera_preflight"] = cam
         rec["setup"] = hand.setup                      # Willa 2026-11-12: origin and the reference check
         (out / "practice.json").write_text(json.dumps(rec, indent=1))
         print(f"practice done ({rec['reason']}); commit sessions/{practice.DIRNAME}")

@@ -223,3 +223,12 @@ def test_a3_runs_in_the_session_preflight_before_the_latency_selftest():
     src = inspect.getsource(runner.cmd_session)
     assert src.index("camera_preflight(") < src.index("latency_selftest(")
     assert 'rec["camera_preflight"] = cam' in src
+
+
+def test_a3_runs_in_the_practice_before_any_block_is_written():
+    import inspect
+    src = inspect.getsource(runner.cmd_practice)
+    assert src.index("setup_camera(") < src.index("camera_preflight(") < src.index("practice.run(")
+    assert src.index("camera_preflight(") < src.index("def make_block")
+    assert 'rec["camera_preflight"] = cam' in src
+
