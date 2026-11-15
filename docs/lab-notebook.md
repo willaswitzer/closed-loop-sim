@@ -92,3 +92,36 @@ Frozen code: HEAD b2766c6 (freeze c980ef2), clean tree at start. 16:49:47–17:1
 - The in-block hand scale (0.22–0.28) was above the setup reference, as in P2 (0.23–0.24). Every pre-block check passed (0.91–1.11).
 
 **After the session (Willa):** arm fatigue 5/10, eye strain 0/10, perceived lag 5/10. Anything odd noticed: none.
+
+## 2026-11-14 — Session C2, attempt 0: completed, then aborted under amendment A2 (H11b, day 0; simulated neural activity; I am the only participant)
+Records: `sessions/_aborted/C2-a0/` (moved by `sim.runner abort-a2` on 2026-11-15 00:04; abort.json gives the reason). They are kept and reported, and the analysis does not use them. The redo is C2 attempt 1 (seeds + 1).
+Frozen code: HEAD 9bc0d6b (freeze c980ef2), clean tree at start. 23:24:08–23:53:24. Quiet check passed (idle 0.907; recorded load averages 11.5 / 10.8 / 6.8, against 3.2 / 2.4 / 2.5 at C1; the check's rule since 2026-11-12 is idle-based, not load < 1). Environment: App Nap activity held, caffeinate running, Claude desktop app not running, no warnings. Setup at the reference (0.033 image widths off; hand scale ratio 0.90, range 0.85–1.15). Latency self-test pass (compute p99.9 1.48 ms).
+
+**Disclosed deviation: session time.** C2 ran late at night (23:24–23:53). C1 ran at about 17:00 (16:49–17:19). This differs from the planned session time.
+
+**Blocks** (codes only; 32 trials per decoder block; blinded usability, no outcomes). Columns: trials excluded (tracking lost on > 10% of a trial's ticks) / tracking lost (% of ticks) / missed ticks, timing flag / speed clip (% of driving ticks) / clutch (% of ticks) / in-block hand scale median (ratio to the setup reference 0.177; pre-block check ratio) / minutes. Encoder-guard counts are given per session only (decision log 769194c).
+- Practice (16): 3 / 6.07% / 0, no / 2.3% / 0.8% / 0.232 (1.31; 0.90) / 0.9
+- Calibration (60): 13 / 15.48% / 0, no / 2.1% / 0.3% / 0.256 (1.45; 0.88) / 3.5
+- Block 1 AY: **24 of 32 (75.0%)** / 35.60% / 0, no / 5.9% / 0.5% / 0.238 (1.35; 0.88) / 3.9
+- Block 2 GW: 4 / 5.84% / 0, no / 12.4% / 9.4% / 0.256 (1.45; 1.12) / 2.8
+- Block 3 UA: 0 / 0.41% / 0, no / 6.4% / 6.3% / 0.236 (1.34; 0.88) / 1.9
+- Block 4 UA: 3 / 4.85% / 0, no / 11.1% / 6.1% / 0.238 (1.35; 0.98) / 1.8
+- Block 5 GW: 3 / 2.62% / 0, no / 12.2% / 9.6% / 0.260 (1.47; 1.02) / 2.3
+- Block 6 AY: 3 / 3.78% / 0, no / 4.8% / 3.5% / 0.239 (1.35; 0.94) / 2.1
+- Block 1 rerun AY: 3 of 32 (9.4%) / 2.61% / 0, no / 4.7% / 3.6% / 0.240 (1.36; 1.02) / 2.2
+- Compute p99.9 0.31–0.62 ms in every block; late ≤ 0.026 ms.
+- **Encoder guard, session totals:** closed-loop blocks (7 attempts, first attempt and rerun included; 51,137 ticks): velocity-clipped 3,906 ticks (7.6%), any channel at the ceiling 2,298 ticks (4.5%), 5,059 channel-ticks at the ceiling (9.9% of ticks). Hand blocks (practice and calibration; 13,391 ticks): 288 (2.2%), 292 (2.2%), 599 (4.5%).
+
+**Aborted under A2 (decision log 1522338, b73d144):** 13 of 60 calibration trials were excluded (21.7% > 10%). A2 was written after Willa saw this session's blinded usability. No outcome of any session was computed or seen. C1 passes A2 (0 of 60).
+
+**Rerun (design §5.5, spec "Block" rule):** block 1 had 24 of 32 trials excluded (> 20%), so it was rerun once at the end (seeds + 1). The first attempt is kept (`03_block_AY.*`). Both are reported; neither enters the analysis, since the whole attempt is aborted under A2.
+
+**Length:** 29.3 min wall clock (blocks 21.5, rests 6.5); within the 30-min planning target.
+
+**Blinding (amendment A1, first session under it):** no block JSON, npz or session.json contains a decoder name or a decoder fingerprint; the identities are in the gitignored sidecar `decoder-identity-sealed.json`, whose sha256 matches session.json's `decoder_identity_sha256` (dcae4adf…). The sidecar was not opened.
+
+**Observations (information only; no criterion):**
+- Hand tracking was poor from practice through block 1: 6.1% of practice ticks, 15.5% of calibration ticks (39.6% in its last sixth) and 35.6% of block 1's ticks (21–47% in every sixth), then 0.4–5.8% in every later block, the rerun included. The rest after block 1 separated the two. No frozen rule covered tracking loss in calibration (the exclusion and rerun rule applies to decoder blocks), so during the session the decoders were fit, and offline R² computed, on a calibration block with 15.5% of ticks untracked. This led to A2.
+- The in-block hand scale (0.23–0.26) was above the setup reference, as in C1 (0.22–0.28). Every pre-block check passed (0.88–1.12).
+
+**After the session (Willa):** questionnaire answers (arm fatigue, eye strain, perceived lag, anything odd) not yet recorded here; to be added as a dated addition.

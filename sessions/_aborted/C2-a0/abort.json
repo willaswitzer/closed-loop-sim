@@ -1,0 +1,39 @@
+{
+ "session": "C2",
+ "attempt": 0,
+ "reason": "A2 calibration-quality rule: 13 of 60 calibration trials excluded (21.7% > 10%) (applied after the session completed; amendment logged after its blinded usability, no outcome seen)",
+ "logged_at": "2026-11-15T00:04:47",
+ "files_in_attempt": [
+  "00_practice.json",
+  "00_practice.npz",
+  "01_calibration.json",
+  "01_calibration.npz",
+  "02_offline.npz",
+  "03_block_AY.json",
+  "03_block_AY.npz",
+  "03_block_AY_rerun.json",
+  "03_block_AY_rerun.npz",
+  "04_block_GW.json",
+  "04_block_GW.npz",
+  "05_block_UA.json",
+  "05_block_UA.npz",
+  "06_block_UA.json",
+  "06_block_UA.npz",
+  "07_block_GW.json",
+  "07_block_GW.npz",
+  "08_block_AY.json",
+  "08_block_AY.npz",
+  "decoder-identity-sealed.json",
+  "session.json"
+ ],
+ "completed_before_abort": true,
+ "aborted_under": "A2",
+ "calibration_quality": {
+  "rule": "A2 (decision log 1522338): session aborted if > 10% of calibration trials are excluded (tracking lost on > 10% of a trial's ticks)",
+  "excluded": 13,
+  "n_trials": 60,
+  "excluded_frac": 0.21666666666666667,
+  "threshold": 0.1,
+  "pass": false
+ }
+}
