@@ -125,6 +125,7 @@ Frozen code: HEAD 9bc0d6b (freeze c980ef2), clean tree at start. 23:24:08–23:5
 - The in-block hand scale (0.23–0.26) was above the setup reference, as in C1 (0.22–0.28). Every pre-block check passed (0.88–1.12).
 
 **After the session (Willa):** questionnaire answers (arm fatigue, eye strain, perceived lag, anything odd) not yet recorded here; to be added as a dated addition.
+- *Addition 2026-11-18 (Willa):* not recorded. No ratings were given at the time, and they will not be reconstructed afterwards. C2-a0 has no questionnaire data.
 
 ## 2026-11-18 — Session C2, attempt 1 (H11b, day 0; simulated neural activity; I am the only participant)
 Records: `sessions/C2/` (attempt 1, seeds + 1; attempt 0 is `sessions/_aborted/C2-a0/`, aborted under A2). No reruns.
