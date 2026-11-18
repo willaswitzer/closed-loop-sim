@@ -125,3 +125,35 @@ Frozen code: HEAD 9bc0d6b (freeze c980ef2), clean tree at start. 23:24:08–23:5
 - The in-block hand scale (0.23–0.26) was above the setup reference, as in C1 (0.22–0.28). Every pre-block check passed (0.88–1.12).
 
 **After the session (Willa):** questionnaire answers (arm fatigue, eye strain, perceived lag, anything odd) not yet recorded here; to be added as a dated addition.
+
+## 2026-11-18 — Session C2, attempt 1 (H11b, day 0; simulated neural activity; I am the only participant)
+Records: `sessions/C2/` (attempt 1, seeds + 1; attempt 0 is `sessions/_aborted/C2-a0/`, aborted under A2). No reruns.
+Frozen code: HEAD 47f01d4 (freeze c980ef2), clean tree at start. Recorded 03:14:34–03:37:16 (Willa: about 03:13–03:40 including setup). Quiet check passed (idle 0.978; recorded load averages 5.2 / 2.9 / 2.3). Environment: App Nap activity held, caffeinate running, Claude desktop app not running, no warnings. Setup at the reference (0.024 image widths off; hand scale ratio 1.01, range 0.85–1.15). **A3 camera preflight passed** (10.0 s: 29.97 fps ≥ 25; tracking lost 0.0% of 450 polls < 1%). Latency self-test pass (compute p99.9 1.02 ms).
+
+**Disclosed deviation: session time.** C2 attempt 1 started at about 3 AM (03:14). This differs from the planned session time. C1 ran at about 17:00 (16:49–17:19) and C2 attempt 0 late at night (23:24–23:53).
+
+**A2 calibration quality: pass.** 0 of 60 calibration trials excluded (0.0% ≤ 10%).
+
+**Blocks** (codes only; 32 trials per decoder block; blinded usability, no outcomes). Columns: trials excluded (tracking lost on > 10% of a trial's ticks) / tracking lost (% of ticks) / missed ticks, timing flag / speed clip (% of driving ticks) / clutch (% of ticks) / in-block hand scale median (ratio to the setup reference 0.177; pre-block check ratio) / minutes. Encoder-guard counts are given per session only (decision log 769194c).
+- Practice (16): 0 / 0.00% / 0, no / 0.5% / 2.6% / 0.223 (1.26; 0.97) / 0.8
+- Calibration (60): 0 / 0.00% / 0, no / 1.1% / 0.0% / 0.255 (1.44; 1.00) / 2.6
+- Block 1 AY: 1 / 0.80% / 0, no / 3.0% / 4.5% / 0.239 (1.35; 1.01) / 2.1
+- Block 2 GW: 1 / 2.27% / 0, no / 6.6% / 5.6% / 0.253 (1.43; 1.00) / 2.0
+- Block 3 UA: 0 / 0.86% / 0, no / 8.9% / 4.5% / 0.257 (1.46; 1.02) / 2.3
+- Block 4 UA: 2 / 4.05% / 0, no / 11.1% / 9.5% / 0.266 (1.50; 1.12) / 2.5
+- Block 5 GW: 0 / 1.28% / 0, no / 11.4% / 6.2% / 0.250 (1.42; 1.05) / 1.9
+- Block 6 AY: 0 / 0.33% / 0, no / 4.4% / 3.0% / 0.246 (1.39; 0.96) / 2.2
+- Compute p99.9 0.32–0.62 ms in every block; late ≤ 0.018 ms.
+- No block had more than 20% of its trials excluded (max 2 of 32, 6.2%), so no rerun.
+- **Encoder guard, session totals:** closed-loop blocks (6 attempts; 39,277 ticks): velocity-clipped 2,807 ticks (7.1%), any channel at the ceiling 1,322 ticks (3.4%), 2,520 channel-ticks at the ceiling (6.4% of ticks). Hand blocks (practice and calibration; 10,231 ticks): 93 (0.9%), 5 (0.05%), 8 (0.08%).
+
+**Length:** 22.7 min wall clock (blocks 16.5, rests 5.6); within the 30-min planning target.
+
+**Blinding (amendment A1):** no block JSON, npz or session.json contains a decoder name or a decoder fingerprint. The identities are in the gitignored sidecar `decoder-identity-sealed.json`, whose sha256 matches session.json's `decoder_identity_sha256` (1bc40c2c…). The sidecar was not opened.
+
+**Observations (information only; no criterion):**
+- Tracking was good throughout, unlike attempt 0: 0.0% in practice and calibration, 0.3–4.1% in the decoder blocks. Blocks 2 and 4 were above P2's ≤ 2% pilot criterion (that criterion was for the pilot; sessions have only the exclusion/rerun rule).
+- The in-block hand scale (0.22–0.27) was above the setup reference, as in C1 and C2-a0. Every pre-block check passed (0.96–1.12).
+- The usability numbers were computed by a scratch script that reproduces the C2-a0 entry above exactly. It reads only tracking, clutch, hand velocity and scale, timing and guard counts, never acquisition times or decoded output.
+
+**After the session (Willa):** arm fatigue 4/10, eye strain 0/10, perceived lag 3/10. Notes: none.
