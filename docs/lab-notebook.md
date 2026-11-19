@@ -158,3 +158,37 @@ Frozen code: HEAD 47f01d4 (freeze c980ef2), clean tree at start. Recorded 03:14:
 - The usability numbers were computed by a scratch script that reproduces the C2-a0 entry above exactly. It reads only tracking, clutch, hand velocity and scale, timing and guard counts, never acquisition times or decoded output.
 
 **After the session (Willa):** arm fatigue 4/10, eye strain 0/10, perceived lag 3/10. Notes: none.
+
+## 2026-11-18 — Session C3 (H11b, day 0; simulated neural activity; I am the only participant)
+Records: `sessions/C3/` (attempt 0). No reruns.
+Frozen code: HEAD c3dfc27 (freeze c980ef2), clean tree at start. Recorded 18:48:38–19:11:38. Quiet check passed (idle 0.985; recorded load averages 1.4 / 2.8 / 4.1). Environment: App Nap activity held, caffeinate running, Claude desktop app not running, no warnings. Setup at the reference (0.025 image widths off; hand scale ratio 1.01, range 0.85–1.15). Latency self-test pass (compute p99.9 0.97 ms).
+
+**A3 camera preflight:** the first launch was refused by A3 at 23.1 fps (< 25). Nothing was written; the session directory did not exist yet, so this was not an attempt (decision log 1522338; the refusal is printed, not logged, so the 23.1 fps is Willa's report). Willa fixed the lighting, and the second launch passed: 10.0 s, 30.03 fps ≥ 25, tracking lost 0.0% of 450 polls < 1%.
+
+**A2 calibration quality: pass.** 0 of 60 calibration trials excluded (0.0% ≤ 10%).
+
+**Blocks** (codes only; 32 trials per decoder block; blinded usability, no outcomes). Columns: trials excluded (tracking lost on > 10% of a trial's ticks) / tracking lost (% of ticks) / missed ticks, timing flag / speed clip (% of driving ticks) / clutch (% of ticks) / in-block hand scale median (ratio to the setup reference 0.177; pre-block check ratio) / minutes. Encoder-guard counts are given per session only (decision log 769194c).
+- Practice (16): 0 / 0.00% / 0, no / 0.5% / 0.0% / 0.220 (1.25; 0.99) / 0.7
+- Calibration (60): 0 / 0.00% / 0, no / 0.2% / 0.7% / 0.224 (1.27; 1.03) / 2.7
+- Block 1 ZF: 0 / 0.34% / 0, no / 4.2% / 6.7% / 0.257 (1.46; 1.06) / 2.3
+- Block 2 WC: 0 / 0.17% / 0, no / 3.6% / 1.6% / 0.237 (1.34; 1.04) / 2.2
+- Block 3 RE: 0 / 0.06% / 0, no / 5.3% / 4.0% / 0.241 (1.36; 1.03) / 1.8
+- Block 4 RE: 1 / 1.31% / 0, no / 4.3% / 2.5% / 0.236 (1.34; 1.03) / 1.6
+- Block 5 WC: 0 / 0.00% / 0, no / 2.9% / 0.0% / 0.234 (1.32; 1.08) / 1.7
+- Block 6 ZF: 2 / 3.02% / 0, no / 7.5% / 4.7% / 0.239 (1.35; 1.10) / 2.3
+- Compute p99.9 0.29–0.56 ms in every block; late ≤ 0.029 ms.
+- No block had more than 20% of its trials excluded (max 2 of 32, 6.2%), so no rerun.
+- **Encoder guard, session totals:** closed-loop blocks (6 attempts; 35,742 ticks): velocity-clipped 1,619 ticks (4.5%), any channel at the ceiling 677 ticks (1.9%), 1,144 channel-ticks at the ceiling (3.2% of ticks). Hand blocks (practice and calibration; 10,451 ticks): 24 (0.2%), 21 (0.2%), 36 (0.3%).
+
+**Length:** 23.0 min wall clock (blocks 15.4, rests 5.6); within the 30-min planning target.
+
+**Calendar:** second session on 2026-11-18 (C2 attempt 1 at 03:14); 15 h 11 min after C2 ended. Within the frozen rule (≤ 2 per calendar day, ≥ 2 h apart).
+
+**Blinding (amendment A1):** no block JSON, npz or session.json contains a decoder name or a decoder fingerprint. The identities are in the gitignored sidecar `decoder-identity-sealed.json`, whose sha256 matches session.json's `decoder_identity_sha256` (db477c5f…). The sidecar was not opened.
+
+**Observations (information only; no criterion):**
+- Tracking was good throughout: 0.0% in practice and calibration, 0.0–3.0% in the decoder blocks. Block 6 was above P2's ≤ 2% pilot criterion (that criterion was for the pilot; sessions have only the exclusion/rerun rule).
+- The in-block hand scale (0.22–0.26) was above the setup reference, as in C1 and C2. Every pre-block check passed (0.99–1.10).
+- Usability numbers from the same scratch script as C2 (reproduces the C2-a0 entry exactly; reads no acquisition times or decoded output).
+
+**After the session (Willa):** arm fatigue 3/10, eye strain 0/10, perceived lag 3/10. Notes: none.
