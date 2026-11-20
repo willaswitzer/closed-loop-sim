@@ -1,0 +1,110 @@
+{
+ "start": "2026-11-19T21:19:03",
+ "trials_per_block": 16,
+ "blocks": [
+  {
+   "n": 16,
+   "success_rate": 1.0,
+   "median_acq_time_s": 0.9
+  },
+  {
+   "n": 16,
+   "success_rate": 1.0,
+   "median_acq_time_s": 1.0
+  },
+  {
+   "n": 16,
+   "success_rate": 1.0,
+   "median_acq_time_s": 0.92
+  },
+  {
+   "n": 16,
+   "success_rate": 1.0,
+   "median_acq_time_s": 0.81
+  },
+  {
+   "n": 16,
+   "success_rate": 1.0,
+   "median_acq_time_s": 0.8
+  }
+ ],
+ "done": true,
+ "reason": "converged: last two medians 0.810 -> 0.800 s (1.2% < 5%)",
+ "end": "2026-11-19T21:23:12",
+ "quiet_check": {
+  "rule": "2026-11-12: no heavy (>20% over window; WindowServer exempt) or python/docker process outside own tree; idle >= 0.70 (WindowServer counted)",
+  "window_s": 10.0,
+  "ncpu": 8,
+  "idle_excl_own": 0.9918,
+  "min_idle": 0.7,
+  "heavy": [],
+  "python_or_docker": [],
+  "excluded_own_pids": [
+   69044,
+   69151,
+   69157,
+   69160
+  ],
+  "loadavg_recorded": [
+   2.146484375,
+   2.49853515625,
+   2.8076171875
+  ],
+  "quiet": true
+ },
+ "environment": {
+  "app_nap_activity": true,
+  "activity_options": "0xff00ffffff",
+  "caffeinate_args": [
+   "caffeinate",
+   "-dimsu",
+   "-w",
+   "<own pid>"
+  ],
+  "caffeinate_pid": 69157,
+  "claude_app_pids": [],
+  "warnings": []
+ },
+ "camera_preflight": {
+  "rule": "A3 (decision log 1522338): >= 25 fps and < 1% tracking lost over 10 s, hand at the marker",
+  "seconds": 10.020650708989706,
+  "polls": 450,
+  "frames": 301,
+  "fps": 30.037969463396973,
+  "tracking_lost_frac": 0.0,
+  "min_fps": 25.0,
+  "max_lost": 0.01,
+  "pass": true
+ },
+ "setup": {
+  "origin_xy": [
+   0.495042622089386,
+   0.4620791971683502
+  ],
+  "hand_scale": 0.15654239452969365,
+  "reference": {
+   "source": "P1 fist-check accept-open clip (accept-open-20261112-171414.mp4), whole-clip median (Willa 2026-11-12)",
+   "position": [
+    0.475649356842041,
+    0.44991788268089294
+   ],
+   "hand_scale": 0.20590033720597206
+  },
+  "tolerance": 0.05,
+  "offset": [
+   0.01939326524734497,
+   0.009120985865592957
+  ],
+  "distance": 0.02143107837030663,
+  "position_ok": true,
+  "hand_scale_reference": 0.1767285311737089,
+  "hand_scale_ratio": 0.8857788467433477,
+  "scale_range": [
+   0.85,
+   1.15
+  ],
+  "distance_ok": true,
+  "at_reference": true,
+  "hand_scale_ratio_whole_clip": 0.7602823611361876
+ }
+}
