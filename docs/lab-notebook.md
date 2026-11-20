@@ -192,3 +192,37 @@ Frozen code: HEAD c3dfc27 (freeze c980ef2), clean tree at start. Recorded 18:48:
 - Usability numbers from the same scratch script as C2 (reproduces the C2-a0 entry exactly; reads no acquisition times or decoded output).
 
 **After the session (Willa):** arm fatigue 3/10, eye strain 0/10, perceived lag 3/10. Notes: none.
+
+## 2026-11-19 — Pre-S1 practice (design §11.20; hand control only; simulated neural activity; I am the only participant)
+Records: `sessions/_practice/` (committed in 6f7df7a). Frozen code: HEAD ed484c2 (freeze c980ef2). 21:19:03–21:23:12. Quiet check passed; no environment warnings; Claude desktop app not running; setup at the reference. **A3 camera preflight passed** (30.04 fps ≥ 25; tracking lost 0.0% of 450 polls).
+- Five 16-trial hand-control blocks, 16/16 successful in each. Median acquisition time per block (the practice's own stopping rule; hand control, not a study outcome): 0.90, 1.00, 0.92, 0.81, 0.80 s.
+- **Stopped as converged:** the last two medians differ by 1.2% (< 5%), within the 6-block cap. Not analyzed.
+- Run the evening after C3, about 2 minutes before S1, as the spec says ("right before S1").
+
+## 2026-11-19 — Session S1 (H11a, day 0; calibrates the fixed decoder; simulated neural activity; I am the only participant)
+Records: `sessions/S1/` (attempt 0) and `sessions/fixed_decoder.pkl`, committed together (decision log, 2026-11-13). No reruns.
+Frozen code: HEAD 6f7df7a (freeze c980ef2), clean tree at start. Recorded 21:25:55–21:39:01. Quiet check passed (idle 0.961; recorded load averages 1.9 / 2.3 / 2.6). Environment: App Nap activity held, caffeinate running, Claude desktop app not running, no warnings. Setup at the reference (0.012 image widths off; hand scale ratio 0.91, range 0.85–1.15). Latency self-test pass (compute p99.9 0.99 ms). The practice check passed (S1's preflight requires it).
+
+**A3 camera preflight: pass** (10.0 s, 29.29 fps ≥ 25, tracking lost 0.0% of 449 polls < 1%).
+**A2 calibration quality: pass.** 0 of 60 calibration trials excluded (0.0% ≤ 10%).
+
+**Blocks** (codes only; 24 trials per H11a block; blinded usability, no outcomes). Columns: trials excluded (tracking lost on > 10% of a trial's ticks) / tracking lost (% of ticks) / missed ticks, timing flag / speed clip (% of driving ticks) / clutch (% of ticks) / in-block hand scale median (ratio to the setup reference 0.177; pre-block check ratio) / minutes. Encoder-guard counts are given per session only (decision log 769194c).
+- Practice (16): 0 / 0.00% / 0, no / 2.9% / 3.7% / 0.226 (1.28; 0.91) / 0.7
+- Calibration (60): 0 / 0.00% / 0, no / 0.9% / 0.7% / 0.214 (1.21; 0.96) / 2.3
+- Block 1 QQ: 0 / 0.00% / 0, no / 2.2% / 4.4% / 0.221 (1.25; 0.92) / 1.6
+- Block 2 WV: 0 / 0.00% / 0, no / 0.9% / 4.3% / 0.205 (1.16; 0.92) / 1.6
+- Block 3 WV: 0 / 0.00% / 0, no / 2.0% / 3.1% / 0.218 (1.23; 0.97) / 1.4
+- Block 4 QQ: 0 / 0.00% / 0, no / 1.7% / 3.0% / 0.217 (1.23; 0.98) / 1.4
+- Compute p99.9 0.27–0.31 ms in every block; late ≤ 0.019 ms.
+- No trial was excluded in any block, so no rerun.
+- **Encoder guard, session totals:** closed-loop blocks (4 attempts; 18,143 ticks): velocity-clipped 294 ticks (1.6%), any channel at the ceiling 142 ticks (0.8%), 312 channel-ticks at the ceiling (1.7% of ticks). Hand blocks (practice and calibration; 8,948 ticks): 119 (1.3%), 18 (0.2%), 29 (0.3%).
+
+**Length:** 13.1 min wall clock (blocks 9.0, rests 3.7); within the 30-min planning target.
+
+**Calendar:** first session on 2026-11-19; more than 26 h after C3 ended.
+
+**Blinding (amendment A1):** no block JSON or npz contains a decoder name, condition or fingerprint. session.json holds `fixed_fingerprint` and `adaptive_fingerprint` by design (decision log, 2026-11-13; A1 keeps them). Neither appears in any block file, so they map to no code. The code→condition identities are in the gitignored sidecar `decoder-identity-sealed.json`, whose sha256 matches session.json's `decoder_identity_sha256` (2f812b3f…). The sidecar was not opened. `fixed_decoder.pkl` holds the decoder S2–S8 load. It is committed by design and carries no code.
+
+**Observations (information only; no criterion):** tracking was lost on 0.00% of ticks in every block. The in-block hand scale (0.21–0.23) was above the setup reference but closer to it than in C1–C3 (0.22–0.28). Every pre-block check passed (0.91–0.98). Usability numbers come from the same scratch script as C2/C3, which reads no acquisition times or decoded output.
+
+**After the session (Willa):** arm fatigue 3/10, eye strain 0/10, perceived lag 2/10. Notes: none given.
