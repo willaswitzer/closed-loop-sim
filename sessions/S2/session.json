@@ -1,0 +1,250 @@
+{
+ "session": "S2",
+ "day": 508,
+ "kind": "h11a",
+ "start": "2026-12-02T15:43:57",
+ "attempt": 1,
+ "seeds": {
+  "practice": 957932411,
+  "calibration": 1648701595,
+  "fit": 1014022703,
+  "blocks": [
+   1317775668,
+   1642415799,
+   203565728,
+   388698170
+  ],
+  "tasks": [
+   724461805,
+   1039342229,
+   490396292,
+   1420478068,
+   83609776,
+   515805840
+  ]
+ },
+ "encoding_fingerprint": "4afd22c5f9e9a87d",
+ "blocks": [
+  {
+   "label": "00_practice",
+   "completed": true,
+   "n_ticks": 1991,
+   "compute_ms_p999": 0.32426792055048864,
+   "late_ms_max": 0.012958997103851289,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 5,
+    "ceiling_hit_ticks": 5,
+    "ceiling_hit_channel_ticks": 5,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "01_calibration",
+   "completed": true,
+   "n_ticks": 7359,
+   "compute_ms_p999": 0.3099329976103043,
+   "late_ms_max": 0.018750000890577212,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 46,
+    "ceiling_hit_ticks": 5,
+    "ceiling_hit_channel_ticks": 5,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "03_block_TT",
+   "code": "TT",
+   "block_index": 0,
+   "completed": true,
+   "n_ticks": 8578,
+   "compute_ms_p999": 0.326105388885482,
+   "late_ms_max": 0.008834002073854208,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 742,
+    "ceiling_hit_ticks": 321,
+    "ceiling_hit_channel_ticks": 413,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "04_block_CQ",
+   "code": "CQ",
+   "block_index": 1,
+   "completed": true,
+   "n_ticks": 11803,
+   "compute_ms_p999": 0.4274893679321596,
+   "late_ms_max": 0.018124999769497663,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 3187,
+    "ceiling_hit_ticks": 874,
+    "ceiling_hit_channel_ticks": 1151,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "05_block_CQ",
+   "code": "CQ",
+   "block_index": 2,
+   "completed": true,
+   "n_ticks": 12600,
+   "compute_ms_p999": 0.3353749998495914,
+   "late_ms_max": 0.011915999493794516,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 2845,
+    "ceiling_hit_ticks": 1055,
+    "ceiling_hit_channel_ticks": 1436,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "06_block_TT",
+   "code": "TT",
+   "block_index": 3,
+   "completed": true,
+   "n_ticks": 9950,
+   "compute_ms_p999": 0.32971651728075835,
+   "late_ms_max": 0.009999999747378752,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 2061,
+    "ceiling_hit_ticks": 734,
+    "ceiling_hit_channel_ticks": 985,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "06_block_TT_rerun",
+   "code": "TT",
+   "block_index": 3,
+   "rerun_of": "06_block_TT",
+   "completed": true,
+   "n_ticks": 9658,
+   "compute_ms_p999": 0.32555640528880764,
+   "late_ms_max": 0.009999999747378752,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 1420,
+    "ceiling_hit_ticks": 531,
+    "ceiling_hit_channel_ticks": 681,
+    "ceiling": true
+   }
+  }
+ ],
+ "git_head": "753a11560cbc991864228ba1e33a04078b1f032d",
+ "git_dirty": [],
+ "calibration_quality": {
+  "rule": "A2 (decision log 1522338): session aborted if > 10% of calibration trials are excluded (tracking lost on > 10% of a trial's ticks)",
+  "excluded": 0,
+  "n_trials": 60,
+  "excluded_frac": 0.0,
+  "threshold": 0.1,
+  "pass": true
+ },
+ "fixed_fingerprint": "a26e85a18b2191db",
+ "adaptive_fingerprint": "edc58a7ba02d5077",
+ "end": "2026-12-02T16:09:37",
+ "wall_minutes": 25.665294457633294,
+ "block_minutes": 20.646333333333335,
+ "rest_minutes": 4.221602473600009,
+ "over_planning_target": false,
+ "decoder_identity_sha256": "e3dc390abb065ff78a296ba4e66d697e45aa1fa190e339b8af974736d769f6eb",
+ "camera_preflight": {
+  "rule": "A3 (decision log 1522338): >= 25 fps and < 1% tracking lost over 10 s, hand at the marker",
+  "seconds": 10.022045000001526,
+  "polls": 450,
+  "frames": 301,
+  "fps": 30.033790508818726,
+  "tracking_lost_frac": 0.0,
+  "min_fps": 25.0,
+  "max_lost": 0.01,
+  "pass": true
+ },
+ "latency_selftest": {
+  "compute_ms_p999": 1.0473621230230523,
+  "compute_ms_max": 1.0930829994322266,
+  "late_ms_max": 0.015041998267406598,
+  "cam_age_ms_median": 29.185812501964392,
+  "pass": true
+ },
+ "quiet_check": {
+  "rule": "2026-11-12: no heavy (>20% over window; WindowServer exempt) or python/docker process outside own tree; idle >= 0.70 (WindowServer counted)",
+  "window_s": 10.0,
+  "ncpu": 8,
+  "idle_excl_own": 0.9396,
+  "min_idle": 0.7,
+  "heavy": [],
+  "python_or_docker": [],
+  "excluded_own_pids": [
+   6218,
+   6234,
+   6240,
+   6243
+  ],
+  "loadavg_recorded": [
+   2.029296875,
+   2.603515625,
+   3.21337890625
+  ],
+  "quiet": true
+ },
+ "environment": {
+  "app_nap_activity": true,
+  "activity_options": "0xff00ffffff",
+  "caffeinate_args": [
+   "caffeinate",
+   "-dimsu",
+   "-w",
+   "<own pid>"
+  ],
+  "caffeinate_pid": 6240,
+  "claude_app_pids": [
+   5943
+  ],
+  "warnings": [
+   "the Claude desktop app is running: quit it and turn on Do Not Disturb/Focus (it relaunched itself frontmost during gate run 3)"
+  ]
+ },
+ "setup": {
+  "origin_xy": [
+   0.5042765140533447,
+   0.48225387930870056
+  ],
+  "hand_scale": 0.186763963691019,
+  "reference": {
+   "source": "P1 fist-check accept-open clip (accept-open-20261112-171414.mp4), whole-clip median (Willa 2026-11-12)",
+   "position": [
+    0.475649356842041,
+    0.44991788268089294
+   ],
+   "hand_scale": 0.20590033720597206
+  },
+  "tolerance": 0.05,
+  "offset": [
+   0.02862715721130371,
+   0.024251997470855713
+  ],
+  "distance": 0.037518975350175676,
+  "position_ok": true,
+  "hand_scale_reference": 0.1767285311737089,
+  "hand_scale_ratio": 1.0567844504260953,
+  "scale_range": [
+   0.85,
+   1.15
+  ],
+  "distance_ok": true,
+  "at_reference": true,
+  "hand_scale_ratio_whole_clip": 0.9070600185768029
+ }
+}
