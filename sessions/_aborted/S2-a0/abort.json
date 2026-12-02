@@ -1,0 +1,20 @@
+{
+ "session": "S2",
+ "attempt": 0,
+ "reason": "automatic: SessionAborted: block 04_block_CQ: quit key (Esc, window closed or SIGTERM)",
+ "logged_at": "2026-12-02T15:39:43",
+ "files_in_attempt": [
+  "00_practice.json",
+  "00_practice.npz",
+  "01_calibration.json",
+  "01_calibration.npz",
+  "03_block_TT.json",
+  "03_block_TT.npz",
+  "04_block_CQ.json",
+  "04_block_CQ.npz",
+  "decoder-identity-sealed.json"
+ ],
+ "participant_reason": "Willa pressed Esc during block 2 because the cursor didn't respond to her hand and drifted steadily to the top of the screen.",
+ "participant_reason_logged_at": "2026-12-02T15:41:35",
+ "participant_reason_note": "Added after the automatic reason, before any block data from the attempt was read."
+}
