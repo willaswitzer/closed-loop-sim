@@ -257,3 +257,36 @@ Frozen code: HEAD 753a115 (freeze c980ef2), clean tree at start. Recorded 15:43:
 **Observations (information only; no criterion):** in the closed-loop blocks the guard was active far more often than in S1 (velocity clipped on 19.5% of ticks vs 1.6%; ceiling 6.7% vs 0.8%). Clutching was 8.9% vs 3–4% per block in S1, and tracking loss rose over the session (0.0% in the hand blocks, 2–9% in the decoder blocks). The counts stayed bounded (guard ceiling). Usability numbers come from a scratch script that reads trial spans, `tracked`, `clutched` and hand velocity only, with no acquisition times, cursor or decoded output.
 
 **After the session (Willa):** questionnaire not yet recorded (arm fatigue, eye strain and perceived lag still to be given). Notes: not yet given.
+
+## 2026-12-02 — Session S3 (H11a, day 508; simulated neural activity; I am the only participant)
+Records: `sessions/S3/` (attempt 0). Three block reruns (blocks 1, 2 and 3).
+Frozen code: HEAD 45006b4 (freeze c980ef2), clean tree at start. Recorded 18:43:42–19:25:51. Quiet check passed (idle 0.937 ≥ 0.70; no heavy or python/docker process; recorded load averages 11.8 / 6.4 / 5.0). Environment: App Nap activity held, caffeinate running, Claude desktop app not running, no warnings. Latency self-test pass (compute p99.9 1.00 ms). Setup at the reference (0.034 image widths off; hand scale ratio 1.02).
+
+**A3 camera preflight: pass** (10.0 s, 29.99 fps ≥ 25, tracking lost 0.0% of 450 polls < 1%).
+**A2 calibration quality: pass.** 0 of 60 calibration trials excluded (0.0% ≤ 10%).
+
+**Blocks** (codes only; 24 trials per H11a block; blinded usability, no outcomes). Columns: trials excluded (tracking lost on > 10% of a trial's ticks) / tracking lost (% of ticks) / missed ticks, timing flag.
+- Practice (16): 0 / 0.00% / 0, no
+- Calibration (60): 0 / 0.00% / 0, no
+- Block 1 VK: 5 (20.8%) / 7.33% / 0, no. **Rerun** (> 20% of trials excluded).
+- Block 2 VN: 5 (20.8%) / 7.47% / 0, no. **Rerun** (> 20%).
+- Block 3 VN: 5 (20.8%) / 6.47% / 0, no. **Rerun** (> 20%).
+- Block 4 VK: 4 (16.7%) / 4.59% / 0, no. Not rerun (≤ 20%).
+- Block 1 VK rerun: 5 (20.8%) / 5.43% / 0, no. Also above 20%. The rule allows one rerun, so there is no further rerun.
+- Block 2 VN rerun: 0 (0.0%) / 1.49% / 0, no
+- Block 3 VN rerun: 0 (0.0%) / 0.28% / 0, no
+- Reruns ran at the end of the session in block order; each first attempt is kept in the log (`rerun_of` in each rerun's meta). No missed ticks and no timing flag in any block.
+- **Not given per block on purpose:** block minutes, speed clip, clutch and hand scale (they can stand in for performance on the late day). Per session below.
+- **Encoder guard, session totals:** closed-loop blocks (7 attempts; 78,770 ticks): velocity-clipped 19,056 ticks (24.2%), any channel at the ceiling 7,085 ticks (9.0%), 9,935 channel-ticks at the ceiling (12.6% of ticks). Hand blocks (practice and calibration; 9,039 ticks): 283 (3.1%), 40 (0.4%), 44 (0.5%). Closed-loop speed clip 28.7% of driving ticks; clutch 10.8% of ticks (hand blocks 3.2% / 2.6%).
+
+**Length:** 42.2 min wall clock (blocks 29.3, rests 7.5); **over the 30-min planning target** (three reruns). The target is for planning only; it is not a criterion.
+
+**Calendar:** second session on 2026-12-02; started 2 h 34 min after S2 attempt 1 ended (16:09:37), so the 2-h gap holds.
+
+**Blinding (amendment A1):** no block JSON contains a decoder name, condition or fingerprint. The code→condition identities are in the gitignored sidecar `decoder-identity-sealed.json`. Its sha256 matches session.json's `decoder_identity_sha256` (50314194…). The sidecar was hashed, not opened, and is not committed.
+
+**Context (Willa):** not given. The request left the template's options unselected (stepped away during block 2 / hand leaving the camera view / other), so none is recorded here.
+
+**Observations (information only; no criterion):** the first attempts of blocks 1–3 each lost 5 of 24 trials to tracking loss (6.5–7.5% of ticks); the reruns of blocks 2 and 3 lost none (≤ 1.5% of ticks), and block 1's rerun lost 5 again. In the closed-loop blocks the guard was active a little more often than in S2 (velocity clipped 24.2% vs 19.5% of ticks; ceiling 9.0% vs 6.7%; clutch 10.8% vs 8.9%). The counts stayed bounded (guard ceiling). Usability numbers come from the same scratch script as S2, which reads trial spans, `tracked`, `clutched` and hand velocity only, with no acquisition times, cursor or decoded output.
+
+**After the session (Willa):** arm fatigue 3/10, eye strain 0/10, perceived lag 3/10. Notes: none given.
