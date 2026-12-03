@@ -1,0 +1,228 @@
+{
+ "session": "S4",
+ "day": 0,
+ "kind": "h11a",
+ "start": "2026-12-03T18:17:04",
+ "attempt": 0,
+ "seeds": {
+  "practice": 14600015,
+  "calibration": 536793865,
+  "fit": 642558833,
+  "blocks": [
+   353626021,
+   98100894,
+   269241044,
+   1313697943
+  ],
+  "tasks": [
+   1307746904,
+   1934164232,
+   717867933,
+   889896412,
+   445048127,
+   504482329
+  ]
+ },
+ "encoding_fingerprint": "e0207512cab1c107",
+ "blocks": [
+  {
+   "label": "00_practice",
+   "completed": true,
+   "n_ticks": 2021,
+   "compute_ms_p999": 0.2960923203500002,
+   "late_ms_max": 0.013874996511731297,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 8,
+    "ceiling_hit_ticks": 3,
+    "ceiling_hit_channel_ticks": 6,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "01_calibration",
+   "completed": true,
+   "n_ticks": 6644,
+   "compute_ms_p999": 0.3091958702862051,
+   "late_ms_max": 0.011083000572398305,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 91,
+    "ceiling_hit_ticks": 3,
+    "ceiling_hit_channel_ticks": 4,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "03_block_IC",
+   "code": "IC",
+   "block_index": 0,
+   "completed": true,
+   "n_ticks": 5339,
+   "compute_ms_p999": 0.33821635929052984,
+   "late_ms_max": 0.008625000191386789,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 141,
+    "ceiling_hit_ticks": 55,
+    "ceiling_hit_channel_ticks": 88,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "04_block_RS",
+   "code": "RS",
+   "block_index": 1,
+   "completed": true,
+   "n_ticks": 4396,
+   "compute_ms_p999": 0.3130950899139897,
+   "late_ms_max": 0.01049999991664663,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 115,
+    "ceiling_hit_ticks": 31,
+    "ceiling_hit_channel_ticks": 44,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "05_block_RS",
+   "code": "RS",
+   "block_index": 2,
+   "completed": true,
+   "n_ticks": 4657,
+   "compute_ms_p999": 0.3382038961863229,
+   "late_ms_max": 0.010624993592500687,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 6,
+    "ceiling_hit_ticks": 5,
+    "ceiling_hit_channel_ticks": 8,
+    "ceiling": true
+   }
+  },
+  {
+   "label": "06_block_IC",
+   "code": "IC",
+   "block_index": 3,
+   "completed": true,
+   "n_ticks": 4395,
+   "compute_ms_p999": 0.3164140518056254,
+   "late_ms_max": 0.01116600469686091,
+   "missed_ticks": 0,
+   "timing_flagged": false,
+   "encoder_guard": {
+    "vel_clipped_ticks": 30,
+    "ceiling_hit_ticks": 7,
+    "ceiling_hit_channel_ticks": 8,
+    "ceiling": true
+   }
+  }
+ ],
+ "git_head": "342520f1693d572e256ba947ac812892be4427b9",
+ "git_dirty": [],
+ "calibration_quality": {
+  "rule": "A2 (decision log 1522338): session aborted if > 10% of calibration trials are excluded (tracking lost on > 10% of a trial's ticks)",
+  "excluded": 0,
+  "n_trials": 60,
+  "excluded_frac": 0.0,
+  "threshold": 0.1,
+  "pass": true
+ },
+ "fixed_fingerprint": "a26e85a18b2191db",
+ "adaptive_fingerprint": "2382bdf44d66bb89",
+ "end": "2026-12-03T18:30:08",
+ "wall_minutes": 13.066558429166738,
+ "block_minutes": 9.150666666666666,
+ "rest_minutes": 3.3954635166668594,
+ "over_planning_target": false,
+ "decoder_identity_sha256": "4607edb9c7a7abfb20f19d9f5d35a34b0457f56a4dda3b7a12f873163b9cd63f",
+ "camera_preflight": {
+  "rule": "A3 (decision log 1522338): >= 25 fps and < 1% tracking lost over 10 s, hand at the marker",
+  "seconds": 10.009803749999264,
+  "polls": 449,
+  "frames": 300,
+  "fps": 29.970617555815924,
+  "tracking_lost_frac": 0.0,
+  "min_fps": 25.0,
+  "max_lost": 0.01,
+  "pass": true
+ },
+ "latency_selftest": {
+  "compute_ms_p999": 1.0205367525559321,
+  "compute_ms_max": 1.1012500035576522,
+  "late_ms_max": 0.015208999684546143,
+  "cam_age_ms_median": 29.117957998096244,
+  "pass": true
+ },
+ "quiet_check": {
+  "rule": "2026-11-12: no heavy (>20% over window; WindowServer exempt) or python/docker process outside own tree; idle >= 0.70 (WindowServer counted)",
+  "window_s": 10.0,
+  "ncpu": 8,
+  "idle_excl_own": 0.975,
+  "min_idle": 0.7,
+  "heavy": [],
+  "python_or_docker": [],
+  "excluded_own_pids": [
+   15641,
+   15652,
+   15658,
+   15661
+  ],
+  "loadavg_recorded": [
+   2.75341796875,
+   5.78076171875,
+   4.84619140625
+  ],
+  "quiet": true
+ },
+ "environment": {
+  "app_nap_activity": true,
+  "activity_options": "0xff00ffffff",
+  "caffeinate_args": [
+   "caffeinate",
+   "-dimsu",
+   "-w",
+   "<own pid>"
+  ],
+  "caffeinate_pid": 15658,
+  "claude_app_pids": [],
+  "warnings": []
+ },
+ "setup": {
+  "origin_xy": [
+   0.4705612361431122,
+   0.5086789131164551
+  ],
+  "hand_scale": 0.17962546092803774,
+  "reference": {
+   "source": "P1 fist-check accept-open clip (accept-open-20261112-171414.mp4), whole-clip median (Willa 2026-11-12)",
+   "position": [
+    0.475649356842041,
+    0.44991788268089294
+   ],
+   "hand_scale": 0.20590033720597206
+  },
+  "tolerance": 0.05,
+  "offset": [
+   -0.005088120698928833,
+   0.0440707728266716
+  ],
+  "distance": 0.044363520935414534,
+  "position_ok": true,
+  "hand_scale_reference": 0.1767285311737089,
+  "hand_scale_ratio": 1.016391975506668,
+  "scale_range": [
+   0.85,
+   1.15
+  ],
+  "distance_ok": true,
+  "at_reference": true,
+  "hand_scale_ratio_whole_clip": 0.8723903193434293
+ }
+}
