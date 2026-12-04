@@ -318,3 +318,33 @@ Frozen code: HEAD 342520f (freeze c980ef2), clean tree at start. Recorded 18:17:
 **Observations (information only; no criterion):** no trial was excluded in any block, and tracking loss was ≤ 0.06% of ticks throughout. Usability numbers come from the same scratch script as S2 and S3, which reads trial spans, `tracked`, `clutched` and hand velocity only, with no acquisition times, cursor or decoded output.
 
 **After the session (Willa):** questionnaire not yet recorded: the request left the arm fatigue, eye strain and perceived lag fields as unfilled template placeholders ([0–10]), so no values are entered here. Notes: none given.
+
+## 2026-12-03 — Session S5 (H11a, day 0; simulated neural activity; I am the only participant)
+Records: `sessions/S5/` (attempt 0). Complete, no reruns.
+Frozen code: HEAD e55d618 (freeze c980ef2), clean tree at start. Recorded 21:09:48–21:22:22. Quiet check passed (idle 0.978 ≥ 0.70; no heavy or python/docker process; recorded load averages 2.5 / 4.1 / 4.2). Environment: App Nap activity held, caffeinate running, Claude desktop app not running, no warnings. Latency self-test pass (compute p99.9 1.00 ms). Setup at the reference (0.019 image widths off; hand scale ratio 1.04).
+
+**A3 camera preflight: pass** (10.0 s, 29.97 fps ≥ 25, tracking lost 0.0% of 450 polls < 1%).
+**A2 calibration quality: pass.** 0 of 60 calibration trials excluded (0.0% ≤ 10%).
+
+**Blocks** (codes only; 24 trials per H11a block; blinded usability, no outcomes). Columns: trials excluded (tracking lost on > 10% of a trial's ticks) / tracking lost (% of ticks) / missed ticks, timing flag.
+- Practice (16): 0 / 0.00% / 0, no
+- Calibration (60): 0 / 0.00% / 0, no
+- Block 1 YR: 0 (0.0%) / 0.00% / 0, no
+- Block 2 PL: 0 (0.0%) / 0.00% / 0, no
+- Block 3 PL: 0 (0.0%) / 0.00% / 0, no
+- Block 4 YR: 0 (0.0%) / 0.33% / 0, no
+- No reruns (no block above 20% excluded). Compute p99.9 0.30–0.37 ms in every block; late ≤ 0.022 ms; no missed ticks and no timing flag.
+- **Not given per block on purpose:** block minutes, speed clip, clutch and hand scale. Per session below.
+- **Encoder guard, session totals:** closed-loop blocks (4 attempts; 17,704 ticks): velocity-clipped 410 ticks (2.3%), any channel at the ceiling 87 ticks (0.5%), 149 channel-ticks at the ceiling (0.8% of ticks). Hand blocks (practice and calibration; 9,060 ticks): 43 (0.5%), 9 (0.1%), 15 (0.2%). Closed-loop speed clip 2.4% of driving ticks; clutch 2.6% of ticks (hand blocks 0.5% / 1.3%).
+
+**Length:** 12.6 min wall clock (blocks 8.9, rests 3.1); within the 30-min planning target.
+
+**Calendar:** second session on 2026-12-03; started 2 h 39 min after S4 ended (18:30:08), so the 2-h gap holds.
+
+**Blinding (amendment A1):** no block JSON has a `decoder` or `decoder_fingerprint` key. The code→condition identities are in the gitignored sidecar `decoder-identity-sealed.json`. Its sha256 matches session.json's `decoder_identity_sha256` (3b638806…). The sidecar was hashed, not opened, and is not committed.
+
+**Blinding incident (analyst side, Claude, after S5):** while finding S6 in the schedule, Claude ran `grep` over `schedule/*.json`. That glob included the gitignored `schedule/key-sealed.json`, and the matching line (the whole sealed code→condition key, every session) was printed into Claude's tool output. Claude has seen the key. Claude has not repeated it in any write-up, commit or message. Willa did not run the command, and the output went to Claude's tool results, not to the chat. Records and outcomes are unaffected (no outcome had been computed). Whether this needs a decision-log entry, or changes who computes the unblinded analysis, is Willa's call.
+
+**Observations (information only; no criterion):** no trial was excluded in any block, and tracking loss was ≤ 0.33% of ticks throughout. Usability numbers come from a scratch script that reads trial spans, `tracked`, `clutched` and hand velocity, plus timing and guard counters from the logs, with no acquisition times, cursor or decoded output. Run on S4, it reproduces S4's entry exactly.
+
+**After the session (Willa):** questionnaire not yet recorded: the request left the arm fatigue, eye strain and perceived lag fields as unfilled template placeholders ([0–10]), so no values are entered here. Notes: none given (the notes field was an empty placeholder).
