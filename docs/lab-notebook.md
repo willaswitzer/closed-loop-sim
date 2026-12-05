@@ -348,3 +348,26 @@ Frozen code: HEAD e55d618 (freeze c980ef2), clean tree at start. Recorded 21:09:
 **Observations (information only; no criterion):** no trial was excluded in any block, and tracking loss was ≤ 0.33% of ticks throughout. Usability numbers come from a scratch script that reads trial spans, `tracked`, `clutched` and hand velocity, plus timing and guard counters from the logs, with no acquisition times, cursor or decoded output. Run on S4, it reproduces S4's entry exactly.
 
 **After the session (Willa):** questionnaire not yet recorded: the request left the arm fatigue, eye strain and perceived lag fields as unfilled template placeholders ([0–10]), so no values are entered here. Notes: none given (the notes field was an empty placeholder).
+
+## 2026-12-04 — Session S6 (H11a, day 508; simulated neural activity; I am the only participant)
+Records: `sessions/S6/` (attempt 0). Complete, no reruns.
+Frozen code: HEAD 18a777a (freeze c980ef2), clean tree at start. Recorded 22:46:26–23:08:19. Quiet check passed (idle 0.961 ≥ 0.70; no heavy or python/docker process; recorded load averages 1.9 / 2.8 / 3.0). Environment: App Nap activity held, caffeinate running, Claude desktop app not running, no warnings. Latency self-test pass (compute p99.9 0.96 ms). Setup at the reference (0.034 image widths off; hand scale ratio 1.13, within 0.85–1.15).
+
+**A3 camera preflight: pass** (10.0 s, 30.07 fps ≥ 25, tracking lost 0.0% of 450 polls < 1%). Before this, the camera check failed twice at 23 fps (Willa's note below). Under A3 a failed check is a refusal before anything is written to the session directory, not an attempt, so those two checks are not in `sessions/S6/`. Willa fixed it with more light.
+**A2 calibration quality: pass.** 0 of 60 calibration trials excluded (0.0% ≤ 10%).
+
+**Blinded usability, session level only** (Willa's request for S6: no per-block or per-code figures, so that none can stand in for a decoder; they are in the committed records but not summarised here). Trials are excluded when tracking is lost on > 10% of a trial's ticks.
+- Hand blocks (practice 16 + calibration 60 trials; 9,822 ticks): 0 excluded; tracking lost 0.00% of ticks.
+- Closed-loop blocks (4 blocks × 24 = 96 trials; 42,961 ticks): 8 of 96 excluded (8.3%); tracking lost 3.34% of ticks. No block was above the 20% block rule, so no reruns.
+- Timing: 0 missed ticks and no timing flag in any block; compute p99.9 ≤ 0.37 ms; late ≤ 0.023 ms.
+- **Encoder guard, session totals:** closed-loop blocks (4 attempts; 42,961 ticks): velocity-clipped 6,495 ticks (15.1%), any channel at the ceiling 2,072 ticks (4.8%), 2,732 channel-ticks at the ceiling (6.4% of ticks). Hand blocks (9,822 ticks): 13 (0.1%), 4 (0.0%), 4 (0.0%). Closed-loop speed clip 16.7% of driving ticks; clutch 9.7% of ticks (hand blocks 0.1% / 0.0%).
+
+**Length:** 21.9 min wall clock (blocks 17.6, rests 3.2); within the 30-min planning target.
+
+**Calendar:** first session on 2026-12-04; started 25 h 24 min after S5 ended (2026-12-03 21:22:22), so the 2-h gap holds.
+
+**Blinding (amendment A1):** no block JSON has a `decoder` or `decoder_fingerprint` key. The code→condition identities are in the gitignored sidecar `decoder-identity-sealed.json`. Its sha256 matches session.json's `decoder_identity_sha256` (275a7913…). The sidecar was hashed, not opened, and is not committed. The schedule was read by exact path (`schedule/schedule.json`) only.
+
+**Observations (information only; no criterion):** usability numbers come from the same scratch script as S5 (trial spans, `tracked`, `clutched` and hand velocity, plus timing and guard counters; no acquisition times, cursor or decoded output). Run on S5 again, it reproduces S5's entry exactly.
+
+**After the session (Willa):** questionnaire not yet recorded: the request left the arm fatigue, eye strain and perceived lag fields as unfilled template placeholders ([0–10]), so no values are entered here. Notes: two camera-check failures at 23 fps before the run started; fixed with more light.
