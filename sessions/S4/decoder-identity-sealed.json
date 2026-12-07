@@ -1,0 +1,30 @@
+{
+ "blocks": {
+  "00_practice": {
+   "decoder": null,
+   "decoder_fingerprint": null
+  },
+  "01_calibration": {
+   "decoder": null,
+   "decoder_fingerprint": null
+  },
+  "03_block_IC": {
+   "decoder": "Kalman",
+   "decoder_fingerprint": "2382bdf44d66bb89"
+  },
+  "04_block_RS": {
+   "decoder": "Kalman",
+   "decoder_fingerprint": "a26e85a18b2191db"
+  },
+  "05_block_RS": {
+   "decoder": "Kalman",
+   "decoder_fingerprint": "a26e85a18b2191db"
+  },
+  "06_block_IC": {
+   "decoder": "Kalman",
+   "decoder_fingerprint": "2382bdf44d66bb89"
+  }
+ },
+ "note": "sealed until unblinding (amendment A1)",
+ "session": "S4"
+}

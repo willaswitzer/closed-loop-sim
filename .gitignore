@@ -3,8 +3,6 @@ __pycache__/
 .pytest_cache/
 data/
 scratch/
-schedule/key-sealed.json
 *.pyc
 models/mediapipe/*.task
-sessions/**/decoder-identity-sealed.json
 .DS_Store

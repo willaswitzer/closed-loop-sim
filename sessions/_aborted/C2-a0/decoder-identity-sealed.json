@@ -1,0 +1,47 @@
+{
+ "blocks": {
+  "00_practice": {
+   "decoder": null,
+   "decoder_fingerprint": null
+  },
+  "01_calibration": {
+   "decoder": null,
+   "decoder_fingerprint": null
+  },
+  "03_block_AY": {
+   "decoder": "Kalman",
+   "decoder_fingerprint": "51a7cd4045a6904c"
+  },
+  "03_block_AY_rerun": {
+   "decoder": "Kalman",
+   "decoder_fingerprint": "51a7cd4045a6904c"
+  },
+  "04_block_GW": {
+   "decoder": "GRU",
+   "decoder_fingerprint": "687c29a3a3de65d2"
+  },
+  "05_block_UA": {
+   "decoder": "Wiener",
+   "decoder_fingerprint": "2cf1aa5043f48a51"
+  },
+  "06_block_UA": {
+   "decoder": "Wiener",
+   "decoder_fingerprint": "2cf1aa5043f48a51"
+  },
+  "07_block_GW": {
+   "decoder": "GRU",
+   "decoder_fingerprint": "687c29a3a3de65d2"
+  },
+  "08_block_AY": {
+   "decoder": "Kalman",
+   "decoder_fingerprint": "51a7cd4045a6904c"
+  }
+ },
+ "decoder_fingerprints": {
+  "GRU": "687c29a3a3de65d2",
+  "Kalman": "51a7cd4045a6904c",
+  "Wiener": "2cf1aa5043f48a51"
+ },
+ "note": "sealed until unblinding (amendment A1)",
+ "session": "C2"
+}
