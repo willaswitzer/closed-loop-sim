@@ -139,9 +139,15 @@ def test_deterministic(tmp_path):
 def test_results_dir_needs_clean_tree(tmp_path, monkeypatch):
     s, sc = ss.make(tmp_path / "syn", seed=13)
     monkeypatch.setattr(logio, "git_state", lambda: ("abc", [" M analysis/final.py"]))
+    # 2026-12-07 (Willa; test maintenance, no analysis change): results/ is committed since f85f489, so
+    # the test checks that a refused run leaves it untouched (it used to assert results/ did not exist).
+    before = {p: p.read_bytes() for p in final.RESULTS_DIR.rglob("*") if p.is_file()} \
+        if final.RESULTS_DIR.exists() else None
     with pytest.raises(SystemExit, match="clean tree"):
         final.run(s, sc, final.RESULTS_DIR, unblind_now=False)
-    assert not final.RESULTS_DIR.exists()
+    after = {p: p.read_bytes() for p in final.RESULTS_DIR.rglob("*") if p.is_file()} \
+        if final.RESULTS_DIR.exists() else None
+    assert after == before
 
 
 def test_frozen_defaults():

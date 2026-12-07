@@ -89,10 +89,11 @@ def test_a2_on_the_real_c1_passes():
 
 
 def test_a2_on_the_real_c2_fails():
-    d = next((p for p in (config.ROOT / "sessions" / "C2", config.ROOT / "sessions" / "_aborted" / "C2-a0")
-              if (p / "01_calibration.json").exists()), None)
-    if d is None:
-        pytest.skip("no C2 records")
+    # 2026-12-07 (Willa; test maintenance, no analysis change): checks C2-a0, the attempt aborted under A2.
+    # It used to take sessions/C2 first, which since 2026-11-18 is the completed attempt 1 (passes A2).
+    d = config.ROOT / "sessions" / "_aborted" / "C2-a0"
+    if not (d / "01_calibration.json").exists():
+        pytest.skip("no C2-a0 records")
     q = calibration_quality_from_log(d)
     assert not q["pass"] and q["excluded"] == 13 and q["n_trials"] == 60
 

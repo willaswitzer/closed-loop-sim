@@ -4,7 +4,7 @@
 
 ## Results and deviations
 
-- **Results:** stated only in motor-decoding's frozen claims wording, **v21**: `docs/specs/phase1-claims-wording-v21.md` in [motor-decoding](https://github.com/willaswitzer/motor-decoding), frozen at commit `b3943e5`, sha256 `2c6ecbba624d37c7aaaf7221aeafc8537aa16d55f3cdfc2a758d536813ace260`. H11a and H11b are estimation only, with no verdicts. The unblinded output is `results/analysis.json` and `results/report.md` (f85f489), and the figures are in `results/figures/` (a0bc4ce).
+- **Results:** stated only in motor-decoding's frozen claims wording, **v22**: `docs/specs/phase1-claims-wording-v22.md` in [motor-decoding](https://github.com/willaswitzer/motor-decoding), frozen at commit `b0d2bd7`, sha256 `cbf4128e62965ac793d68abebc2db0e2e9b05f9b42583e8316ffe9fc8bd71b00`. v22 is v21 (b3943e5) unchanged, plus Experiment J limitation (8): "Model structure is confounded with recording day in H11a (not a deviation): the day-508 encoding model differs from day 0's in structure as well as in the recording it was fit to." The decision-log note on day 508's terms is in 23b80ea. H11a and H11b are estimation only, with no verdicts. The unblinded output is `results/analysis.json` and `results/report.md` (f85f489), and the figures are in `results/figures/` (a0bc4ce).
 - **Deviations from the frozen spec (c980ef2):** all 15 are listed in [`docs/deviations-j.md`](docs/deviations-j.md), each citing its decision-log entry or commit.
 - **Blinding files, published after unblinding** (2026-12-07 02:03:27 −0500): `schedule/key-sealed.json` and the 12 `decoder-identity-sealed.json` sidecars. The checks are in the decision log (2026-12-07 12:45 entry).
 
@@ -80,4 +80,4 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.lock
 
 Compare the output with `results/`. On 2026-12-07 (commit 7a487b1), `analysis.json` matched the committed file in every field except `provenance.git_head` and `provenance.run_at`. `report.md` differed only in commit hashes. Writing into `results/` itself requires a clean tree. `analysis/final.py` is byte-identical to the freeze commit (c980ef2), and the output records the sha256 of every analysis file.
 
-Tests that read monkey M's data need motor-decoding with DANDI 000688 downloaded (see its README), at `$MOTOR_DECODING_ROOT` or `../motor-decoding`. Two tests fail today because they assert states from before publication (decision log, 2026-12-07): `test_a2_on_the_real_c2_fails`, and `test_results_dir_needs_clean_tree`, which expects `results/` not to exist.
+Tests that read monkey M's data need motor-decoding with DANDI 000688 downloaded (see its README), at `$MOTOR_DECODING_ROOT` or `../motor-decoding`. 

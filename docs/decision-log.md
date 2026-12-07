@@ -768,3 +768,9 @@ All from committed code on a clean tree; old-vs-new tables are in each commit me
 - **Found, not changed:** `tests/test_final_analysis.py::test_results_dir_needs_clean_tree` has failed since the unblinded results were committed (f85f489): it asserts that `results/` does not exist. Stale, like `test_a2_on_the_real_c2_fails` (2026-12-07 entry). Left for Willa.
 - **Reproduction check:** at 7a487b1, `analysis.final --unblind --out <scratch>` reproduced `results/analysis.json` in every field except `provenance.git_head` and `provenance.run_at`.
 - MIT LICENSE added. The README now points to the v21 claims, `docs/deviations-j.md` and the reproduction steps.
+
+## 2026-12-07 13:20 -0500 — Test maintenance: the two stale tests updated (Willa); README points to claims v22
+- **Test maintenance only. No analysis, rule, criterion or result changes.** Each test has a dated note.
+  - `tests/test_amendments_a2_a3.py::test_a2_on_the_real_c2_fails` now checks `sessions/_aborted/C2-a0`, the attempt aborted under A2 (13 of 60 excluded). It used to take `sessions/C2` first, which since 2026-11-18 is the completed attempt 1 (passes A2).
+  - `tests/test_final_analysis.py::test_results_dir_needs_clean_tree` now checks that a run refused for a dirty tree leaves `results/` byte-identical. It used to assert that `results/` did not exist, which has been false since f85f489 committed the results.
+- README: results point to claims v22 (motor-decoding b0d2bd7, `docs/specs/phase1-claims-wording-v22.md`, sha256 cbf4128e6296…), which adds J limitation (8): H11a confounds recording day with encoding-model structure. `docs/deviations-j.md` is kept.
