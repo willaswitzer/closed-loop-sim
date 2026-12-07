@@ -168,3 +168,32 @@ def test_guard_refuses_a_different_sessions_directory(dry, tmp_path):
     s2, sc2 = ss.make(tmp_path / "other", seed=5)
     with pytest.raises(SystemExit, match="not the directory this analysis read"):
         figures.run(root / "blind", tmp_path / "f", s2, sc2)
+
+
+def test_aborted_attempts_are_listed_separately_never_pooled(dry, tmp_path):
+    """Decision log 9dfea99 (implemented 2026-12-07): aborted attempts appear in the post hoc guard
+    breakdown, labelled "aborted", outside by_condition; the blinded outputs do not show them."""
+    import shutil
+    root, sd, sc, *_ = dry
+    sd2 = tmp_path / "sessions"
+    shutil.copytree(sd, sd2)
+    src = sorted((sd2 / "S2").glob("0[3-9]_block_*.json"))[0]
+    att = sd2 / "_aborted" / "S2-a0"
+    att.mkdir(parents=True)
+    m = json.loads(src.read_text())
+    m["meta"].update(completed=False, n_ticks=1000,
+                     encoder_guard={"vel_clipped_ticks": 250, "ceiling_hit_ticks": 10, "ceiling_hit_channel_ticks": 12})
+    (att / src.name).write_text(json.dumps(m))
+    (att / "decoder-identity-sealed.json").write_text("not json: must never be read")
+    ru = figures.run(root / "unblind", tmp_path / "fu", sd2, sc)
+    g = json.loads((tmp_path / "fu" / "figures.json").read_text())["guard_by_code_post_hoc"]
+    base = json.loads((root / "fig_unblind" / "figures.json").read_text())["guard_by_code_post_hoc"]
+    assert g["by_condition"] == base["by_condition"] and g["rows"] == base["rows"]
+    [r] = g["aborted_rows"]
+    assert (r["attempt"], r["session"], r["status"], r["code"]) == ("S2-a0", "S2", "aborted", m["meta"]["code"])
+    assert r["condition"] == schedule.condition_of("S2", r["code"], sc)
+    assert (r["n_ticks"], r["vel_clipped_ticks"], r["all_blocks_completed"]) == (1000, 250, False)
+    assert "| S2-a0 | aborted |" in (tmp_path / "fu" / "figures.md").read_text()
+    assert "fig_guard_by_condition.png" in ru["files"]
+    figures.run(root / "blind", tmp_path / "fb", sd2, sc)
+    assert "S2-a0" not in (tmp_path / "fb" / "figures.json").read_text()

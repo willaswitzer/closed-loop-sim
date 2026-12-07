@@ -29,6 +29,11 @@ fig_usability.png, figures.md and figures.json (the plotted numbers).
   (d) Only when analysis.json is unblinded and its sealed key matched: encoder-guard counts per code
       and condition (read with schedule.condition_of, as analysis/report.py does at unblinding). The
       planned post hoc breakdown (decision log c1ef821): POST HOC, descriptive.
+      Aborted attempts (Willa 2026-11-15, decision log 9dfea99; implemented 2026-12-07 before
+      unblinding): each attempt under sessions/_aborted/<S>-a<n>/ is listed per code, labelled
+      "aborted", and shown separately, never pooled with the completed sessions. From an aborted
+      attempt only each block JSON's meta label, code, n_ticks and encoder_guard are read (its
+      session.json may be missing; its identity sidecar is never read).
 Writing under results/ requires a clean tree, results/analysis.json as the input, and the real
 sessions/ and schedule/ directories.
 """
@@ -43,7 +48,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from sim import config, logio, schedule  # noqa: E402
+from sim import attempts, config, logio, schedule  # noqa: E402
 
 RESULTS_DIR = config.ROOT / "results"
 SESSIONS_DIR = config.ROOT / "sessions"
@@ -150,6 +155,24 @@ def _session_blocks(sessions_dir, name):
              "has_guard": b.get("encoder_guard") is not None} for b in rec["blocks"]]
 
 
+def _aborted_attempt_blocks(sessions_dir):
+    """Aborted attempts: {"C2-a0": (session, [blocks])}. Reads only meta label, code, n_ticks and
+    encoder_guard of each block JSON (NN_*.json; never the identity sidecar, session.json or arrays)."""
+    d = Path(sessions_dir) / attempts.ABORTED
+    out = {}
+    for a in sorted(d.iterdir()) if d.exists() else []:
+        if not (a.is_dir() and "-a" in a.name):
+            continue
+        bl = []
+        for jp in sorted(a.glob("[0-9][0-9]_*.json")):
+            m = json.loads(jp.read_text())["meta"]
+            bl.append({"label": m["label"], "code": m.get("code"), "n_ticks": int(m.get("n_ticks") or 0),
+                       "guard": {k: int((m.get("encoder_guard") or {}).get(k, 0)) for k in GUARD_KEYS},
+                       "has_guard": m.get("encoder_guard") is not None, "completed": bool(m.get("completed"))})
+        out[a.name] = (a.name.rsplit("-a", 1)[0], bl)
+    return out
+
+
 def _guard_sum(blocks):
     n = sum(b["n_ticks"] for b in blocks)
     tot = {k: sum(b["guard"][k] for b in blocks) for k in GUARD_KEYS}
@@ -197,8 +220,17 @@ def guard_by_code(res, sessions_dir, schedule_dir):
             mine = [b for b in bl if b["code"] == code]
             rows.append({"session": s, "code": code, "condition": cond, **_guard_sum(mine)})
             pooled.setdefault(cond, []).extend(mine)
+    aborted = []   # labelled "aborted"; never pooled into by_condition (decision log 9dfea99)
+    for att, (s, bl) in _aborted_attempt_blocks(sessions_dir).items():
+        cl = [b for b in bl if b["code"]]
+        for code in dict.fromkeys(b["code"] for b in cl):
+            mine = [b for b in cl if b["code"] == code]
+            aborted.append({"attempt": att, "session": s, "status": "aborted", "code": code,
+                            "condition": schedule.condition_of(s, code, schedule_dir),
+                            "all_blocks_completed": all(b["completed"] for b in mine), **_guard_sum(mine)})
     return {"label": POST_HOC, "rows": rows,
-            "by_condition": {c: _guard_sum(v) for c, v in pooled.items()}}
+            "by_condition": {c: _guard_sum(v) for c, v in pooled.items()},
+            "aborted_rows": aborted}
 
 
 # ------------------------------------------------------------------ drawing
@@ -364,8 +396,20 @@ def plot_guard_by_condition(gc, path):
                    for r in rows if r["condition"] == c]
             if pts:
                 ax.plot(*zip(*pts), mk, color=col, markersize=7, markeredgecolor=SURFACE, label=c, linestyle="none")
-        ax.set_xticks(range(len(sess)), sess)
-        top = max([100 * (r["vel_clipped_frac"] or 0) for r in rows] + [1.0])
+        ab = [r for r in gc.get("aborted_rows", []) if r["session"].startswith(kind)]
+        atts = list(dict.fromkeys(r["attempt"] for r in ab))
+        for a in atts:   # aborted attempts: own x positions, hollow markers, never pooled
+            xi[a] = len(xi)
+        for j, c in enumerate(conds):
+            col, mk = style[c]
+            pts = [(xi[r["attempt"]] + 0.12 * (j - (len(conds) - 1) / 2), 100 * (r["vel_clipped_frac"] or 0))
+                   for r in ab if r["condition"] == c]
+            if pts:
+                ax.plot(*zip(*pts), mk, color=col, markersize=7, markerfacecolor="none", linestyle="none")
+        if atts:
+            ax.axvline(len(sess) - 0.5, color=GRID, linewidth=1)
+        ax.set_xticks(range(len(sess) + len(atts)), sess + [f"{a}\n(aborted)" for a in atts])
+        top = max([100 * (r["vel_clipped_frac"] or 0) for r in rows + ab] + [1.0])
         ax.set_ylim(0, top * 1.2)
         ax.set_ylabel("ticks with the encoder's velocity clipped (%)", color=MUTED, fontsize=8)
         ax.set_title("H11b decoders (C sessions)" if kind == "C" else "H11a conditions (S sessions)",
@@ -446,6 +490,15 @@ def markdown(res, sha, h11a, h11b, urows, guard=None, gcode=None):
               "|---|---|---|---|---|"]
         L += [f"| {c} | {v['blocks']} | {v['n_ticks']} | {_pct(v['vel_clipped_frac'])} | {_pct(v['ceiling_hit_frac'])} |"
               for c, v in gcode["by_condition"].items()]
+        ab = gcode.get("aborted_rows") or []
+        if ab:
+            L += ["", "**Aborted attempts (labelled \"aborted\"; shown separately, never pooled with the completed "
+                  "sessions above; decision log 9dfea99).** In the figure: hollow markers right of the divider.", "",
+                  "| attempt | status | code | condition | blocks | all blocks completed | ticks | velocity clipped "
+                  "| any channel at ceiling |", "|---|---|---|---|---|---|---|---|---|"]
+            L += [f"| {r['attempt']} | {r['status']} | {r['code']} | {r['condition']} | {r['blocks']} | "
+                  f"{r['all_blocks_completed']} | {r['n_ticks']} | {_pct(r['vel_clipped_frac'])} | "
+                  f"{_pct(r['ceiling_hit_frac'])} |" for r in ab]
         L += ["", "Limitation (decision log c1ef821): a decoder that controls poorly can drive faster corrective hand "
               "movement, which saturates the simulated encoder and may degrade that decoder further.", ""]
     L += [""]
