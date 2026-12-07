@@ -1,8 +1,10 @@
 """Fixed constants of Experiment J. Values marked "set at pilot, 2026-11-12 (P2)" were set at the pilot (docs/pilot-protocol.md §3), then frozen."""
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MD_ROOT = Path.home() / "motor-decoding"          # read-only
+# motor-decoding checkout (read-only): $MOTOR_DECODING_ROOT, else a sibling of this repo (../motor-decoding)
+MD_ROOT = Path(os.environ.get("MOTOR_DECODING_ROOT") or ROOT.parent / "motor-decoding").expanduser().resolve()
 MD_DATA = MD_ROOT / "data" / "sub-M"
 MD_CACHE = MD_ROOT / "data" / "cache"              # read-only (bit-identity test only)
 CACHE = ROOT / "data" / "cache"                    # this repo's own cache (gitignored)
