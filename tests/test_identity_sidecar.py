@@ -54,7 +54,11 @@ def test_h11a_integrity_fingerprints_stay_in_session_json(run):
     assert recs["S2"]["fixed_fingerprint"] == recs["S1"]["fixed_fingerprint"]
 
 
-def test_sidecar_is_gitignored():
-    r = subprocess.run(["git", "check-ignore", "--no-index", "-q", f"sessions/C2/{protocol.IDENTITY_SIDECAR}"],
-                       cwd=config.ROOT)
-    assert r.returncode == 0
+def test_sidecar_is_committed_after_unblinding():
+    # 2026-12-07 (Willa, publication prep): was test_sidecar_is_gitignored. Before unblinding the sidecar
+    # was gitignored; after unblinding (2026-12-07 02:03:27 -0500) the sidecars were committed (23b80ea)
+    # and the ignore pattern removed. The sidecar must now be tracked and not ignored.
+    p = f"sessions/C2/{protocol.IDENTITY_SIDECAR}"
+    assert subprocess.run(["git", "check-ignore", "--no-index", "-q", p], cwd=config.ROOT).returncode == 1, p
+    assert subprocess.run(["git", "ls-files", "--error-unmatch", p], cwd=config.ROOT,
+                          capture_output=True).returncode == 0, p

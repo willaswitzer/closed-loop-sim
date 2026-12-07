@@ -760,3 +760,11 @@ All from committed code on a clean tree; old-vs-new tables are in each commit me
   - Source: the model's own metadata (`models/encoding/day508.npz`, `meta.selection_ll`, 98 candidates). Best per term set: acc+pos τ4 L20 −58505.80; pos τ4 L10 −58988.69; acc τ4 L10 −59182.31; vel τ4 L10 −59210.39. L = 15 and 20 were tried only for acc+pos at τ = 4, under the grid-edge rule (`sim/encoding.py` `LAG_EXT`).
   - The gate file `checks/encoding_known_answer_day508.json` (git_head 3e2a0a5, clean tree) records the same terms ["acc", "pos"], n_lags 20, tau 4, k 4, with all_pass False (G1 and G5 fail, as logged above).
   - Recorded now, after unblinding. No model, gate or result changes.
+
+## 2026-12-07 13:00 -0500 — Publication prep: S2-a0 sidecar, gitignore tests, MOTOR_DECODING_ROOT, LICENSE, README (Willa)
+- **S2-a0 sidecar (Willa's decision):** committed (it is in 23b80ea) and recorded as follows: no recorded hash anywhere; can't be verified.
+- **The two gitignore tests now expect committed sidecars** (Willa; dated note in each test): `tests/test_identity_sidecar.py::test_sidecar_is_committed_after_unblinding` (was `test_sidecar_is_gitignored`) and `tests/test_amendments_a2_a3.py::test_sealed_sidecar_in_an_aborted_attempt_is_committed_after_unblinding` (was `..._is_gitignored`). Each checks that the path is tracked and not ignored.
+- **`sim/config.py` (7a487b1):** `MD_ROOT` is `$MOTOR_DECODING_ROOT`, else `../motor-decoding` next to this repo. Before, it was `Path.home()/motor-decoding`, the same path on Willa's machine. No analysis file changes, and no tracked file holds a hard-coded home path.
+- **Found, not changed:** `tests/test_final_analysis.py::test_results_dir_needs_clean_tree` has failed since the unblinded results were committed (f85f489): it asserts that `results/` does not exist. Stale, like `test_a2_on_the_real_c2_fails` (2026-12-07 entry). Left for Willa.
+- **Reproduction check:** at 7a487b1, `analysis.final --unblind --out <scratch>` reproduced `results/analysis.json` in every field except `provenance.git_head` and `provenance.run_at`.
+- MIT LICENSE added. The README now points to the v21 claims, `docs/deviations-j.md` and the reproduction steps.

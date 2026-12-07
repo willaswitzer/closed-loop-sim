@@ -156,9 +156,14 @@ def test_plain_abort_still_refuses_completed_sessions(tmp_path):
         attempts.record_abort(tmp_path, "C2", 0, "oops")
 
 
-def test_sealed_sidecar_in_an_aborted_attempt_is_gitignored():
+def test_sealed_sidecar_in_an_aborted_attempt_is_committed_after_unblinding():
+    # 2026-12-07 (Willa, publication prep): was test_sealed_sidecar_in_an_aborted_attempt_is_gitignored.
+    # Before unblinding both paths were gitignored; after unblinding (2026-12-07 02:03:27 -0500) the
+    # sidecars, aborted attempts included, were committed (23b80ea). Both must now be tracked and not ignored.
     for p in (f"sessions/C2/{IDENTITY_SIDECAR}", f"sessions/_aborted/C2-a0/{IDENTITY_SIDECAR}"):
         r = subprocess.run(["git", "check-ignore", "--no-index", "-q", p], cwd=config.ROOT)
+        assert r.returncode == 1, p
+        r = subprocess.run(["git", "ls-files", "--error-unmatch", p], cwd=config.ROOT, capture_output=True)
         assert r.returncode == 0, p
 
 
