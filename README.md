@@ -37,14 +37,23 @@ This repo only reads motor-decoding (its NWB files and frozen specs) and never w
 
 ## Status
 
-- **2026-11-13: spec frozen** at `c980ef2862` (`docs/specs/experiment-j-v1.md`), after latency gate run 4 passed on the final code. Schedule generated once and committed (`schedule/schedule.json`; the sealed key is gitignored). 11 sessions: C1–C3, the practice, S1–S8. The neural activity is simulated; I am the only participant.
-- 2026-11-11: design v0 drafted and choices made (`docs/design-v0.md`; amendments in its §11; decisions in `docs/decision-log.md`). No pilot or session has been run.
-- Step 2 (build and dry-run tests) in progress. Open before the pilot:
-  - J-19 option (c), one round: rebuild with position/acceleration terms and re-check all gates once (after motor-decoding's E run); then J-5 selection and the J-16 power check on the final model;
-  - the latency gate, right before the pilot on a quiet machine;
-- Pilot protocol (step 3): `docs/pilot-protocol.md`; the pilot command implements it (`sim/pilot.py`). Aborted-session redos: `sim/attempts.py`.
-- Analysis of the 11 sessions (C1–C3, S1–S8) written and tested on synthetic sessions only (`analysis/final.py`, `tests/test_final_analysis.py`); frozen with the spec.
-- Later recording days stay blind until E's monkey-M verdicts are committed (J-0).
+- **Complete. The neural activity is simulated; I am the only participant.**
+- **Spec frozen 2026-11-13** at `c980ef2` (`docs/specs/experiment-j-v1.md`).
+- **All 11 sessions run** (C1–C3, S1–S8) between 2026-11-13 and 2026-12-07, plus two aborted attempts, C2-a0 (aborted under A2) and S2-a0 (aborted by Esc). Their records are in `sessions/_aborted/`.
+- **Unblinded 2026-12-07 02:03:27 −0500.** Results: `results/` (f85f489, figures a0bc4ce).
+- **Results and limits:** motor-decoding claims wording v22 (see "Results and deviations" above).
+- **15 deviations** from the frozen spec: `docs/deviations-j.md`.
+
+### History (superseded; status lines as written before the sessions)
+
+> - **2026-11-13: spec frozen** at `c980ef2862` (`docs/specs/experiment-j-v1.md`), after latency gate run 4 passed on the final code. Schedule generated once and committed (`schedule/schedule.json`; the sealed key is gitignored). 11 sessions: C1–C3, the practice, S1–S8. The neural activity is simulated; I am the only participant.
+> - 2026-11-11: design v0 drafted and choices made (`docs/design-v0.md`; amendments in its §11; decisions in `docs/decision-log.md`). No pilot or session has been run.
+> - Step 2 (build and dry-run tests) in progress. Open before the pilot:
+>   - J-19 option (c), one round: rebuild with position/acceleration terms and re-check all gates once (after motor-decoding's E run); then J-5 selection and the J-16 power check on the final model;
+>   - the latency gate, right before the pilot on a quiet machine;
+> - Pilot protocol (step 3): `docs/pilot-protocol.md`; the pilot command implements it (`sim/pilot.py`). Aborted-session redos: `sim/attempts.py`.
+> - Analysis of the 11 sessions (C1–C3, S1–S8) written and tested on synthetic sessions only (`analysis/final.py`, `tests/test_final_analysis.py`); frozen with the spec.
+> - Later recording days stay blind until E's monkey-M verdicts are committed (J-0).
 
 ## Layout
 
