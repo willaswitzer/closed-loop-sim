@@ -397,3 +397,28 @@ Frozen code: HEAD 7ab6cb5 (freeze c980ef2), clean tree at start. Recorded 23:29:
 **After the session (Willa):** questionnaire not yet recorded: the request left the arm fatigue, eye strain and perceived lag fields as unfilled template placeholders ([0–10]), so no values are entered here. Notes: accidental Esc at the hand-position screen before the start; one camera-check failure at 23 fps.
 
 **Next:** S8, the last scheduled session (11 of 11).
+
+## 2026-12-07 — Session S8 (H11a, day 0; simulated neural activity; I am the only participant)
+Records: `sessions/S8/` (attempt 0). Complete, no reruns. This is the last scheduled session (11 of 11).
+Frozen code: HEAD ca50da1 (freeze c980ef2), clean tree at start. Recorded 01:42:35–01:55:04. Quiet check passed (idle 0.958 ≥ 0.70; no heavy or python/docker process; recorded load averages 2.8 / 3.0 / 2.9). Latency self-test pass (compute p99.9 0.94 ms). Setup at the reference (0.022 image widths off; hand scale ratio 1.07, within 0.85–1.15).
+**Environment deviation:** the runner recorded one warning: the Claude desktop app was running (pid 44512) during the session. The pre-session steps say to quit it and turn on Focus. App Nap activity was held and caffeinate was running. Timing was unaffected (see below), but the step was skipped and is reported here.
+**A3 camera preflight: pass** (10.0 s, 29.97 fps ≥ 25, tracking lost 0.0% of 449 polls < 1%).
+**A2 calibration quality: pass.** 0 of 60 calibration trials excluded (0.0% ≤ 10%).
+
+**Blinded usability, session level only** (as for S6 and S7: no per-block or per-code figures). Trials are excluded when tracking is lost on > 10% of a trial's ticks.
+- Hand blocks (practice 16 + calibration 60 trials; 9,564 ticks): 0 excluded; tracking lost 0.00% of ticks.
+- Closed-loop blocks (4 blocks × 24 = 96 trials; 17,343 ticks): 3 of 96 excluded (3.1%); tracking lost 1.49% of ticks. No block was above the 20% block rule, so no reruns.
+- Timing: 0 missed ticks and no timing flag in any block; compute p99.9 ≤ 0.38 ms. Late ≤ 0.021 ms in every block except calibration, whose largest late tick was 19.0 ms (below the flag threshold: not flagged, 0 missed).
+- **Encoder guard, session totals:** closed-loop blocks (4 attempts; 17,343 ticks): velocity-clipped 261 ticks (1.5%), any channel at the ceiling 65 ticks (0.4%), 125 channel-ticks at the ceiling (0.7% of ticks). Hand blocks (9,564 ticks): 25 (0.3%), 7 (0.1%), 11 (0.1%). Closed-loop speed clip 1.5% of driving ticks; clutch 1.1% of ticks (hand blocks 0.3% / 1.5%).
+
+**Length:** 12.5 min wall clock (blocks 9.0, rests 3.1); within the 30-min planning target.
+
+**Calendar:** started 2 h 1 min after S7 ended (2026-12-06 23:41:34), so the 2-h gap holds (by 1 min).
+
+**Blinding (amendment A1):** no block JSON has a `decoder` or `decoder_fingerprint` key. The code→condition identities are in the gitignored sidecar `decoder-identity-sealed.json`. Its sha256 matches session.json's `decoder_identity_sha256` (612bcf7d…). The sidecar was hashed, not opened, and is not committed. The schedule was not read for this entry.
+
+**Observations (information only; no criterion):** usability numbers come from the S7 session-totals script (same inputs: trial spans, `tracked`, `clutched`, hand velocity, timing and guard counters; no acquisition times, cursor or decoded output). Run on S7, it reproduces S7's entry exactly.
+
+**After the session (Willa):** questionnaire not yet recorded (arm fatigue, eye strain, perceived lag not given). No notes given.
+
+**Next:** all 11 scheduled sessions are recorded. Unblinding and analysis wait for Willa's OK.
