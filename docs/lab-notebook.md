@@ -371,3 +371,29 @@ Frozen code: HEAD 18a777a (freeze c980ef2), clean tree at start. Recorded 22:46:
 **Observations (information only; no criterion):** usability numbers come from the same scratch script as S5 (trial spans, `tracked`, `clutched` and hand velocity, plus timing and guard counters; no acquisition times, cursor or decoded output). Run on S5 again, it reproduces S5's entry exactly.
 
 **After the session (Willa):** questionnaire not yet recorded: the request left the arm fatigue, eye strain and perceived lag fields as unfilled template placeholders ([0–10]), so no values are entered here. Notes: two camera-check failures at 23 fps before the run started; fixed with more light.
+
+## 2026-12-06 — Session S7 (H11a, day 0; simulated neural activity; I am the only participant)
+Records: `sessions/S7/` (attempt 0). Complete, no reruns.
+Frozen code: HEAD 7ab6cb5 (freeze c980ef2), clean tree at start. Recorded 23:29:06–23:41:34. Quiet check passed (idle 0.971 ≥ 0.70; no heavy or python/docker process; recorded load averages 2.7 / 4.0 / 4.2). Environment: App Nap activity held, caffeinate running, Claude desktop app not running, no warnings. Latency self-test pass (compute p99.9 0.92 ms). Setup at the reference (0.036 image widths off; hand scale ratio 1.06, within 0.85–1.15).
+
+**Before this run (Willa's note below):** one launch was stopped with Esc at the hand-position screen, before the camera check and calibration. The runner raises "stopped at the hand-position screen" in setup, before `run_session` creates the session directory, so nothing was written: no `sessions/S7/` files from it and no `sessions/_aborted/S7-a*` record. Under decision log line 94 (preflight stops before a session directory exists are not attempts) it is not an attempt, and this run is attempt 0. One camera check also failed at 23 fps (Willa's report; A3 refusals are printed, not logged). Under A3 that is a refusal, not an attempt.
+**A3 camera preflight: pass** (10.0 s, 29.99 fps ≥ 25, tracking lost 0.0% of 450 polls < 1%).
+**A2 calibration quality: pass.** 0 of 60 calibration trials excluded (0.0% ≤ 10%).
+
+**Blinded usability, session level only** (as for S6: no per-block or per-code figures; they are in the committed records but not summarised here). Trials are excluded when tracking is lost on > 10% of a trial's ticks.
+- Hand blocks (practice 16 + calibration 60 trials; 9,373 ticks): 0 excluded; tracking lost 0.00% of ticks.
+- Closed-loop blocks (4 blocks × 24 = 96 trials; 16,922 ticks): 0 of 96 excluded (0.0%); tracking lost 0.11% of ticks. No block was above the 20% block rule, so no reruns.
+- Timing: 0 missed ticks and no timing flag in any block; compute p99.9 ≤ 0.50 ms; late ≤ 0.016 ms.
+- **Encoder guard, session totals:** closed-loop blocks (4 attempts; 16,922 ticks): velocity-clipped 424 ticks (2.5%), any channel at the ceiling 84 ticks (0.5%), 125 channel-ticks at the ceiling (0.7% of ticks). Hand blocks (9,373 ticks): 2 (0.0%), 12 (0.1%), 21 (0.2%). Closed-loop speed clip 2.5% of driving ticks; clutch 0.7% of ticks (hand blocks 0.0% / 0.9%).
+
+**Length:** 12.5 min wall clock (blocks 8.8, rests 3.3); within the 30-min planning target.
+
+**Calendar:** first session on 2026-12-06; started 48 h 21 min after S6 ended (2026-12-04 23:08:19), so the 2-h gap holds.
+
+**Blinding (amendment A1):** no block JSON has a `decoder` or `decoder_fingerprint` key. The code→condition identities are in the gitignored sidecar `decoder-identity-sealed.json`. Its sha256 matches session.json's `decoder_identity_sha256` (cf72a8fa…). The sidecar was hashed, not opened, and is not committed. The schedule was read by exact path (`schedule/schedule.json`) only.
+
+**Observations (information only; no criterion):** usability numbers come from the S5/S6 scratch script, changed to print session totals only (same inputs: trial spans, `tracked`, `clutched`, hand velocity, timing and guard counters; no acquisition times, cursor or decoded output). Run on S6, it reproduces S6's entry exactly.
+
+**After the session (Willa):** questionnaire not yet recorded: the request left the arm fatigue, eye strain and perceived lag fields as unfilled template placeholders ([0–10]), so no values are entered here. Notes: accidental Esc at the hand-position screen before the start; one camera-check failure at 23 fps.
+
+**Next:** S8, the last scheduled session (11 of 11).
