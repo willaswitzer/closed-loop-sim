@@ -1,0 +1,1905 @@
+{
+ "check": "J-S K1 diagnosis (descriptive; no new cell fit, no J-S outcome)",
+ "spec_sha256": "b7b9a8934158569f5b86e8b00e540199cc78ee919b48fbc9436d78f903be48c9",
+ "git_head": "da118add92341d4657e4ec1afd05b29cb5a779b5",
+ "git_dirty": [],
+ "expected_refits": 8,
+ "refits": 8,
+ "noise_threshold_max_rel_scale": 1e-09,
+ "blas": "Apple Accelerate (numpy and scipy build config)",
+ "classification": "b",
+ "largest_max_rel_scale_vs_stored": {
+  "max_rel_scale": 3.234777195753251e-14,
+  "where": "day 508 refit_single1 W"
+ },
+ "cells": [
+  {
+   "day": 0,
+   "structure": "S0",
+   "stored_fingerprint": "e0207512cab1c107",
+   "stored_gates_fingerprint_check": {
+    "single": true,
+    "default": true
+   },
+   "stored_gates_single_vs_default": {
+    "n_numbers": 255,
+    "max_abs": 0.0,
+    "changed_at_3_decimals": []
+   },
+   "refits": {
+    "refit_single1": {
+     "fingerprint": "5cef84c167205a3a",
+     "identical_to_stored": false,
+     "env": {
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1"
+     },
+     "threadpool_info": [
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 1,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/sklearn/.dylibs/libomp.dylib",
+       "version": null
+      },
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 1,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib",
+       "version": null
+      }
+     ],
+     "fit_seconds": 19.166405200958252,
+     "vs_stored_params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4650,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 743,
+       "n": 750,
+       "max_abs": 3.3861802251067274e-14,
+       "max_rel_scale": 1.4323628816066508e-14,
+       "max_rel_elem": 1.116235819195484e-11
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "vs_stored_meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "pos_tau6_L20"
+      ],
+      "selection_ll_abs": {
+       "pos_tau6_L20": 0.0
+      },
+      "k_ll_abs": {
+       "10": 2.7711166694643907e-13
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 2.501471252358556e-15
+     },
+     "vs_stored_gates_same_mode": {
+      "n_numbers": 255,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     },
+     "gates_pass": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": false,
+      "G5_decoder": true
+     },
+     "stored_gates_pass_same_mode": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": false,
+      "G5_decoder": true
+     },
+     "fit_poisson": [
+      {
+       "phi_sha": "8652f10c28d90ef5",
+       "y_sha": "3653805d000ce844",
+       "n_iter": 12,
+       "final_step_below_tol": true,
+       "instrumented_copy_identical": true,
+       "max_step_per_iter": [
+        2.9922737264652985,
+        0.7212985376486976,
+        0.7086737078889753,
+        0.4405075812240369,
+        0.5111359117756206,
+        0.490115942996028,
+        0.7219814944757698,
+        0.4661351731281623,
+        0.10201361524336693,
+        0.004346101173834886,
+        9.542502406386912e-06,
+        5.4557432580303325e-11
+       ]
+      }
+     ]
+    },
+    "refit_single2": {
+     "fingerprint": "5cef84c167205a3a",
+     "identical_to_stored": false,
+     "env": {
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1"
+     },
+     "threadpool_info": [
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 1,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/sklearn/.dylibs/libomp.dylib",
+       "version": null
+      },
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 1,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib",
+       "version": null
+      }
+     ],
+     "fit_seconds": 18.999393939971924,
+     "vs_stored_params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4650,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 743,
+       "n": 750,
+       "max_abs": 3.3861802251067274e-14,
+       "max_rel_scale": 1.4323628816066508e-14,
+       "max_rel_elem": 1.116235819195484e-11
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "vs_stored_meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "pos_tau6_L20"
+      ],
+      "selection_ll_abs": {
+       "pos_tau6_L20": 0.0
+      },
+      "k_ll_abs": {
+       "10": 2.7711166694643907e-13
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 2.501471252358556e-15
+     },
+     "vs_stored_gates_same_mode": {
+      "n_numbers": 255,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     },
+     "gates_pass": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": false,
+      "G5_decoder": true
+     },
+     "stored_gates_pass_same_mode": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": false,
+      "G5_decoder": true
+     },
+     "fit_poisson": [
+      {
+       "phi_sha": "8652f10c28d90ef5",
+       "y_sha": "3653805d000ce844",
+       "n_iter": 12,
+       "final_step_below_tol": true,
+       "instrumented_copy_identical": true,
+       "max_step_per_iter": [
+        2.9922737264652985,
+        0.7212985376486976,
+        0.7086737078889753,
+        0.4405075812240369,
+        0.5111359117756206,
+        0.490115942996028,
+        0.7219814944757698,
+        0.4661351731281623,
+        0.10201361524336693,
+        0.004346101173834886,
+        9.542502406386912e-06,
+        5.4557432580303325e-11
+       ]
+      }
+     ]
+    },
+    "refit_default1": {
+     "fingerprint": "5cef84c167205a3a",
+     "identical_to_stored": false,
+     "env": {
+      "OMP_NUM_THREADS": null,
+      "MKL_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null,
+      "VECLIB_MAXIMUM_THREADS": null
+     },
+     "threadpool_info": [
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 8,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/sklearn/.dylibs/libomp.dylib",
+       "version": null
+      },
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 4,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib",
+       "version": null
+      }
+     ],
+     "fit_seconds": 19.412652015686035,
+     "vs_stored_params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4650,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 743,
+       "n": 750,
+       "max_abs": 3.3861802251067274e-14,
+       "max_rel_scale": 1.4323628816066508e-14,
+       "max_rel_elem": 1.116235819195484e-11
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "vs_stored_meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "pos_tau6_L20"
+      ],
+      "selection_ll_abs": {
+       "pos_tau6_L20": 0.0
+      },
+      "k_ll_abs": {
+       "10": 2.7711166694643907e-13
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 2.501471252358556e-15
+     },
+     "vs_stored_gates_same_mode": {
+      "n_numbers": 255,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     },
+     "gates_pass": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": false,
+      "G5_decoder": true
+     },
+     "stored_gates_pass_same_mode": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": false,
+      "G5_decoder": true
+     },
+     "fit_poisson": [
+      {
+       "phi_sha": "8652f10c28d90ef5",
+       "y_sha": "3653805d000ce844",
+       "n_iter": 12,
+       "final_step_below_tol": true,
+       "instrumented_copy_identical": true,
+       "max_step_per_iter": [
+        2.9922737264652985,
+        0.7212985376486976,
+        0.7086737078889753,
+        0.4405075812240369,
+        0.5111359117756206,
+        0.490115942996028,
+        0.7219814944757698,
+        0.4661351731281623,
+        0.10201361524336693,
+        0.004346101173834886,
+        9.542502406386912e-06,
+        5.4557432580303325e-11
+       ]
+      }
+     ]
+    },
+    "refit_default2": {
+     "fingerprint": "5cef84c167205a3a",
+     "identical_to_stored": false,
+     "env": {
+      "OMP_NUM_THREADS": null,
+      "MKL_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null,
+      "VECLIB_MAXIMUM_THREADS": null
+     },
+     "threadpool_info": [
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 8,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/sklearn/.dylibs/libomp.dylib",
+       "version": null
+      },
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 4,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib",
+       "version": null
+      }
+     ],
+     "fit_seconds": 19.483779191970825,
+     "vs_stored_params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4650,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 743,
+       "n": 750,
+       "max_abs": 3.3861802251067274e-14,
+       "max_rel_scale": 1.4323628816066508e-14,
+       "max_rel_elem": 1.116235819195484e-11
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "vs_stored_meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "pos_tau6_L20"
+      ],
+      "selection_ll_abs": {
+       "pos_tau6_L20": 0.0
+      },
+      "k_ll_abs": {
+       "10": 2.7711166694643907e-13
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 2.501471252358556e-15
+     },
+     "vs_stored_gates_same_mode": {
+      "n_numbers": 255,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     },
+     "gates_pass": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": false,
+      "G5_decoder": true
+     },
+     "stored_gates_pass_same_mode": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": false,
+      "G5_decoder": true
+     },
+     "fit_poisson": [
+      {
+       "phi_sha": "8652f10c28d90ef5",
+       "y_sha": "3653805d000ce844",
+       "n_iter": 12,
+       "final_step_below_tol": true,
+       "instrumented_copy_identical": true,
+       "max_step_per_iter": [
+        2.9922737264652985,
+        0.7212985376486976,
+        0.7086737078889753,
+        0.4405075812240369,
+        0.5111359117756206,
+        0.490115942996028,
+        0.7219814944757698,
+        0.4661351731281623,
+        0.10201361524336693,
+        0.004346101173834886,
+        9.542502406386912e-06,
+        5.4557432580303325e-11
+       ]
+      }
+     ]
+    }
+   },
+   "pairwise": {
+    "refit_single1 vs refit_single2": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4650,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 750,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "pos_tau6_L20"
+      ],
+      "selection_ll_abs": {
+       "pos_tau6_L20": 0.0
+      },
+      "k_ll_abs": {
+       "10": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 255,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    },
+    "refit_single1 vs refit_default1": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4650,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 750,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "pos_tau6_L20"
+      ],
+      "selection_ll_abs": {
+       "pos_tau6_L20": 0.0
+      },
+      "k_ll_abs": {
+       "10": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 255,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    },
+    "refit_single1 vs refit_default2": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4650,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 750,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "pos_tau6_L20"
+      ],
+      "selection_ll_abs": {
+       "pos_tau6_L20": 0.0
+      },
+      "k_ll_abs": {
+       "10": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 255,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    },
+    "refit_single2 vs refit_default1": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4650,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 750,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "pos_tau6_L20"
+      ],
+      "selection_ll_abs": {
+       "pos_tau6_L20": 0.0
+      },
+      "k_ll_abs": {
+       "10": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 255,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    },
+    "refit_single2 vs refit_default2": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4650,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 750,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "pos_tau6_L20"
+      ],
+      "selection_ll_abs": {
+       "pos_tau6_L20": 0.0
+      },
+      "k_ll_abs": {
+       "10": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 255,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    },
+    "refit_default1 vs refit_default2": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4650,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 750,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "pos_tau6_L20"
+      ],
+      "selection_ll_abs": {
+       "pos_tau6_L20": 0.0
+      },
+      "k_ll_abs": {
+       "10": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 255,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    }
+   }
+  },
+  {
+   "day": 508,
+   "structure": "S508",
+   "stored_fingerprint": "4afd22c5f9e9a87d",
+   "stored_gates_fingerprint_check": {
+    "single": true,
+    "default": true
+   },
+   "stored_gates_single_vs_default": {
+    "n_numbers": 84,
+    "max_abs": 0.0,
+    "changed_at_3_decimals": []
+   },
+   "refits": {
+    "refit_single1": {
+     "fingerprint": "0a081a62909e51ae",
+     "identical_to_stored": false,
+     "env": {
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1"
+     },
+     "threadpool_info": [
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 1,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/sklearn/.dylibs/libomp.dylib",
+       "version": null
+      },
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 1,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib",
+       "version": null
+      }
+     ],
+     "fit_seconds": 11.174580812454224,
+     "vs_stored_params": {
+      "b": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 8,
+       "n": 75,
+       "max_abs": 4.440892098500626e-16,
+       "max_rel_scale": 3.214424888510957e-17,
+       "max_rel_elem": 2.3295268115913035e-16
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 1207,
+       "n": 4800,
+       "max_abs": 1.0363931934875836e-13,
+       "max_rel_scale": 3.234777195753251e-14,
+       "max_rel_elem": 1.3403492292088866e-11
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 76,
+       "n": 300,
+       "max_abs": 4.107825191113079e-15,
+       "max_rel_scale": 6.842247514755874e-15,
+       "max_rel_elem": 6.815439348110855e-14
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "vs_stored_meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "acc+pos_tau4_L20"
+      ],
+      "selection_ll_abs": {
+       "acc+pos_tau4_L20": 7.275957614183426e-12
+      },
+      "k_ll_abs": {
+       "4": 1.3322676295501878e-15
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 3.552713678800501e-15
+     },
+     "vs_stored_gates_same_mode": {
+      "n_numbers": 84,
+      "max_abs": 8.659739592076221e-15,
+      "changed_at_3_decimals": []
+     },
+     "gates_pass": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": true,
+      "G5_decoder": false
+     },
+     "stored_gates_pass_same_mode": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": true,
+      "G5_decoder": false
+     },
+     "fit_poisson": [
+      {
+       "phi_sha": "b8338457c91c4cdc",
+       "y_sha": "4c05b6e3c1ac99dd",
+       "n_iter": 16,
+       "final_step_below_tol": true,
+       "instrumented_copy_identical": true,
+       "max_step_per_iter": [
+        4.975910401182872,
+        0.9359904984566964,
+        0.9386855024405403,
+        1.2011742697190426,
+        0.84026549412551,
+        0.9192247994008644,
+        1.3284117757636795,
+        0.9766234914472343,
+        1.3360208603874268,
+        1.2372295419229005,
+        1.443485132789616,
+        0.6048988396083814,
+        0.08940701788868191,
+        0.0023754859356621607,
+        1.6636153509528558e-06,
+        7.324220884827454e-13
+       ]
+      }
+     ]
+    },
+    "refit_single2": {
+     "fingerprint": "0a081a62909e51ae",
+     "identical_to_stored": false,
+     "env": {
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1"
+     },
+     "threadpool_info": [
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 1,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/sklearn/.dylibs/libomp.dylib",
+       "version": null
+      },
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 1,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib",
+       "version": null
+      }
+     ],
+     "fit_seconds": 10.665831089019775,
+     "vs_stored_params": {
+      "b": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 8,
+       "n": 75,
+       "max_abs": 4.440892098500626e-16,
+       "max_rel_scale": 3.214424888510957e-17,
+       "max_rel_elem": 2.3295268115913035e-16
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 1207,
+       "n": 4800,
+       "max_abs": 1.0363931934875836e-13,
+       "max_rel_scale": 3.234777195753251e-14,
+       "max_rel_elem": 1.3403492292088866e-11
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 76,
+       "n": 300,
+       "max_abs": 4.107825191113079e-15,
+       "max_rel_scale": 6.842247514755874e-15,
+       "max_rel_elem": 6.815439348110855e-14
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "vs_stored_meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "acc+pos_tau4_L20"
+      ],
+      "selection_ll_abs": {
+       "acc+pos_tau4_L20": 7.275957614183426e-12
+      },
+      "k_ll_abs": {
+       "4": 1.3322676295501878e-15
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 3.552713678800501e-15
+     },
+     "vs_stored_gates_same_mode": {
+      "n_numbers": 84,
+      "max_abs": 8.659739592076221e-15,
+      "changed_at_3_decimals": []
+     },
+     "gates_pass": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": true,
+      "G5_decoder": false
+     },
+     "stored_gates_pass_same_mode": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": true,
+      "G5_decoder": false
+     },
+     "fit_poisson": [
+      {
+       "phi_sha": "b8338457c91c4cdc",
+       "y_sha": "4c05b6e3c1ac99dd",
+       "n_iter": 16,
+       "final_step_below_tol": true,
+       "instrumented_copy_identical": true,
+       "max_step_per_iter": [
+        4.975910401182872,
+        0.9359904984566964,
+        0.9386855024405403,
+        1.2011742697190426,
+        0.84026549412551,
+        0.9192247994008644,
+        1.3284117757636795,
+        0.9766234914472343,
+        1.3360208603874268,
+        1.2372295419229005,
+        1.443485132789616,
+        0.6048988396083814,
+        0.08940701788868191,
+        0.0023754859356621607,
+        1.6636153509528558e-06,
+        7.324220884827454e-13
+       ]
+      }
+     ]
+    },
+    "refit_default1": {
+     "fingerprint": "0a081a62909e51ae",
+     "identical_to_stored": false,
+     "env": {
+      "OMP_NUM_THREADS": null,
+      "MKL_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null,
+      "VECLIB_MAXIMUM_THREADS": null
+     },
+     "threadpool_info": [
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 8,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/sklearn/.dylibs/libomp.dylib",
+       "version": null
+      },
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 4,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib",
+       "version": null
+      }
+     ],
+     "fit_seconds": 10.800067663192749,
+     "vs_stored_params": {
+      "b": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 8,
+       "n": 75,
+       "max_abs": 4.440892098500626e-16,
+       "max_rel_scale": 3.214424888510957e-17,
+       "max_rel_elem": 2.3295268115913035e-16
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 1207,
+       "n": 4800,
+       "max_abs": 1.0363931934875836e-13,
+       "max_rel_scale": 3.234777195753251e-14,
+       "max_rel_elem": 1.3403492292088866e-11
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 76,
+       "n": 300,
+       "max_abs": 4.107825191113079e-15,
+       "max_rel_scale": 6.842247514755874e-15,
+       "max_rel_elem": 6.815439348110855e-14
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "vs_stored_meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "acc+pos_tau4_L20"
+      ],
+      "selection_ll_abs": {
+       "acc+pos_tau4_L20": 7.275957614183426e-12
+      },
+      "k_ll_abs": {
+       "4": 1.3322676295501878e-15
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 3.552713678800501e-15
+     },
+     "vs_stored_gates_same_mode": {
+      "n_numbers": 84,
+      "max_abs": 8.659739592076221e-15,
+      "changed_at_3_decimals": []
+     },
+     "gates_pass": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": true,
+      "G5_decoder": false
+     },
+     "stored_gates_pass_same_mode": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": true,
+      "G5_decoder": false
+     },
+     "fit_poisson": [
+      {
+       "phi_sha": "b8338457c91c4cdc",
+       "y_sha": "4c05b6e3c1ac99dd",
+       "n_iter": 16,
+       "final_step_below_tol": true,
+       "instrumented_copy_identical": true,
+       "max_step_per_iter": [
+        4.975910401182872,
+        0.9359904984566964,
+        0.9386855024405403,
+        1.2011742697190426,
+        0.84026549412551,
+        0.9192247994008644,
+        1.3284117757636795,
+        0.9766234914472343,
+        1.3360208603874268,
+        1.2372295419229005,
+        1.443485132789616,
+        0.6048988396083814,
+        0.08940701788868191,
+        0.0023754859356621607,
+        1.6636153509528558e-06,
+        7.324220884827454e-13
+       ]
+      }
+     ]
+    },
+    "refit_default2": {
+     "fingerprint": "0a081a62909e51ae",
+     "identical_to_stored": false,
+     "env": {
+      "OMP_NUM_THREADS": null,
+      "MKL_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null,
+      "VECLIB_MAXIMUM_THREADS": null
+     },
+     "threadpool_info": [
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 8,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/sklearn/.dylibs/libomp.dylib",
+       "version": null
+      },
+      {
+       "user_api": "openmp",
+       "internal_api": "openmp",
+       "num_threads": 4,
+       "prefix": "libomp",
+       "filepath": "/Users/willaswitzer/closed-loop-sim/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib",
+       "version": null
+      }
+     ],
+     "fit_seconds": 10.696585893630981,
+     "vs_stored_params": {
+      "b": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 8,
+       "n": 75,
+       "max_abs": 4.440892098500626e-16,
+       "max_rel_scale": 3.214424888510957e-17,
+       "max_rel_elem": 2.3295268115913035e-16
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 1207,
+       "n": 4800,
+       "max_abs": 1.0363931934875836e-13,
+       "max_rel_scale": 3.234777195753251e-14,
+       "max_rel_elem": 1.3403492292088866e-11
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": false,
+       "n_differing": 76,
+       "n": 300,
+       "max_abs": 4.107825191113079e-15,
+       "max_rel_scale": 6.842247514755874e-15,
+       "max_rel_elem": 6.815439348110855e-14
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "vs_stored_meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "acc+pos_tau4_L20"
+      ],
+      "selection_ll_abs": {
+       "acc+pos_tau4_L20": 7.275957614183426e-12
+      },
+      "k_ll_abs": {
+       "4": 1.3322676295501878e-15
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 3.552713678800501e-15
+     },
+     "vs_stored_gates_same_mode": {
+      "n_numbers": 84,
+      "max_abs": 8.659739592076221e-15,
+      "changed_at_3_decimals": []
+     },
+     "gates_pass": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": true,
+      "G5_decoder": false
+     },
+     "stored_gates_pass_same_mode": {
+      "G1_psth": false,
+      "G2_pseudo_r2": true,
+      "G3_mean_rate": true,
+      "G4_shared_noise": true,
+      "G5_decoder": false
+     },
+     "fit_poisson": [
+      {
+       "phi_sha": "b8338457c91c4cdc",
+       "y_sha": "4c05b6e3c1ac99dd",
+       "n_iter": 16,
+       "final_step_below_tol": true,
+       "instrumented_copy_identical": true,
+       "max_step_per_iter": [
+        4.975910401182872,
+        0.9359904984566964,
+        0.9386855024405403,
+        1.2011742697190426,
+        0.84026549412551,
+        0.9192247994008644,
+        1.3284117757636795,
+        0.9766234914472343,
+        1.3360208603874268,
+        1.2372295419229005,
+        1.443485132789616,
+        0.6048988396083814,
+        0.08940701788868191,
+        0.0023754859356621607,
+        1.6636153509528558e-06,
+        7.324220884827454e-13
+       ]
+      }
+     ]
+    }
+   },
+   "pairwise": {
+    "refit_single1 vs refit_single2": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4800,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 300,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "acc+pos_tau4_L20"
+      ],
+      "selection_ll_abs": {
+       "acc+pos_tau4_L20": 0.0
+      },
+      "k_ll_abs": {
+       "4": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 84,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    },
+    "refit_single1 vs refit_default1": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4800,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 300,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "acc+pos_tau4_L20"
+      ],
+      "selection_ll_abs": {
+       "acc+pos_tau4_L20": 0.0
+      },
+      "k_ll_abs": {
+       "4": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 84,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    },
+    "refit_single1 vs refit_default2": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4800,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 300,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "acc+pos_tau4_L20"
+      ],
+      "selection_ll_abs": {
+       "acc+pos_tau4_L20": 0.0
+      },
+      "k_ll_abs": {
+       "4": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 84,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    },
+    "refit_single2 vs refit_default1": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4800,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 300,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "acc+pos_tau4_L20"
+      ],
+      "selection_ll_abs": {
+       "acc+pos_tau4_L20": 0.0
+      },
+      "k_ll_abs": {
+       "4": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 84,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    },
+    "refit_single2 vs refit_default2": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4800,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 300,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "acc+pos_tau4_L20"
+      ],
+      "selection_ll_abs": {
+       "acc+pos_tau4_L20": 0.0
+      },
+      "k_ll_abs": {
+       "4": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 84,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    },
+    "refit_default1 vs refit_default2": {
+     "fingerprints_equal": true,
+     "params": {
+      "b": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 75,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "W": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 4800,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "A": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 300,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "rho": {
+       "shape_equal": true,
+       "identical": true,
+       "n_differing": 0,
+       "n": 1,
+       "max_abs": 0.0,
+       "max_rel_scale": 0.0,
+       "max_rel_elem": 0.0
+      },
+      "silent_identical": true,
+      "structure_identical": true
+     },
+     "meta": {
+      "rho_abs": 0.0,
+      "selection_ll_common_keys": [
+       "acc+pos_tau4_L20"
+      ],
+      "selection_ll_abs": {
+       "acc+pos_tau4_L20": 0.0
+      },
+      "k_ll_abs": {
+       "4": 0.0
+      },
+      "bisection_points_equal": true,
+      "bisection_chosen_equal": true,
+      "bisection_f_max_abs": 0.0
+     },
+     "fit_poisson_inputs_equal": [
+      true
+     ],
+     "fit_poisson_steps_equal": [
+      true
+     ],
+     "gates": {
+      "n_numbers": 84,
+      "max_abs": 0.0,
+      "changed_at_3_decimals": []
+     }
+    }
+   }
+  }
+ ]
+}
