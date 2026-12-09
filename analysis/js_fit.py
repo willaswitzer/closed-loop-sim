@@ -85,9 +85,8 @@ def main():
         r = json.loads((config.ROOT / "checks" / name).read_text())
         if not r["pass"]:
             raise SystemExit(f"{name} did not pass; J-S stops")
-    S = js.structures()
-    js.JS_DIR.mkdir(parents=True, exist_ok=True)
     cells = []
+    to_save = []          # saved only after every fit has run: a file written earlier would dirty the tree for the next worker
     for day, sname in js.CELLS:
         row = {"day": day, "structure": sname, "existing": (day, sname) in js.EXISTING}
         if row["existing"]:
@@ -116,7 +115,7 @@ def main():
             row["converged"] = bool(row["fit_returned"] and row["converged_2_3"])
             if not row["existing"]:
                 if row["converged"]:
-                    m.save(js.model_path(day, sname))
+                    to_save.append((m, day, sname))
                     row["saved"] = str(js.model_path(day, sname).relative_to(config.ROOT))
                 else:
                     row["status"] = "not fit (did not converge)"
@@ -130,6 +129,9 @@ def main():
            "expected_cells": 4, "cells": cells}
     if len(cells) != 4:
         sys.exit("expected 4 cells")
+    js.JS_DIR.mkdir(parents=True, exist_ok=True)
+    for m, day, sname in to_save:
+        m.save(js.model_path(day, sname))
     OUT.write_text(json.dumps(res, indent=1) + "\n")
     print(f"saved {OUT.relative_to(config.ROOT)}")
 
