@@ -1,0 +1,43 @@
+{
+ "check": "J-S K1 fixed-structure reproduction",
+ "spec_sha256": "b7b9a8934158569f5b86e8b00e540199cc78ee919b48fbc9436d78f903be48c9",
+ "git_head": "1bcf080a40a1f633f80f224f0119e5ae4f7734f0",
+ "git_dirty": [],
+ "expected": 2,
+ "checked": 2,
+ "identical": 0,
+ "pass": false,
+ "cells": [
+  {
+   "day": 0,
+   "structure": "S0",
+   "structure_values": {
+    "terms": [
+     "pos"
+    ],
+    "tau": 6,
+    "L": 20,
+    "k": 10
+   },
+   "expected_fingerprint": "e0207512cab1c107",
+   "refit_fingerprint": "5cef84c167205a3a",
+   "identical": false
+  },
+  {
+   "day": 508,
+   "structure": "S508",
+   "structure_values": {
+    "terms": [
+     "acc",
+     "pos"
+    ],
+    "tau": 4,
+    "L": 20,
+    "k": 4
+   },
+   "expected_fingerprint": "4afd22c5f9e9a87d",
+   "refit_fingerprint": "0a081a62909e51ae",
+   "identical": false
+  }
+ ]
+}
