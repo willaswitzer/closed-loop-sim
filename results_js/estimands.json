@@ -1,0 +1,1941 @@
+{
+ "experiment": "J-S (offline; SIMULATED neural activity; estimation only, no verdict; does not re-decide or re-estimate H11a)",
+ "spec_sha256": "56cb8d3bd0288492f2d052623a9b366918b48a8bc6e6afffd56c172eadc8ac1f",
+ "git_head": "b57e7183cf0623211800ef617ef73e0c4b742596",
+ "git_dirty": [],
+ "cells_fit": [
+  [
+   0,
+   "S0"
+  ],
+  [
+   0,
+   "S508"
+  ],
+  [
+   508,
+   "S0"
+  ],
+  [
+   508,
+   "S508"
+  ]
+ ],
+ "fixed_decoder_fingerprint": "a26e85a18b2191db",
+ "scored_blocks": [
+  "S2",
+  "S3",
+  "S4",
+  "S5",
+  "S6",
+  "S7",
+  "S8"
+ ],
+ "held_out_trials_per_block": [
+  16,
+  17,
+  16,
+  16,
+  15,
+  16,
+  15
+ ],
+ "repeats_used": 80,
+ "mc_history": [
+  {
+   "R": 20,
+   "all_mc_negligible": false,
+   "failing": [
+    "fixed / r2: cell day 0 S0",
+    "fixed / r2: cell day 0 S508",
+    "fixed / r2: cell day 508 S0",
+    "fixed / r2: cell day 508 S508",
+    "fixed / r2: recording effect at S0: M(508,S0) - M(0,S0)",
+    "fixed / r2: recording effect at S508: M(508,S508) - M(0,S508)",
+    "fixed / r2: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "fixed / r2: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "fixed / r2: interaction",
+    "fixed / r2: total change: M(508,S508) - M(0,S0)",
+    "fixed / r2: structure share (average of the two orderings)",
+    "fixed / r2: structure share, structure first",
+    "fixed / r2: structure share, day first",
+    "fixed / log_error: recording effect at S0: M(508,S0) - M(0,S0)",
+    "fixed / log_error: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "fixed / log_error: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "fixed / log_error: interaction",
+    "fixed / log_error: total change: M(508,S508) - M(0,S0)",
+    "fixed / log_error: structure share (average of the two orderings)",
+    "fixed / log_error: structure share, structure first",
+    "fixed / log_error: structure share, day first",
+    "adaptive / r2: cell day 0 S0",
+    "adaptive / r2: cell day 0 S508",
+    "adaptive / r2: cell day 508 S0",
+    "adaptive / r2: cell day 508 S508",
+    "adaptive / r2: recording effect at S0: M(508,S0) - M(0,S0)",
+    "adaptive / r2: recording effect at S508: M(508,S508) - M(0,S508)",
+    "adaptive / r2: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "adaptive / r2: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "adaptive / r2: interaction",
+    "adaptive / r2: total change: M(508,S508) - M(0,S0)",
+    "adaptive / r2: structure share (average of the two orderings)",
+    "adaptive / r2: structure share, structure first",
+    "adaptive / r2: structure share, day first",
+    "adaptive / log_error: cell day 508 S0",
+    "adaptive / log_error: cell day 508 S508",
+    "adaptive / log_error: recording effect at S0: M(508,S0) - M(0,S0)",
+    "adaptive / log_error: recording effect at S508: M(508,S508) - M(0,S508)",
+    "adaptive / log_error: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "adaptive / log_error: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "adaptive / log_error: interaction",
+    "adaptive / log_error: total change: M(508,S508) - M(0,S0)",
+    "adaptive / log_error: structure share (average of the two orderings)",
+    "adaptive / log_error: structure share, structure first",
+    "adaptive / log_error: structure share, day first"
+   ]
+  },
+  {
+   "R": 40,
+   "all_mc_negligible": false,
+   "failing": [
+    "fixed / r2: cell day 0 S0",
+    "fixed / r2: cell day 0 S508",
+    "fixed / r2: cell day 508 S0",
+    "fixed / r2: cell day 508 S508",
+    "fixed / r2: recording effect at S0: M(508,S0) - M(0,S0)",
+    "fixed / r2: recording effect at S508: M(508,S508) - M(0,S508)",
+    "fixed / r2: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "fixed / r2: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "fixed / r2: interaction",
+    "fixed / r2: total change: M(508,S508) - M(0,S0)",
+    "fixed / r2: structure share (average of the two orderings)",
+    "fixed / r2: structure share, structure first",
+    "fixed / r2: structure share, day first",
+    "fixed / log_error: recording effect at S0: M(508,S0) - M(0,S0)",
+    "fixed / log_error: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "fixed / log_error: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "fixed / log_error: interaction",
+    "fixed / log_error: structure share (average of the two orderings)",
+    "fixed / log_error: structure share, structure first",
+    "fixed / log_error: structure share, day first",
+    "adaptive / r2: cell day 0 S0",
+    "adaptive / r2: cell day 508 S0",
+    "adaptive / r2: cell day 508 S508",
+    "adaptive / r2: recording effect at S0: M(508,S0) - M(0,S0)",
+    "adaptive / r2: recording effect at S508: M(508,S508) - M(0,S508)",
+    "adaptive / r2: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "adaptive / r2: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "adaptive / r2: interaction",
+    "adaptive / r2: total change: M(508,S508) - M(0,S0)",
+    "adaptive / r2: structure share (average of the two orderings)",
+    "adaptive / r2: structure share, structure first",
+    "adaptive / r2: structure share, day first",
+    "adaptive / log_error: cell day 508 S0",
+    "adaptive / log_error: recording effect at S0: M(508,S0) - M(0,S0)",
+    "adaptive / log_error: recording effect at S508: M(508,S508) - M(0,S508)",
+    "adaptive / log_error: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "adaptive / log_error: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "adaptive / log_error: interaction",
+    "adaptive / log_error: total change: M(508,S508) - M(0,S0)",
+    "adaptive / log_error: structure share (average of the two orderings)",
+    "adaptive / log_error: structure share, structure first",
+    "adaptive / log_error: structure share, day first"
+   ]
+  },
+  {
+   "R": 80,
+   "all_mc_negligible": false,
+   "failing": [
+    "fixed / r2: cell day 0 S0",
+    "fixed / r2: cell day 508 S0",
+    "fixed / r2: recording effect at S0: M(508,S0) - M(0,S0)",
+    "fixed / r2: recording effect at S508: M(508,S508) - M(0,S508)",
+    "fixed / r2: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "fixed / r2: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "fixed / r2: interaction",
+    "fixed / r2: total change: M(508,S508) - M(0,S0)",
+    "fixed / r2: structure share (average of the two orderings)",
+    "fixed / r2: structure share, structure first",
+    "fixed / r2: structure share, day first",
+    "fixed / log_error: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "fixed / log_error: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "fixed / log_error: interaction",
+    "fixed / log_error: structure share (average of the two orderings)",
+    "fixed / log_error: structure share, structure first",
+    "fixed / log_error: structure share, day first",
+    "adaptive / r2: cell day 0 S0",
+    "adaptive / r2: cell day 508 S0",
+    "adaptive / r2: cell day 508 S508",
+    "adaptive / r2: recording effect at S0: M(508,S0) - M(0,S0)",
+    "adaptive / r2: recording effect at S508: M(508,S508) - M(0,S508)",
+    "adaptive / r2: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "adaptive / r2: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "adaptive / r2: interaction",
+    "adaptive / r2: total change: M(508,S508) - M(0,S0)",
+    "adaptive / r2: structure share (average of the two orderings)",
+    "adaptive / r2: structure share, structure first",
+    "adaptive / r2: structure share, day first",
+    "adaptive / log_error: recording effect at S0: M(508,S0) - M(0,S0)",
+    "adaptive / log_error: recording effect at S508: M(508,S508) - M(0,S508)",
+    "adaptive / log_error: structure effect at day 0: M(0,S508) - M(0,S0)",
+    "adaptive / log_error: structure effect at day 508: M(508,S508) - M(508,S0)",
+    "adaptive / log_error: interaction",
+    "adaptive / log_error: total change: M(508,S508) - M(0,S0)",
+    "adaptive / log_error: structure share (average of the two orderings)",
+    "adaptive / log_error: structure share, structure first",
+    "adaptive / log_error: structure share, day first"
+   ]
+  }
+ ],
+ "n_boot": 10000,
+ "run_len": 4,
+ "boot_seed": 20261209,
+ "primary_metric": "r2",
+ "results": {
+  "fixed / r2": {
+   "cell day 0 S0": {
+    "estimate": 0.31788259665009866,
+    "ci95": [
+     0.3035419233546876,
+     0.3297681409963246
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0017065477750056713,
+    "ci_half_width": 0.013113108820818509,
+    "mc_negligible": false
+   },
+   "cell day 0 S508": {
+    "estimate": 0.4164452435439367,
+    "ci95": [
+     0.40042513075391317,
+     0.4310724058591333
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0013225256567066734,
+    "ci_half_width": 0.01532363755261007,
+    "mc_negligible": true
+   },
+   "cell day 508 S0": {
+    "estimate": -0.07886797870679045,
+    "ci95": [
+     -0.09619066670490366,
+     -0.061966233735848995
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.002548146177147141,
+    "ci_half_width": 0.01711221648452733,
+    "mc_negligible": false
+   },
+   "cell day 508 S508": {
+    "estimate": -0.03505362567030903,
+    "ci95": [
+     -0.05431488758548637,
+     -0.015972864521616285
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0019142357276407506,
+    "ci_half_width": 0.01917101153193504,
+    "mc_negligible": true
+   },
+   "recording effect at S0: M(508,S0) - M(0,S0)": {
+    "estimate": -0.3967505753568891,
+    "ci95": [
+     -0.41617204061095336,
+     -0.37749592765592593
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0030962992026491638,
+    "ci_half_width": 0.019338056477513715,
+    "mc_negligible": false
+   },
+   "recording effect at S508: M(508,S508) - M(0,S508)": {
+    "estimate": -0.4514988692142457,
+    "ci95": [
+     -0.4721501087009148,
+     -0.43189128460041365
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.002096207618409131,
+    "ci_half_width": 0.020129412050250567,
+    "mc_negligible": false
+   },
+   "structure effect at day 0: M(0,S508) - M(0,S0)": {
+    "estimate": 0.09856264689383804,
+    "ci95": [
+     0.09283522934581308,
+     0.104600204554197
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0022500884937785358,
+    "ci_half_width": 0.005882487604191959,
+    "mc_negligible": false
+   },
+   "structure effect at day 508: M(508,S508) - M(508,S0)": {
+    "estimate": 0.04381435303648142,
+    "ci95": [
+     0.038084173148489754,
+     0.050153125728154155
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.003022461407110338,
+    "ci_half_width": 0.0060344762898322,
+    "mc_negligible": false
+   },
+   "interaction": {
+    "estimate": -0.05474829385735658,
+    "ci95": [
+     -0.06195416262681151,
+     -0.047908282840503
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.003712142864885452,
+    "ci_half_width": 0.007022939893154258,
+    "mc_negligible": false
+   },
+   "total change: M(508,S508) - M(0,S0)": {
+    "estimate": -0.35293622232040767,
+    "ci95": [
+     -0.3732277693942664,
+     -0.3327687637509458
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0026318017922416655,
+    "ci_half_width": 0.020229502821660306,
+    "mc_negligible": false
+   },
+   "structure share (average of the two orderings)": {
+    "estimate": -0.20170358116581288,
+    "ci95": [
+     -0.22386290725883848,
+     -0.18308255622948702
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.006677740387090756,
+    "ci_half_width": 0.02039017551467573,
+    "mc_negligible": false
+   },
+   "structure share, structure first": {
+    "estimate": -0.2792647528378639,
+    "ci95": [
+     -0.30641414920958976,
+     -0.25586512469893746
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.007976619067740087,
+    "ci_half_width": 0.025274512255326148,
+    "mc_negligible": false
+   },
+   "structure share, day first": {
+    "estimate": -0.12414240949376186,
+    "ci95": [
+     -0.14605686097189294,
+     -0.10523119992903145
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.009064046990049465,
+    "ci_half_width": 0.020412830521430746,
+    "mc_negligible": false
+   }
+  },
+  "fixed / log_error": {
+   "cell day 0 S0": {
+    "estimate": 1.9485320330725382,
+    "ci95": [
+     1.9167262561140983,
+     1.9783779164078974
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.001362656636070605,
+    "ci_half_width": 0.030825830146899547,
+    "mc_negligible": true
+   },
+   "cell day 0 S508": {
+    "estimate": 1.8670348275966102,
+    "ci95": [
+     1.8320517356896244,
+     1.900300176022101
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0012655528156997999,
+    "ci_half_width": 0.034124220166238284,
+    "mc_negligible": true
+   },
+   "cell day 508 S0": {
+    "estimate": 2.192336929041473,
+    "ci95": [
+     2.164988471231922,
+     2.217907163580843
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.001164653654089841,
+    "ci_half_width": 0.02645934617446044,
+    "mc_negligible": true
+   },
+   "cell day 508 S508": {
+    "estimate": 2.170553634969321,
+    "ci95": [
+     2.1419023493488965,
+     2.1973348654255282
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0009345168940845568,
+    "ci_half_width": 0.0277162580383159,
+    "mc_negligible": true
+   },
+   "recording effect at S0: M(508,S0) - M(0,S0)": {
+    "estimate": 0.24380489596893495,
+    "ci95": [
+     0.22459391321952626,
+     0.2639078082517711
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.001794917320034055,
+    "ci_half_width": 0.01965694751612243,
+    "mc_negligible": true
+   },
+   "recording effect at S508: M(508,S508) - M(0,S508)": {
+    "estimate": 0.30351880737271086,
+    "ci95": [
+     0.28112794883360215,
+     0.3268743706132094
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0014326497223678307,
+    "ci_half_width": 0.022873210889803625,
+    "mc_negligible": true
+   },
+   "structure effect at day 0: M(0,S508) - M(0,S0)": {
+    "estimate": -0.08149720547592798,
+    "ci95": [
+     -0.0866033711158566,
+     -0.07641421557446132
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0019366447374079216,
+    "ci_half_width": 0.0050945777706976406,
+    "mc_negligible": false
+   },
+   "structure effect at day 508: M(508,S508) - M(508,S0)": {
+    "estimate": -0.02178329407215207,
+    "ci95": [
+     -0.024590446157024593,
+     -0.019074207399952837
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0013569778013334528,
+    "ci_half_width": 0.002758119378535878,
+    "mc_negligible": false
+   },
+   "interaction": {
+    "estimate": 0.05971391140377591,
+    "ci95": [
+     0.05444570379564548,
+     0.06498955675654174
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0023486200282810035,
+    "ci_half_width": 0.005271926480448129,
+    "mc_negligible": false
+   },
+   "total change: M(508,S508) - M(0,S0)": {
+    "estimate": 0.22202160189678288,
+    "ci95": [
+     0.20200637309000316,
+     0.24263171818681775
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0016825943535893843,
+    "ci_half_width": 0.020312672548407296,
+    "mc_negligible": true
+   },
+   "structure share (average of the two orderings)": {
+    "estimate": -0.23259110524771104,
+    "ci95": [
+     -0.2572484772380285,
+     -0.20996954724556902
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.006882622423994228,
+    "ci_half_width": 0.02363946499622975,
+    "mc_negligible": false
+   },
+   "structure share, structure first": {
+    "estimate": -0.3670688112313313,
+    "ci95": [
+     -0.400425281948609,
+     -0.3358767093872389
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.011008952323578774,
+    "ci_half_width": 0.032274286280685044,
+    "mc_negligible": false
+   },
+   "structure share, day first": {
+    "estimate": -0.09811339926409077,
+    "ci95": [
+     -0.11722664923524197,
+     -0.08180259032074683
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0064541882799968794,
+    "ci_half_width": 0.01771202945724757,
+    "mc_negligible": false
+   }
+  },
+  "adaptive / r2": {
+   "cell day 0 S0": {
+    "estimate": 0.3305759777112801,
+    "ci95": [
+     0.3128041001438723,
+     0.3458815718837834
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0018082269408553823,
+    "ci_half_width": 0.01653873586995555,
+    "mc_negligible": false
+   },
+   "cell day 0 S508": {
+    "estimate": 0.41974093426544695,
+    "ci95": [
+     0.39965261773867733,
+     0.43773940601884426
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.001296611221189982,
+    "ci_half_width": 0.019043394140083464,
+    "mc_negligible": true
+   },
+   "cell day 508 S0": {
+    "estimate": -0.13422556980477968,
+    "ci95": [
+     -0.16947329560275062,
+     -0.10528315033995633
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.005640553388892536,
+    "ci_half_width": 0.032095072631397145,
+    "mc_negligible": false
+   },
+   "cell day 508 S508": {
+    "estimate": -0.05022003194878712,
+    "ci95": [
+     -0.08680776967329587,
+     -0.01957604948124523
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.004840837249901706,
+    "ci_half_width": 0.033615860096025324,
+    "mc_negligible": false
+   },
+   "recording effect at S0: M(508,S0) - M(0,S0)": {
+    "estimate": -0.4648015475160598,
+    "ci95": [
+     -0.48904337030041617,
+     -0.4445979864390328
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.006036971224180058,
+    "ci_half_width": 0.02222269193069168,
+    "mc_negligible": false
+   },
+   "recording effect at S508: M(508,S508) - M(0,S508)": {
+    "estimate": -0.46996096621423405,
+    "ci95": [
+     -0.4944661700969127,
+     -0.44899746263432067
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.004872120292671139,
+    "ci_half_width": 0.02273435373129601,
+    "mc_negligible": false
+   },
+   "structure effect at day 0: M(0,S508) - M(0,S0)": {
+    "estimate": 0.08916495655416684,
+    "ci95": [
+     0.0828923550925277,
+     0.09632491006338734
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0022621674572123524,
+    "ci_half_width": 0.006716277485429821,
+    "mc_negligible": false
+   },
+   "structure effect at day 508: M(508,S508) - M(508,S0)": {
+    "estimate": 0.08400553785599256,
+    "ci95": [
+     0.07198489389639168,
+     0.09664099832011794
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.00789104627281142,
+    "ci_half_width": 0.01232805221186313,
+    "mc_negligible": false
+   },
+   "interaction": {
+    "estimate": -0.005159418698174267,
+    "ci95": [
+     -0.018956402838837844,
+     0.008952042767272104
+    ],
+    "resolved_from_0": false,
+    "mc_se": 0.007983593968250362,
+    "ci_half_width": 0.013954222803054974,
+    "mc_negligible": false
+   },
+   "total change: M(508,S508) - M(0,S0)": {
+    "estimate": -0.3807960096600672,
+    "ci95": [
+     -0.40688318524685724,
+     -0.3589649807245088
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.005397340980840264,
+    "ci_half_width": 0.02395910226117423,
+    "mc_negligible": false
+   },
+   "structure share (average of the two orderings)": {
+    "estimate": -0.22737960747638478,
+    "ci95": [
+     -0.25745445451639876,
+     -0.20030728972222778
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.014134335916492836,
+    "ci_half_width": 0.02857358239708549,
+    "mc_negligible": false
+   },
+   "structure share, structure first": {
+    "estimate": -0.2341541252855131,
+    "ci95": [
+     -0.262263973126007,
+     -0.2088866105971733
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.008139811959561784,
+    "ci_half_width": 0.026688681264416855,
+    "mc_negligible": false
+   },
+   "structure share, day first": {
+    "estimate": -0.2206050896672564,
+    "ci95": [
+     -0.26199309008998445,
+     -0.18249898471584497
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.02370541989360345,
+    "ci_half_width": 0.03974705268706974,
+    "mc_negligible": false
+   }
+  },
+  "adaptive / log_error": {
+   "cell day 0 S0": {
+    "estimate": 1.941270261262551,
+    "ci95": [
+     1.90764550136433,
+     1.9728413197932366
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0014272324483694248,
+    "ci_half_width": 0.03259790921445327,
+    "mc_negligible": true
+   },
+   "cell day 0 S508": {
+    "estimate": 1.8672930831445995,
+    "ci95": [
+     1.830702512779489,
+     1.902625464891984
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0011765152375041454,
+    "ci_half_width": 0.035961476056247554,
+    "mc_negligible": true
+   },
+   "cell day 508 S0": {
+    "estimate": 2.196700398379087,
+    "ci95": [
+     2.1694279423587592,
+     2.2231114468851425
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.001978635358173616,
+    "ci_half_width": 0.02684175226319163,
+    "mc_negligible": true
+   },
+   "cell day 508 S508": {
+    "estimate": 2.1568009825184964,
+    "ci95": [
+     2.128958129737305,
+     2.1832723863382926
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0019660351787059256,
+    "ci_half_width": 0.027157128300493882,
+    "mc_negligible": true
+   },
+   "recording effect at S0: M(508,S0) - M(0,S0)": {
+    "estimate": 0.25543013711653595,
+    "ci95": [
+     0.24366908292451675,
+     0.26770308231414586
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0023915570180041952,
+    "ci_half_width": 0.012016999694814554,
+    "mc_negligible": false
+   },
+   "recording effect at S508: M(508,S508) - M(0,S508)": {
+    "estimate": 0.28950789937389687,
+    "ci95": [
+     0.27458123761980807,
+     0.3040995152777794
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.002152974895382647,
+    "ci_half_width": 0.014759138828985663,
+    "mc_negligible": false
+   },
+   "structure effect at day 0: M(0,S508) - M(0,S0)": {
+    "estimate": -0.07397717811795146,
+    "ci95": [
+     -0.07929860362934063,
+     -0.06882918109685575
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.001910164408702427,
+    "ci_half_width": 0.005234711266242441,
+    "mc_negligible": false
+   },
+   "structure effect at day 508: M(508,S508) - M(508,S0)": {
+    "estimate": -0.03989941586059054,
+    "ci95": [
+     -0.045018151888037816,
+     -0.03515885740724891
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0029024849298074367,
+    "ci_half_width": 0.004929647240394453,
+    "mc_negligible": false
+   },
+   "interaction": {
+    "estimate": 0.03407776225736092,
+    "ci95": [
+     0.02624093378064052,
+     0.041654985562829996
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.0032454370840613706,
+    "ci_half_width": 0.007707025891094739,
+    "mc_negligible": false
+   },
+   "total change: M(508,S508) - M(0,S0)": {
+    "estimate": 0.2155307212559454,
+    "ci95": [
+     0.20290758890884522,
+     0.22808669123053057
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.002495337435379926,
+    "ci_half_width": 0.012589551160842677,
+    "mc_negligible": false
+   },
+   "structure share (average of the two orderings)": {
+    "estimate": -0.26417717463885837,
+    "ci95": [
+     -0.28836724225193433,
+     -0.24292524912689495
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.011835090212236865,
+    "ci_half_width": 0.02272099656251969,
+    "mc_negligible": false
+   },
+   "structure share, structure first": {
+    "estimate": -0.3432326384232837,
+    "ci95": [
+     -0.37205098897958283,
+     -0.31662472167635397
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.012054420839943675,
+    "ci_half_width": 0.02771313365161443,
+    "mc_negligible": false
+   },
+   "structure share, day first": {
+    "estimate": -0.18512171085443307,
+    "ci95": [
+     -0.21504480408274673,
+     -0.1592890460580373
+    ],
+    "resolved_from_0": true,
+    "mc_se": 0.015632790907900807,
+    "ci_half_width": 0.027877879012354723,
+    "mc_negligible": false
+   }
+  }
+ },
+ "sensitivity": {
+  "run length 2": {
+   "fixed / r2": {
+    "cell day 0 S0": {
+     "estimate": 0.31788259665009866,
+     "ci95": [
+      0.30278300462391655,
+      0.3299532219565736
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0017065477750056717,
+     "ci_half_width": 0.013585108666328533,
+     "mc_negligible": false
+    },
+    "cell day 0 S508": {
+     "estimate": 0.4164452435439367,
+     "ci95": [
+      0.39962003045850014,
+      0.42982305029287765
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.001322525656706677,
+     "ci_half_width": 0.015101509917188755,
+     "mc_negligible": true
+    },
+    "cell day 508 S0": {
+     "estimate": -0.07886797870679044,
+     "ci95": [
+      -0.09911464688079931,
+      -0.06149362011841408
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0025481461771471423,
+     "ci_half_width": 0.018810513381192613,
+     "mc_negligible": false
+    },
+    "cell day 508 S508": {
+     "estimate": -0.03505362567030904,
+     "ci95": [
+      -0.057257325091325764,
+      -0.015956627669654323
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0019142357276407526,
+     "ci_half_width": 0.020650348710835723,
+     "mc_negligible": true
+    },
+    "recording effect at S0: M(508,S0) - M(0,S0)": {
+     "estimate": -0.39675057535688907,
+     "ci95": [
+      -0.4169208320478196,
+      -0.37746462150286614
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0030962992026491703,
+     "ci_half_width": 0.01972810527247673,
+     "mc_negligible": false
+    },
+    "recording effect at S508: M(508,S508) - M(0,S508)": {
+     "estimate": -0.45149886921424576,
+     "ci95": [
+      -0.47366074780626993,
+      -0.4300947510594267
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0020962076184091343,
+     "ci_half_width": 0.021782998373421625,
+     "mc_negligible": true
+    },
+    "structure effect at day 0: M(0,S508) - M(0,S0)": {
+     "estimate": 0.09856264689383804,
+     "ci95": [
+      0.09318503769629506,
+      0.1040804793338318
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.002250088493778539,
+     "ci_half_width": 0.005447720818768369,
+     "mc_negligible": false
+    },
+    "structure effect at day 508: M(508,S508) - M(508,S0)": {
+     "estimate": 0.043814353036481395,
+     "ci95": [
+      0.03460606751934732,
+      0.05290865881596436
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0030224614071103387,
+     "ci_half_width": 0.009151295648308522,
+     "mc_negligible": false
+    },
+    "interaction": {
+     "estimate": -0.05474829385735669,
+     "ci95": [
+      -0.06442767818264061,
+      -0.04605743969964947
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0037121428648854587,
+     "ci_half_width": 0.009185119241495572,
+     "mc_negligible": false
+    },
+    "total change: M(508,S508) - M(0,S0)": {
+     "estimate": -0.3529362223204077,
+     "ci95": [
+      -0.3741882193874842,
+      -0.3322394495376246
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0026318017922416664,
+     "ci_half_width": 0.020974384924929812,
+     "mc_negligible": false
+    },
+    "structure share (average of the two orderings)": {
+     "estimate": -0.20170358116581283,
+     "ci95": [
+      -0.22628360114553261,
+      -0.17943999748508302
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.006677740387090747,
+     "ci_half_width": 0.023421801830224798,
+     "mc_negligible": false
+    },
+    "structure share, structure first": {
+     "estimate": -0.2792647528378639,
+     "ci95": [
+      -0.3027958470708174,
+      -0.2572462080192352
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.00797661906774009,
+     "ci_half_width": 0.022774819525791107,
+     "mc_negligible": false
+    },
+    "structure share, day first": {
+     "estimate": -0.12414240949376176,
+     "ci95": [
+      -0.15421996392211315,
+      -0.09518864189998516
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.009064046990049458,
+     "ci_half_width": 0.029515661011063996,
+     "mc_negligible": false
+    }
+   },
+   "fixed / log_error": {
+    "cell day 0 S0": {
+     "estimate": 1.948532033072538,
+     "ci95": [
+      1.9222686591984792,
+      1.9749983116933467
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0013626566360706045,
+     "ci_half_width": 0.026364826247433748,
+     "mc_negligible": true
+    },
+    "cell day 0 S508": {
+     "estimate": 1.8670348275966098,
+     "ci95": [
+      1.8381015872940796,
+      1.8965464778606302
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0012655528156997953,
+     "ci_half_width": 0.029222445283275333,
+     "mc_negligible": true
+    },
+    "cell day 508 S0": {
+     "estimate": 2.192336929041473,
+     "ci95": [
+      2.1684361959933387,
+      2.2155559542715095
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0011646536540898293,
+     "ci_half_width": 0.023559879139085416,
+     "mc_negligible": true
+    },
+    "cell day 508 S508": {
+     "estimate": 2.170553634969321,
+     "ci95": [
+      2.145740015559098,
+      2.194498888012507
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0009345168940845476,
+     "ci_half_width": 0.024379436226704465,
+     "mc_negligible": true
+    },
+    "recording effect at S0: M(508,S0) - M(0,S0)": {
+     "estimate": 0.24380489596893518,
+     "ci95": [
+      0.22498023867132513,
+      0.26495301090388407
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0017949173200340496,
+     "ci_half_width": 0.019986386116279467,
+     "mc_negligible": true
+    },
+    "recording effect at S508: M(508,S508) - M(0,S508)": {
+     "estimate": 0.3035188073727113,
+     "ci95": [
+      0.28165059356873373,
+      0.3273099143363108
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0014326497223678227,
+     "ci_half_width": 0.02282966038378853,
+     "mc_negligible": true
+    },
+    "structure effect at day 0: M(0,S508) - M(0,S0)": {
+     "estimate": -0.0814972054759282,
+     "ci95": [
+      -0.08606716280518777,
+      -0.07681243432512579
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0019366447374079075,
+     "ci_half_width": 0.00462736424003099,
+     "mc_negligible": false
+    },
+    "structure effect at day 508: M(508,S508) - M(508,S0)": {
+     "estimate": -0.02178329407215207,
+     "ci95": [
+      -0.025353789166324237,
+      -0.0181892613748195
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0013569778013334426,
+     "ci_half_width": 0.0035822638957523686,
+     "mc_negligible": false
+    },
+    "interaction": {
+     "estimate": 0.05971391140377613,
+     "ci95": [
+      0.0543053008865161,
+      0.06529230314391016
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0023486200282809956,
+     "ci_half_width": 0.00549350112869703,
+     "mc_negligible": false
+    },
+    "total change: M(508,S508) - M(0,S0)": {
+     "estimate": 0.2220216018967831,
+     "ci95": [
+      0.2026751706624627,
+      0.24338966929264583
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0016825943535893808,
+     "ci_half_width": 0.020357249315091558,
+     "mc_negligible": true
+    },
+    "structure share (average of the two orderings)": {
+     "estimate": -0.2325911052477113,
+     "ci95": [
+      -0.2567883227126395,
+      -0.21074074751966648
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0068826224239941745,
+     "ci_half_width": 0.023023787596486517,
+     "mc_negligible": false
+    },
+    "structure share, structure first": {
+     "estimate": -0.36706881123133195,
+     "ci95": [
+      -0.39941886683164046,
+      -0.33690585423873187
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.011008952323578715,
+     "ci_half_width": 0.031256506296454295,
+     "mc_negligible": false
+    },
+    "structure share, day first": {
+     "estimate": -0.09811339926409067,
+     "ci95": [
+      -0.11920362207737512,
+      -0.07930269017445662
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.006454188279996833,
+     "ci_half_width": 0.019950465951459245,
+     "mc_negligible": false
+    }
+   },
+   "adaptive / r2": {
+    "cell day 0 S0": {
+     "estimate": 0.3305759777112801,
+     "ci95": [
+      0.3135010657835714,
+      0.3444243849678488
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0018082269408553839,
+     "ci_half_width": 0.015461659592138688,
+     "mc_negligible": false
+    },
+    "cell day 0 S508": {
+     "estimate": 0.41974093426544706,
+     "ci95": [
+      0.40008161585408303,
+      0.4355264732346793
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0012966112211899835,
+     "ci_half_width": 0.017722428690298136,
+     "mc_negligible": true
+    },
+    "cell day 508 S0": {
+     "estimate": -0.13422556980477968,
+     "ci95": [
+      -0.16568504444660706,
+      -0.10819737213378908
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.005640553388892534,
+     "ci_half_width": 0.02874383615640899,
+     "mc_negligible": false
+    },
+    "cell day 508 S508": {
+     "estimate": -0.050220031948787144,
+     "ci95": [
+      -0.08446753400371261,
+      -0.02294455423612285
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.004840837249901702,
+     "ci_half_width": 0.03076148988379488,
+     "mc_negligible": false
+    },
+    "recording effect at S0: M(508,S0) - M(0,S0)": {
+     "estimate": -0.4648015475160598,
+     "ci95": [
+      -0.48794107749330023,
+      -0.4450846184994924
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.006036971224180053,
+     "ci_half_width": 0.021428229496903928,
+     "mc_negligible": false
+    },
+    "recording effect at S508: M(508,S508) - M(0,S508)": {
+     "estimate": -0.4699609662142342,
+     "ci95": [
+      -0.49576821318076825,
+      -0.4491007227963584
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.004872120292671134,
+     "ci_half_width": 0.023333745192204935,
+     "mc_negligible": false
+    },
+    "structure effect at day 0: M(0,S508) - M(0,S0)": {
+     "estimate": 0.08916495655416695,
+     "ci95": [
+      0.08285097704766416,
+      0.09583162748334012
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0022621674572123546,
+     "ci_half_width": 0.006490325217837982,
+     "mc_negligible": false
+    },
+    "structure effect at day 508: M(508,S508) - M(508,S0)": {
+     "estimate": 0.08400553785599253,
+     "ci95": [
+      0.07129307940392544,
+      0.0965165095929611
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.007891046272811415,
+     "ci_half_width": 0.012611715094517827,
+     "mc_negligible": false
+    },
+    "interaction": {
+     "estimate": -0.005159418698174434,
+     "ci95": [
+      -0.019081503115471306,
+      0.00823082508200632
+     ],
+     "resolved_from_0": false,
+     "mc_se": 0.007983593968250354,
+     "ci_half_width": 0.013656164098738814,
+     "mc_negligible": false
+    },
+    "total change: M(508,S508) - M(0,S0)": {
+     "estimate": -0.38079600966006727,
+     "ci95": [
+      -0.40647656648280295,
+      -0.35967711539936703
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0053973409808402584,
+     "ci_half_width": 0.02339972554171796,
+     "mc_negligible": false
+    },
+    "structure share (average of the two orderings)": {
+     "estimate": -0.2273796074763848,
+     "ci95": [
+      -0.2568034077542213,
+      -0.19950489460326237
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.01413433591649284,
+     "ci_half_width": 0.028649256575479454,
+     "mc_negligible": false
+    },
+    "structure share, structure first": {
+     "estimate": -0.23415412528551338,
+     "ci95": [
+      -0.25946291168144137,
+      -0.2109962817438683
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.00813981195956179,
+     "ci_half_width": 0.02423331496878653,
+     "mc_negligible": false
+    },
+    "structure share, day first": {
+     "estimate": -0.22060508966725628,
+     "ci95": [
+      -0.2619882422499494,
+      -0.17961889401144399
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.02370541989360344,
+     "ci_half_width": 0.041184674119252696,
+     "mc_negligible": false
+    }
+   },
+   "adaptive / log_error": {
+    "cell day 0 S0": {
+     "estimate": 1.941270261262551,
+     "ci95": [
+      1.9133897064892886,
+      1.9690006173795878
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0014272324483694256,
+     "ci_half_width": 0.027805455445149563,
+     "mc_negligible": true
+    },
+    "cell day 0 S508": {
+     "estimate": 1.8672930831445995,
+     "ci95": [
+      1.8371794941106336,
+      1.8976122211660824
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0011765152375041294,
+     "ci_half_width": 0.030216363527724388,
+     "mc_negligible": true
+    },
+    "cell day 508 S0": {
+     "estimate": 2.196700398379087,
+     "ci95": [
+      2.1738255554299366,
+      2.2189816384099093
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.001978635358173624,
+     "ci_half_width": 0.022578041489986322,
+     "mc_negligible": true
+    },
+    "cell day 508 S508": {
+     "estimate": 2.1568009825184964,
+     "ci95": [
+      2.133854957233551,
+      2.1790195288335505
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.001966035178705935,
+     "ci_half_width": 0.02258228579999977,
+     "mc_negligible": true
+    },
+    "recording effect at S0: M(508,S0) - M(0,S0)": {
+     "estimate": 0.25543013711653595,
+     "ci95": [
+      0.24227488613703427,
+      0.269045335154404
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0023915570180042043,
+     "ci_half_width": 0.01338522450868486,
+     "mc_negligible": false
+    },
+    "recording effect at S508: M(508,S508) - M(0,S508)": {
+     "estimate": 0.28950789937389687,
+     "ci95": [
+      0.27390155168811076,
+      0.30554587993412696
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0021529748953826432,
+     "ci_half_width": 0.015822164123008103,
+     "mc_negligible": false
+    },
+    "structure effect at day 0: M(0,S508) - M(0,S0)": {
+     "estimate": -0.07397717811795146,
+     "ci95": [
+      -0.07915047006781982,
+      -0.06882261437285976
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0019101644087024191,
+     "ci_half_width": 0.005163927847480029,
+     "mc_negligible": false
+    },
+    "structure effect at day 508: M(508,S508) - M(508,S0)": {
+     "estimate": -0.03989941586059054,
+     "ci95": [
+      -0.045599384548921915,
+      -0.03440624346421065
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.002902484929807447,
+     "ci_half_width": 0.005596570542355631,
+     "mc_negligible": false
+    },
+    "interaction": {
+     "estimate": 0.03407776225736092,
+     "ci95": [
+      0.02656206015373766,
+      0.04180164603028334
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0032454370840613797,
+     "ci_half_width": 0.007619792938272842,
+     "mc_negligible": false
+    },
+    "total change: M(508,S508) - M(0,S0)": {
+     "estimate": 0.2155307212559454,
+     "ci95": [
+      0.20066978086453824,
+      0.23090329856035424
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0024953374353799368,
+     "ci_half_width": 0.015116758847908002,
+     "mc_negligible": false
+    },
+    "structure share (average of the two orderings)": {
+     "estimate": -0.26417717463885837,
+     "ci95": [
+      -0.2968441753293379,
+      -0.23607288885173958
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.011835090212236898,
+     "ci_half_width": 0.03038564323879915,
+     "mc_negligible": false
+    },
+    "structure share, structure first": {
+     "estimate": -0.3432326384232837,
+     "ci95": [
+      -0.3800540936519225,
+      -0.3106966064737108
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.012054420839943692,
+     "ci_half_width": 0.03467874358910586,
+     "mc_negligible": false
+    },
+    "structure share, day first": {
+     "estimate": -0.18512171085443307,
+     "ci95": [
+      -0.2216009526345822,
+      -0.15265338755755334
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.015632790907900873,
+     "ci_half_width": 0.034473782538514436,
+     "mc_negligible": false
+    }
+   }
+  },
+  "run length 8": {
+   "fixed / r2": {
+    "cell day 0 S0": {
+     "estimate": 0.31788259665009855,
+     "ci95": [
+      0.30801495811072926,
+      0.32808088131900304
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0017065477750056713,
+     "ci_half_width": 0.010032961604136886,
+     "mc_negligible": false
+    },
+    "cell day 0 S508": {
+     "estimate": 0.4164452435439367,
+     "ci95": [
+      0.4053121829372699,
+      0.42894203486002097
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0013225256567066747,
+     "ci_half_width": 0.011814925961375539,
+     "mc_negligible": false
+    },
+    "cell day 508 S0": {
+     "estimate": -0.07886797870679049,
+     "ci95": [
+      -0.09353581628925348,
+      -0.06494959187794816
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.002548146177147141,
+     "ci_half_width": 0.014293112205652658,
+     "mc_negligible": false
+    },
+    "cell day 508 S508": {
+     "estimate": -0.03505362567030906,
+     "ci95": [
+      -0.05218461043326639,
+      -0.018683426589148955
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0019142357276407515,
+     "ci_half_width": 0.016750591922058716,
+     "mc_negligible": false
+    },
+    "recording effect at S0: M(508,S0) - M(0,S0)": {
+     "estimate": -0.39675057535688907,
+     "ci95": [
+      -0.41206782576846335,
+      -0.38224959934773456
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0030962992026491638,
+     "ci_half_width": 0.014909113210364394,
+     "mc_negligible": false
+    },
+    "recording effect at S508: M(508,S508) - M(0,S508)": {
+     "estimate": -0.45149886921424576,
+     "ci95": [
+      -0.46877925518506786,
+      -0.4350855215008672
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.002096207618409131,
+     "ci_half_width": 0.016846866842100322,
+     "mc_negligible": false
+    },
+    "structure effect at day 0: M(0,S508) - M(0,S0)": {
+     "estimate": 0.09856264689383815,
+     "ci95": [
+      0.0951693637593426,
+      0.10280977130274599
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0022500884937785375,
+     "ci_half_width": 0.0038202037717016968,
+     "mc_negligible": false
+    },
+    "structure effect at day 508: M(508,S508) - M(508,S0)": {
+     "estimate": 0.04381435303648143,
+     "ci95": [
+      0.039135451913360986,
+      0.04876107042616273
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0030224614071103404,
+     "ci_half_width": 0.0048128092564008705,
+     "mc_negligible": false
+    },
+    "interaction": {
+     "estimate": -0.05474829385735669,
+     "ci95": [
+      -0.05935690944982381,
+      -0.05050232676600602
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.003712142864885456,
+     "ci_half_width": 0.004427291341908893,
+     "mc_negligible": false
+    },
+    "total change: M(508,S508) - M(0,S0)": {
+     "estimate": -0.3529362223204076,
+     "ci95": [
+      -0.36864847527716543,
+      -0.33790885242055496
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.002631801792241662,
+     "ci_half_width": 0.015369811428305236,
+     "mc_negligible": false
+    },
+    "structure share (average of the two orderings)": {
+     "estimate": -0.20170358116581308,
+     "ci95": [
+      -0.2162798238763208,
+      -0.1888473921070904
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.006677740387090754,
+     "ci_half_width": 0.013716215884615204,
+     "mc_negligible": false
+    },
+    "structure share, structure first": {
+     "estimate": -0.2792647528378643,
+     "ci95": [
+      -0.29384001706282226,
+      -0.26693464846847903
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.007976619067740087,
+     "ci_half_width": 0.013452684297171613,
+     "mc_negligible": false
+    },
+    "structure share, day first": {
+     "estimate": -0.1241424094937619,
+     "ci95": [
+      -0.14056156428378594,
+      -0.10882831301094506
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.00906404699004947,
+     "ci_half_width": 0.01586662563642044,
+     "mc_negligible": false
+    }
+   },
+   "fixed / log_error": {
+    "cell day 0 S0": {
+     "estimate": 1.9485320330725386,
+     "ci95": [
+      1.9062139357479086,
+      1.984403454865611
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.001362656636070606,
+     "ci_half_width": 0.03909475955885122,
+     "mc_negligible": true
+    },
+    "cell day 0 S508": {
+     "estimate": 1.8670348275966098,
+     "ci95": [
+      1.8203744056381805,
+      1.9066210683245017
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0012655528156998073,
+     "ci_half_width": 0.0431233313431606,
+     "mc_negligible": true
+    },
+    "cell day 508 S0": {
+     "estimate": 2.192336929041473,
+     "ci95": [
+      2.16006944160185,
+      2.217394869936638
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.001164653654089834,
+     "ci_half_width": 0.028662714167393855,
+     "mc_negligible": true
+    },
+    "cell day 508 S508": {
+     "estimate": 2.170553634969321,
+     "ci95": [
+      2.1381742137712068,
+      2.195848617461772
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0009345168940845612,
+     "ci_half_width": 0.02883720184528271,
+     "mc_negligible": true
+    },
+    "recording effect at S0: M(508,S0) - M(0,S0)": {
+     "estimate": 0.2438048959689345,
+     "ci95": [
+      0.22367716670608379,
+      0.2640245628315807
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0017949173200340575,
+     "ci_half_width": 0.020173698062748463,
+     "mc_negligible": true
+    },
+    "recording effect at S508: M(508,S508) - M(0,S508)": {
+     "estimate": 0.3035188073727113,
+     "ci95": [
+      0.2796878656868462,
+      0.32741768306491204
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0014326497223678266,
+     "ci_half_width": 0.023864908689032904,
+     "mc_negligible": true
+    },
+    "structure effect at day 0: M(0,S508) - M(0,S0)": {
+     "estimate": -0.08149720547592887,
+     "ci95": [
+      -0.08636541537420403,
+      -0.07700237603722826
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0019366447374079335,
+     "ci_half_width": 0.004681519668487885,
+     "mc_negligible": false
+    },
+    "structure effect at day 508: M(508,S508) - M(508,S0)": {
+     "estimate": -0.02178329407215207,
+     "ci95": [
+      -0.023358049173587914,
+      -0.020209443766188707
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0013569778013334478,
+     "ci_half_width": 0.0015743027036996034,
+     "mc_negligible": false
+    },
+    "interaction": {
+     "estimate": 0.0597139114037768,
+     "ci95": [
+      0.05516171429681029,
+      0.06441021854665874
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0023486200282810095,
+     "ci_half_width": 0.004624252124924223,
+     "mc_negligible": false
+    },
+    "total change: M(508,S508) - M(0,S0)": {
+     "estimate": 0.22202160189678244,
+     "ci95": [
+      0.20197763336387406,
+      0.24197893587333708
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0016825943535893858,
+     "ci_half_width": 0.020000651254731508,
+     "mc_negligible": true
+    },
+    "structure share (average of the two orderings)": {
+     "estimate": -0.23259110524771348,
+     "ci95": [
+      -0.25060978664420386,
+      -0.2173794133039979
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.006882622423994249,
+     "ci_half_width": 0.016615186670102977,
+     "mc_negligible": false
+    },
+    "structure share, structure first": {
+     "estimate": -0.367068811231336,
+     "ci95": [
+      -0.39180175759053243,
+      -0.34600807662871635
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.01100895232357884,
+     "ci_half_width": 0.022896840480908037,
+     "mc_negligible": false
+    },
+    "structure share, day first": {
+     "estimate": -0.09811339926409096,
+     "ci95": [
+      -0.1107538725270296,
+      -0.08727364370715614
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0064541882799968526,
+     "ci_half_width": 0.011740114409936733,
+     "mc_negligible": false
+    }
+   },
+   "adaptive / r2": {
+    "cell day 0 S0": {
+     "estimate": 0.33057597771128006,
+     "ci95": [
+      0.31373266081698736,
+      0.34553566146096315
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0018082269408553847,
+     "ci_half_width": 0.015901500321987894,
+     "mc_negligible": false
+    },
+    "cell day 0 S508": {
+     "estimate": 0.41974093426544695,
+     "ci95": [
+      0.4031022697841589,
+      0.43599984293634364
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0012966112211899817,
+     "ci_half_width": 0.01644878657609236,
+     "mc_negligible": true
+    },
+    "cell day 508 S0": {
+     "estimate": -0.13422556980477973,
+     "ci95": [
+      -0.16337543661419077,
+      -0.10768268200168112
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.005640553388892536,
+     "ci_half_width": 0.027846377306254826,
+     "mc_negligible": false
+    },
+    "cell day 508 S508": {
+     "estimate": -0.050220031948787144,
+     "ci95": [
+      -0.08392249700361282,
+      -0.019680419621365686
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.004840837249901704,
+     "ci_half_width": 0.032121038691123566,
+     "mc_negligible": false
+    },
+    "recording effect at S0: M(508,S0) - M(0,S0)": {
+     "estimate": -0.4648015475160598,
+     "ci95": [
+      -0.48355978815452866,
+      -0.44643070509266736
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.006036971224180056,
+     "ci_half_width": 0.01856454153093065,
+     "mc_negligible": false
+    },
+    "recording effect at S508: M(508,S508) - M(0,S508)": {
+     "estimate": -0.4699609662142341,
+     "ci95": [
+      -0.4920823053972889,
+      -0.4492481937966144
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.004872120292671137,
+     "ci_half_width": 0.02141705580033726,
+     "mc_negligible": false
+    },
+    "structure effect at day 0: M(0,S508) - M(0,S0)": {
+     "estimate": 0.0891649565541669,
+     "ci95": [
+      0.084435145417898,
+      0.09600325315629242
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.002262167457212355,
+     "ci_half_width": 0.0057840538691972115,
+     "mc_negligible": false
+    },
+    "structure effect at day 508: M(508,S508) - M(508,S0)": {
+     "estimate": 0.08400553785599259,
+     "ci95": [
+      0.07168836869955615,
+      0.09799228180333604
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.00789104627281142,
+     "ci_half_width": 0.013151956551889943,
+     "mc_negligible": false
+    },
+    "interaction": {
+     "estimate": -0.005159418698174323,
+     "ci95": [
+      -0.0173401594188167,
+      0.007499864451744112
+     ],
+     "resolved_from_0": false,
+     "mc_se": 0.007983593968250362,
+     "ci_half_width": 0.012420011935280407,
+     "mc_negligible": false
+    },
+    "total change: M(508,S508) - M(0,S0)": {
+     "estimate": -0.3807960096600672,
+     "ci95": [
+      -0.40526035060950644,
+      -0.3599070667646564
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.005397340980840262,
+     "ci_half_width": 0.022676641922425023,
+     "mc_negligible": false
+    },
+    "structure share (average of the two orderings)": {
+     "estimate": -0.22737960747638486,
+     "ci95": [
+      -0.2606524533957356,
+      -0.19804170059637397
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.01413433591649285,
+     "ci_half_width": 0.031305376399680826,
+     "mc_negligible": false
+    },
+    "structure share, structure first": {
+     "estimate": -0.23415412528551327,
+     "ci95": [
+      -0.25969185748303547,
+      -0.21180485262216314
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.008139811959561795,
+     "ci_half_width": 0.023943502430436164,
+     "mc_negligible": false
+    },
+    "structure share, day first": {
+     "estimate": -0.22060508966725648,
+     "ci95": [
+      -0.26674071547844214,
+      -0.17937300951484253
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.02370541989360346,
+     "ci_half_width": 0.0436838529817998,
+     "mc_negligible": false
+    }
+   },
+   "adaptive / log_error": {
+    "cell day 0 S0": {
+     "estimate": 1.941270261262551,
+     "ci95": [
+      1.8993225432373861,
+      1.978350431637955
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0014272324483694128,
+     "ci_half_width": 0.03951394420028442,
+     "mc_negligible": true
+    },
+    "cell day 0 S508": {
+     "estimate": 1.8672930831445995,
+     "ci95": [
+      1.8210054082789289,
+      1.9081658483584198
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.001176515237504138,
+     "ci_half_width": 0.04358022003974549,
+     "mc_negligible": true
+    },
+    "cell day 508 S0": {
+     "estimate": 2.196700398379087,
+     "ci95": [
+      2.1635018773375605,
+      2.2252920714072073
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0019786353581736273,
+     "ci_half_width": 0.030895097034823404,
+     "mc_negligible": true
+    },
+    "cell day 508 S508": {
+     "estimate": 2.156800982518497,
+     "ci95": [
+      2.121863875226331,
+      2.1865128743647877
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0019660351787059304,
+     "ci_half_width": 0.03232449956922845,
+     "mc_negligible": true
+    },
+    "recording effect at S0: M(508,S0) - M(0,S0)": {
+     "estimate": 0.25543013711653595,
+     "ci95": [
+      0.24306322868008642,
+      0.26830852169816627
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0023915570180041965,
+     "ci_half_width": 0.012622646509039923,
+     "mc_negligible": false
+    },
+    "recording effect at S508: M(508,S508) - M(0,S508)": {
+     "estimate": 0.2895078993738973,
+     "ci95": [
+      0.2729480637126216,
+      0.3058976808396594
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.002152974895382646,
+     "ci_half_width": 0.016474808563518906,
+     "mc_negligible": false
+    },
+    "structure effect at day 0: M(0,S508) - M(0,S0)": {
+     "estimate": -0.07397717811795146,
+     "ci95": [
+      -0.07901547093618921,
+      -0.06948074430746778
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0019101644087024113,
+     "ci_half_width": 0.004767363314360715,
+     "mc_negligible": false
+    },
+    "structure effect at day 508: M(508,S508) - M(508,S0)": {
+     "estimate": -0.03989941586059009,
+     "ci95": [
+      -0.04485979000788687,
+      -0.03553693288113946
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0029024849298074458,
+     "ci_half_width": 0.004661428563373704,
+     "mc_negligible": false
+    },
+    "interaction": {
+     "estimate": 0.034077762257361366,
+     "ci95": [
+      0.027120401099310187,
+      0.04073841156426345
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0032454370840613684,
+     "ci_half_width": 0.006809005232476632,
+     "mc_negligible": false
+    },
+    "total change: M(508,S508) - M(0,S0)": {
+     "estimate": 0.21553072125594586,
+     "ci95": [
+      0.2022744807820469,
+      0.22834735644041934
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.0024953374353799264,
+     "ci_half_width": 0.013036437829186218,
+     "mc_negligible": false
+    },
+    "structure share (average of the two orderings)": {
+     "estimate": -0.2641771746388568,
+     "ci95": [
+      -0.28467031471349485,
+      -0.24817040494136358
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.011835090212236837,
+     "ci_half_width": 0.018249954886065636,
+     "mc_negligible": false
+    },
+    "structure share, structure first": {
+     "estimate": -0.343232638423283,
+     "ci95": [
+      -0.365027210646192,
+      -0.32543859148641646
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.01205442083994357,
+     "ci_half_width": 0.01979430957988776,
+     "mc_negligible": false
+    },
+    "structure share, day first": {
+     "estimate": -0.18512171085443063,
+     "ci95": [
+      -0.21319717113956674,
+      -0.16144829173708303
+     ],
+     "resolved_from_0": true,
+     "mc_se": 0.01563279090790084,
+     "ci_half_width": 0.025874439701241855,
+     "mc_negligible": false
+    }
+   }
+  }
+ }
+}
