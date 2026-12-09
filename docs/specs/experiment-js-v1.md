@@ -1,6 +1,6 @@
-# Experiment J-S — DRAFT spec v1 (2026-12-09), not frozen
+# Experiment J-S — frozen spec v1 (2026-12-09)
 
-**Status: DRAFT, not frozen.** No new encoding model has been fit and no J-S outcome has been computed. Nothing in "Run order" runs before Willa's OK to freeze.
+**Status: frozen with Willa's OK (decision log, 2026-12-09).** The draft was fb59e950…; the changes from it are Willa's four decisions and one added limit ("Decisions at the freeze" below). No new encoding model had been fit and no J-S outcome had been computed at the freeze.
 
 **The neural activity in this experiment is simulated**, from encoding models of monkey M's recordings (DANDI 000688) driven by my logged hand movements. **I (Willa) am the only participant.** Everything here is **offline**: logged hand kinematics are replayed through encoding models and decoders, with no closed loop.
 
@@ -58,8 +58,10 @@
 
 ## Metrics, per cell, decoder and repeat (on held-out bins of S2–S8)
 
-- **Offline R²:** J's offline statistic. Sufficient statistics per run of held-out trials (`analysis/rules.offline_runs`) are pooled over the 7 blocks, and R² is taken as the mean over the two axes of 1 − SSE/SST (`rules._r2_from`, as in J's H11b). The cell value is the mean over repeats.
-- **Offline log-error** (defined here, as J has no such metric): for each held-out outward trial, the natural log of the root-mean-square velocity error (cm/s) over that trial's held-out bins, `log sqrt(mean_t |v̂(t) − v(t)|²)`. The cell value is the mean over held-out trials, then over repeats. Lower is better.
+**Offline R² is primary; offline log-error is secondary** (Willa). Both are reported for every estimand, R² first.
+
+- **Offline R² (primary):** J's offline statistic. Sufficient statistics per run of held-out trials (`analysis/rules.offline_runs`) are pooled over the 7 blocks, and R² is taken as the mean over the two axes of 1 − SSE/SST (`rules._r2_from`, as in J's H11b). The cell value is the mean over repeats.
+- **Offline log-error (secondary;** defined here, as J has no such metric): for each held-out outward trial, the natural log of the root-mean-square velocity error (cm/s) over that trial's held-out bins, `log sqrt(mean_t |v̂(t) − v(t)|²)`. The cell value is the mean over held-out trials, then over repeats. Lower is better.
 
 ## Estimands (estimation only; no verdict)
 
@@ -119,11 +121,12 @@ Every verification step states and asserts its expected count (8 blocks; 2 finge
 - **"Structure" is J's selection output on monkey M's recordings.** A structure effect compares two selected structures, not a designed manipulation of one term.
 - **Inputs:** one participant (the author), 7 scored hand-mode blocks under the calibration task rule. J found reach bins about 0.065 R² harder to decode under the decoder blocks' fixed-delay rule (day 0), so hand-mode offline numbers need not match decoder-block conditions.
 - **Decoders:** the adaptive decoder is fit on 75% of a block, where J's was fit on 100%. The fixed decoder was trained on S1's live spikes, not on J-S's regenerated ones.
-- **No without-duplicates line** in this draft (open question below).
+- **No without-duplicates line** (Willa): J-S has no rule-13 line, and J's claims have none either. None of the three J bullets in claims v23 mentions duplicates, and the offline rule-13 check planned in J's spec (§8.4) appears in no J claim or decision-log entry.
+- **The frozen J spec's §11.7 "τ = 80 ms" predates the refit:** it describes the day-0 model before J-19 option (c). The day-0 model J used (53130e1, fingerprint e0207512cab1c107) has τ = 6 bins (120 ms), which is S0's τ here.
 
-## Open questions for Willa (before the freeze)
-
-1. **Offline log-error** is defined here as the trial-mean log RMS velocity error. Is that the metric you meant?
-2. **Rule 13:** should J-S add a without-duplicates line? That would need four more fits on deduplicated channels (J's §8.4 approach), with the same rules.
-3. **Fixed decoder:** use J's stored decoder (as drafted) or refit it on regenerated S1 spikes?
-4. **Adaptive fit fraction:** fit on 75% (J's offline convention, as drafted), or on the whole block as in J's loop, scored by leave-one-block-out?
+## Decisions at the freeze (Willa, 2026-12-09)
+1. **Offline log-error:** as drafted (trial-mean log RMS velocity error), **secondary**; offline R² is primary.
+2. **Rule 13:** no without-duplicates line; the limits say that J's claims have none either.
+3. **Fixed decoder:** J's stored decoder (`sessions/fixed_decoder.pkl`), as drafted.
+4. **Adaptive fit fraction:** 75% of each block, as drafted.
+5. **Added limit:** the frozen J spec's §11.7 "τ = 80 ms" predates the refit; day 0 uses τ 6.
