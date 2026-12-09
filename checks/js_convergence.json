@@ -1,0 +1,109 @@
+{
+ "step": "J-S fits and convergence",
+ "spec_sha256": "56cb8d3bd0288492f2d052623a9b366918b48a8bc6e6afffd56c172eadc8ac1f",
+ "git_head": "0564482b0a68da4ab4f4dde411c0ba347c253073",
+ "git_dirty": [],
+ "expected_cells": 4,
+ "cells": [
+  {
+   "day": 0,
+   "structure": "S0",
+   "existing": true,
+   "fit_returned": true,
+   "finite": true,
+   "rho": 0.9077192982456139,
+   "rho_in_0_1": true,
+   "max_newton_step": 8.017651113455672e-14,
+   "newton_ok": true,
+   "converged_2_3": true,
+   "fingerprint": "e0207512cab1c107",
+   "terms": [
+    "pos"
+   ],
+   "tau": 6,
+   "L": 20,
+   "k": 10,
+   "converged": true
+  },
+  {
+   "day": 0,
+   "structure": "S508",
+   "existing": false,
+   "two_fits": {
+    "fits": 2,
+    "fingerprints": [
+     "f5ae92694bb96679",
+     "f5ae92694bb96679"
+    ],
+    "bit_identical": true
+   },
+   "fit_returned": true,
+   "finite": true,
+   "rho": 0.9102130325814536,
+   "rho_in_0_1": true,
+   "max_newton_step": 9.118824357028236e-14,
+   "newton_ok": true,
+   "converged_2_3": true,
+   "fingerprint": "f5ae92694bb96679",
+   "terms": [
+    "acc",
+    "pos"
+   ],
+   "tau": 4,
+   "L": 20,
+   "k": 4,
+   "converged": true,
+   "saved": "models/encoding_js/day0_S508.npz"
+  },
+  {
+   "day": 508,
+   "structure": "S0",
+   "existing": false,
+   "two_fits": {
+    "fits": 2,
+    "fingerprints": [
+     "85cf7ff1d94fdc9b",
+     "85cf7ff1d94fdc9b"
+    ],
+    "bit_identical": true
+   },
+   "fit_returned": true,
+   "finite": true,
+   "rho": 0.9551002506265663,
+   "rho_in_0_1": true,
+   "max_newton_step": 1.9284816501069867e-13,
+   "newton_ok": true,
+   "converged_2_3": true,
+   "fingerprint": "85cf7ff1d94fdc9b",
+   "terms": [
+    "pos"
+   ],
+   "tau": 6,
+   "L": 20,
+   "k": 10,
+   "converged": true,
+   "saved": "models/encoding_js/day508_S0.npz"
+  },
+  {
+   "day": 508,
+   "structure": "S508",
+   "existing": true,
+   "fit_returned": true,
+   "finite": true,
+   "rho": 0.957593984962406,
+   "rho_in_0_1": true,
+   "max_newton_step": 1.2297103695538171e-13,
+   "newton_ok": true,
+   "converged_2_3": true,
+   "fingerprint": "4afd22c5f9e9a87d",
+   "terms": [
+    "acc",
+    "pos"
+   ],
+   "tau": 4,
+   "L": 20,
+   "k": 4,
+   "converged": true
+  }
+ ]
+}
