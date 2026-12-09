@@ -43,6 +43,7 @@ This repo only reads motor-decoding (its NWB files and frozen specs) and never w
 - **Unblinded 2026-12-07 02:03:27 −0500.** Results: `results/` (f85f489, figures a0bc4ce).
 - **Results and limits:** motor-decoding claims wording v22 (see "Results and deviations" above).
 - **15 deviations** from the frozen spec: `docs/deviations-j.md`.
+- **2026-12-09: Experiment J-S drafted, not frozen** (`docs/specs/experiment-js-v1.md`; decision log 2026-12-09). It is an offline 2 × 2 decomposition (recording day 0/508 × encoding structure S0/S508) of the confound in J limitation (8), estimation only, with no verdict; it does not re-decide or re-estimate H11a. No new encoding model has been fit and no J-S outcome computed; nothing runs before Willa's OK to freeze.
 
 ### History (superseded; status lines as written before the sessions)
 
