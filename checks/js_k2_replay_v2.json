@@ -1,0 +1,92 @@
+{
+ "check": "J-S K2 replay identity",
+ "spec_sha256": "56cb8d3bd0288492f2d052623a9b366918b48a8bc6e6afffd56c172eadc8ac1f",
+ "git_head": "6b7df5e0d4872e82e68933841283393316ce2cd7",
+ "git_dirty": [],
+ "expected_blocks": 8,
+ "blocks_checked": 8,
+ "blocks_identical": 8,
+ "pass": true,
+ "blocks": [
+  {
+   "session": "S1",
+   "day": 0,
+   "enc_seed": 497519574,
+   "encoding_fingerprint": "e0207512cab1c107",
+   "n_ticks": 6939,
+   "counts_identical": true,
+   "smoothed_identical": true,
+   "n_count_mismatch": 0
+  },
+  {
+   "session": "S2",
+   "day": 508,
+   "enc_seed": 1648701595,
+   "encoding_fingerprint": "4afd22c5f9e9a87d",
+   "n_ticks": 7359,
+   "counts_identical": true,
+   "smoothed_identical": true,
+   "n_count_mismatch": 0
+  },
+  {
+   "session": "S3",
+   "day": 508,
+   "enc_seed": 1811851734,
+   "encoding_fingerprint": "4afd22c5f9e9a87d",
+   "n_ticks": 6965,
+   "counts_identical": true,
+   "smoothed_identical": true,
+   "n_count_mismatch": 0
+  },
+  {
+   "session": "S4",
+   "day": 0,
+   "enc_seed": 536793865,
+   "encoding_fingerprint": "e0207512cab1c107",
+   "n_ticks": 6644,
+   "counts_identical": true,
+   "smoothed_identical": true,
+   "n_count_mismatch": 0
+  },
+  {
+   "session": "S5",
+   "day": 0,
+   "enc_seed": 982844263,
+   "encoding_fingerprint": "e0207512cab1c107",
+   "n_ticks": 6924,
+   "counts_identical": true,
+   "smoothed_identical": true,
+   "n_count_mismatch": 0
+  },
+  {
+   "session": "S6",
+   "day": 508,
+   "enc_seed": 1957604677,
+   "encoding_fingerprint": "4afd22c5f9e9a87d",
+   "n_ticks": 7765,
+   "counts_identical": true,
+   "smoothed_identical": true,
+   "n_count_mismatch": 0
+  },
+  {
+   "session": "S7",
+   "day": 0,
+   "enc_seed": 475257474,
+   "encoding_fingerprint": "e0207512cab1c107",
+   "n_ticks": 7371,
+   "counts_identical": true,
+   "smoothed_identical": true,
+   "n_count_mismatch": 0
+  },
+  {
+   "session": "S8",
+   "day": 0,
+   "enc_seed": 1544986712,
+   "encoding_fingerprint": "e0207512cab1c107",
+   "n_ticks": 7518,
+   "counts_identical": true,
+   "smoothed_identical": true,
+   "n_count_mismatch": 0
+  }
+ ]
+}
