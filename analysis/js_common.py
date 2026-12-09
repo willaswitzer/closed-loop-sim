@@ -1,4 +1,4 @@
-"""Experiment J-S (spec docs/specs/experiment-js-v1.md, frozen sha256 b7b9a8934158): shared pieces.
+"""Experiment J-S (spec docs/specs/experiment-js-v2.md, frozen sha256 56cb8d3bd028; v1 was b7b9a8934158): shared pieces.
 
 THE NEURAL ACTIVITY IS SIMULATED. Offline only: logged hand-mode kinematics are replayed through
 encoding models and decoders; nothing here re-decides or re-estimates H11a.
@@ -12,8 +12,8 @@ from sim import build_encoding, config, data, logio, rate_ceiling
 from sim.decoders import OnlineSmoother
 from sim.encoding import (RIDGE, EncodingModel, Simulator, features, lead)
 
-SPEC = config.ROOT / "docs" / "specs" / "experiment-js-v1.md"
-SPEC_SHA256 = "b7b9a8934158569f5b86e8b00e540199cc78ee919b48fbc9436d78f903be48c9"
+SPEC = config.ROOT / "docs" / "specs" / "experiment-js-v2.md"
+SPEC_SHA256 = "56cb8d3bd0288492f2d052623a9b366918b48a8bc6e6afffd56c172eadc8ac1f"   # v2 (v1: b7b9a8934158)
 JS_SEED = 20261209
 BLOCK_SESSIONS = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]
 SCORED_SESSIONS = ["S2", "S3", "S4", "S5", "S6", "S7", "S8"]

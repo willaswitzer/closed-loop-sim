@@ -1,10 +1,10 @@
-"""J-S known answer K2 (spec experiment-js-v1, frozen b7b9a8934158): replay identity.
+"""J-S known answer K2 (spec experiment-js-v2, frozen 56cb8d3bd028): replay identity.
 
 Each of the 8 hand-mode calibration blocks of S1-S8 is re-driven through its own session's
 existing encoding model with the logged enc_seed, exactly as the loop did; the logged counts and
 smoothed arrays must be reproduced bit for bit in 8 of 8 blocks. Any mismatch: stop (exit 1).
 
-    python -m checks.js_k2_replay      -> checks/js_k2_replay.json
+    python -m checks.js_k2_replay      -> checks/js_k2_replay_v2.json
 """
 import json
 import sys
@@ -14,7 +14,7 @@ import numpy as np
 from analysis import js_common as js
 from sim import build_encoding, config, guards
 
-OUT = config.ROOT / "checks" / "js_k2_replay.json"
+OUT = config.ROOT / "checks" / "js_k2_replay_v2.json"   # v1 run: checks/js_k2_replay.json (1bcf080)
 EXPECTED_BLOCKS = 8
 
 

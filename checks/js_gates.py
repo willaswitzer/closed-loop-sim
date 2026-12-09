@@ -1,4 +1,4 @@
-"""J-S step 4 (spec experiment-js-v1, frozen b7b9a8934158): gates G1-G5, DESCRIPTIVE ONLY, for the
+"""J-S step 4 (spec experiment-js-v2, frozen 56cb8d3bd028): gates G1-G5, DESCRIPTIVE ONLY, for the
 new J-S models, with checks/encoding_known_answer.py's revision-2 definitions unchanged.
 
 A thin wrapper: encoding_known_answer.main() runs with its model loader replaced by the J-S model

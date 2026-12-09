@@ -1,4 +1,4 @@
-"""J-S step 5 (spec experiment-js-v1, frozen b7b9a8934158): offline estimands, ESTIMATION ONLY.
+"""J-S step 5 (spec experiment-js-v2, frozen 56cb8d3bd028): offline estimands, ESTIMATION ONLY.
 
 THE NEURAL ACTIVITY IS SIMULATED. Offline: the logged hand-mode calibration blocks of S2-S8 are
 replayed through each cell's encoding model (seed [JS_SEED, j, r], the same in every cell);
